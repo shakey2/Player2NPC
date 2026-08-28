@@ -8,6 +8,7 @@ public final class GuiSettingSections {
     public static final GuiSettingSection BILLING_ROUTING = new GuiSettingSection("billing_routing", false);
     public static final GuiSettingSection RAG_DEEPSEARCH_MEMORY_EXPERT =
             new GuiSettingSection("rag_deepsearch_memory_expert", true);
+    public static final GuiSettingSection COMMAND_INPUT = new GuiSettingSection("command_input", false);
     public static final GuiSettingSection ELLIE_GPS = new GuiSettingSection("ellie_gps", false);
     public static final GuiSettingSection MOD_INTELLIGENCE = new GuiSettingSection("mod_intelligence", false);
     public static final GuiSettingSection TASK_PLANNING_GATHERING =
@@ -17,6 +18,7 @@ public final class GuiSettingSections {
     public static final GuiSettingSection STORAGE_DEPOSIT_LABELS =
             new GuiSettingSection("storage_deposit_labels", false);
     public static final GuiSettingSection INVENTORY_FUEL = new GuiSettingSection("inventory_fuel", false);
+    public static final GuiSettingSection BUILDING_POLICY = new GuiSettingSection("building_policy", false);
 
     private GuiSettingSections() {
     }

@@ -42,6 +42,12 @@
   "message.player2npc.companion.died_no_respawn": "Tu compañero %s murió. La reaparición automática está desactivada — usa el menú del compañero o invócalo para traerlo de vuelta.",
   "message.player2npc.companion.died": "¡Tu compañero %s murió!",
   "message.player2npc.companion.respawned_near": "¡Reapareció cerca de ti!",
+  "message.player2npc.companion.restore_deferred_unresolved": "El estado del cuerpo anterior de %s todavía se está resolviendo. El inventario guardado quedó intacto y la recuperación se volverá a intentar automáticamente.",
+  "message.player2npc.companion.restore_unresolved_disk_fallback": "%s se restauró a partir del inventario guardado porque no se pudo resolver el estado de su cuerpo anterior. Es posible que el inventario guardado sea más antiguo; se conservará cualquier cuerpo que aparezca después.",
+  "message.player2npc.companion.restore_identity_conflict": "%s tiene varios cuerpos recuperables y no se sabe cuál tiene el inventario válido. Se conservaron para evitar que el inventario regresara a un estado anterior.",
+  "message.player2npc.companion.owner_handoff_degraded": "La recuperación de tu compañero después de reaparecer se retrasó. El estado se conservó y la recuperación se volverá a intentar automáticamente.",
+  "message.player2npc.companion.noncanonical_death_quarantined": "Un cuerpo alternativo de %s murió durante un conflicto de inventario. Su estado se puso en cuarentena en vez de descartarse.",
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "Un cuerpo alternativo de %s murió durante un conflicto de inventario, pero no se pudo guardar su registro de cuarentena. El estado canónico no se sobrescribió.",
 
   "message.player2npc.spawn.denied_permadeath": "El compañero %s murió permanentemente en este mundo y ya no se puede invocar.",
   "message.player2npc.spawn.denied_active_limit": "No se puede invocar al compañero: se alcanzó el límite del servidor de %s compañeros activos.",
@@ -259,6 +265,12 @@
 
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "Primeros pasos",
+  "screen.player2npc.ui.tab.search": "Buscar",
+  "screen.player2npc.ui.search.title": "Buscar en la configuración",
+  "screen.player2npc.ui.search.body": "Encuentra cualquier opción de configuración y ve directamente a ella.",
+  "screen.player2npc.ui.search.placeholder": "Buscar opciones de configuración...",
+  "screen.player2npc.ui.search.no_results": "No hay opciones de configuración que coincidan.",
+  "screen.player2npc.ui.search.result_count": "Resultados: %s",
   "screen.player2npc.ui.tab.companions": "Compañeros",
   "screen.player2npc.ui.tab.behavior": "Comportamiento",
   "screen.player2npc.ui.tab.budget": "Presupuesto y Joules",
@@ -697,6 +709,8 @@
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.description": "Detener la deambulación de recuperación tras este tiempo sin mejorar la búsqueda de caminos. Establece 0 para desactivar esta detención anticipada.",
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.unit": "segundos",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.title": "EllieGPS",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.title": "Almacenamiento de EllieGPS por personaje",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.description": "Conserva un conjunto de datos de EllieGPS separado para cada propietario y personaje. Desactiva esto para usar el conjunto de datos global heredado compartido. Cambiar la opción no sincroniza los conjuntos de datos.",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.description": "Permitir crear, consultar, auditar y recordar puntos de ruta de inventario y de granjas.",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.title": "Límite de ranuras de instantánea del inventario",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.description": "Omitir la instantánea completa de objetos de un contenedor cuando sus ranuras usadas superen este límite; EllieGPS seguirá guardando las palabras clave.",
@@ -824,4 +838,10 @@
   "message.player2npc.companion.despawned_with_task": "%s was despawned while working; that task was cancelled.",
   "message.player2npc.companion.duplicate_task_cancelled": "A duplicate %s was removed during recovery; its unfinished task was cancelled.",
   "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried."
+  ,
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "Devolver a los compañeros a su ubicación de desconexión",
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "Explica la desconexión manual, el cierre de sesión del dueño y el apagado ordenado; al desactivarlo, se usa el retorno normal cerca del dueño.",
+  "message.player2npc.companion.disconnect_return.capture_failed": "%s se desconectó, pero no se pudo guardar su ubicación exacta de regreso.",
+  "message.player2npc.companion.disconnect_return.deferred_capture_failed": "La ubicación de desconexión anterior de %s no estaba disponible, así que se usó el comportamiento normal de regreso.",
+"message.player2npc.companion.disconnect_return.fallback": "La ubicación guardada de %s no estaba disponible o no era segura, así que el compañero regresó cerca de su dueño."
 }

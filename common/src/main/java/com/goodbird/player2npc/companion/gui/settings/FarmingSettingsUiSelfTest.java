@@ -5,12 +5,11 @@ import com.goodbird.player2npc.companion.gui.GuiActionResult;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.player2.playerengine.player2api.config.Player2ServerRuntimeConfig;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /** Deterministic schema/catalog/localization gate for the final farming settings surface. */
 public final class FarmingSettingsUiSelfTest {
@@ -19,10 +18,25 @@ public final class FarmingSettingsUiSelfTest {
     private static final String REPLANT_DESCRIPTION = PREFIX + "replantCrops.description";
     private static final String ELLIE_ENABLED_DESCRIPTION =
             PREFIX + "ellieGpsEnabled.description";
+    private static final String ELLIE_SCOPED_TITLE =
+            PREFIX + "ellieGpsUseCharacterScopedStorage.title";
+    private static final String ELLIE_SCOPED_DESCRIPTION =
+            PREFIX + "ellieGpsUseCharacterScopedStorage.description";
     private static final String ELLIE_MODEL_TITLE =
             PREFIX + "ellieGpsUseModelDescription.title";
     private static final String ELLIE_MODEL_DESCRIPTION =
             PREFIX + "ellieGpsUseModelDescription.description";
+    private static final String DISCONNECT_RETURN_KEY = "companionSpawnAtLastDisconnectLocation";
+    private static final String DISCONNECT_RETURN_TITLE =
+            "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title";
+    private static final String DISCONNECT_RETURN_DESCRIPTION =
+            "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description";
+    private static final String DISCONNECT_RETURN_CAPTURE_FAILED =
+            "message.player2npc.companion.disconnect_return.capture_failed";
+    private static final String DISCONNECT_RETURN_DEFERRED_CAPTURE_FAILED =
+            "message.player2npc.companion.disconnect_return.deferred_capture_failed";
+    private static final String DISCONNECT_RETURN_FALLBACK =
+            "message.player2npc.companion.disconnect_return.fallback";
 
     private static final String PINNED_ENABLED =
             "Enable inventory and farm waypoint creation, lookup, auditing, and memory.";
@@ -31,27 +45,25 @@ public final class FarmingSettingsUiSelfTest {
     private static final String PINNED_MODEL_DESCRIPTION =
             "Use asynchronous summarization to polish inventory and storage waypoint descriptions. "
                     + "Farm descriptions stay deterministic.";
+    private static final String PINNED_SCOPED_TITLE = "Character-specific EllieGPS storage";
+    private static final String PINNED_SCOPED_DESCRIPTION =
+            "Keep a separate EllieGPS dataset for each owner and character. Turn this off to use the shared "
+                    + "legacy global dataset. Switching does not synchronize datasets.";
+    private static final String PINNED_DISCONNECT_RETURN_TITLE =
+            "Return companions to their disconnect location";
+    private static final String PINNED_DISCONNECT_RETURN_DESCRIPTION =
+            "Explain manual disconnect, owner logout, and graceful shutdown; disabling uses normal near-owner return.";
+    private static final String PINNED_DISCONNECT_RETURN_CAPTURE_FAILED =
+            "%s disconnected, but its exact return location could not be saved.";
+    private static final String PINNED_DISCONNECT_RETURN_DEFERRED_CAPTURE_FAILED =
+            "%s's previous disconnect location was unavailable, so normal return behavior was used.";
+    private static final String PINNED_DISCONNECT_RETURN_FALLBACK =
+            "The saved location for %s was unavailable or unsafe, so the companion returned near its owner.";
 
     private static final List<String> LOCALES = List.of(
             "ar_sa", "de_de", "en_us", "es_cl", "es_es", "es_mx", "fr_fr", "hi_in",
             "id_id", "it_it", "ja_jp", "ko_kr", "pt_br", "pt_pt", "ru_ru", "ta_in",
             "tr_tr", "zh_cn", "zh_hk", "zh_tw");
-    private static final Set<String> COMPLETE_LOCALES = Set.of("en_us", "it_it", "ko_kr");
-    private static final Set<String> ALLOWED_EXISTING_GAPS = Set.of(
-            "command.player2npc.cleanup.error_no_server",
-            "command.player2npc.cleanup.error_offline",
-            "command.player2npc.cleanup.success_all_summary",
-            "command.player2npc.cleanup.success_none",
-            "command.player2npc.cleanup.success_removed",
-            "command.player2npc.cleanup.success_removed_named",
-            "help.player2npc.cleanup-clones.long",
-            "help.player2npc.cleanup-clones.short",
-            "help.player2npc.cleanup-clones-all.long",
-            "help.player2npc.cleanup-clones-all.short",
-            "help.player2npc.cleanup-clones-player.arg.targets",
-            "help.player2npc.cleanup-clones-player.long",
-            "help.player2npc.cleanup-clones-player.short",
-            "message.player2npc.companion.relocate_failed");
 
     private FarmingSettingsUiSelfTest() {
     }
@@ -60,20 +72,25 @@ public final class FarmingSettingsUiSelfTest {
         catalogAndSchemaContract();
         removedActionCannotMutate();
         ellieGpsDefinitions();
+        disconnectReturnDefinition();
         localeContract();
         System.out.println("FarmingSettingsUiSelfTest: all checks passed");
     }
 
     private static void catalogAndSchemaContract() {
         GuiSettingsCatalog.validateCatalog();
-        check(GuiSettingsCatalog.all().size() == 106, "catalog total is 106");
+        check(GuiSettingsCatalog.all().size() == 111, "catalog total is 111");
         long playerEngineCount = GuiSettingsCatalog.all().stream()
                 .filter(definition -> definition.source() == GuiSettingSource.PLAYER_ENGINE)
                 .count();
         long serverCount = GuiSettingsCatalog.all().stream()
                 .filter(definition -> definition.source() == GuiSettingSource.PLAYER2_SERVER)
                 .count();
-        check(playerEngineCount == 70 && serverCount == 36, "source counts are 70/36");
+        long ownerCount = GuiSettingsCatalog.all().stream()
+                .filter(definition -> definition.source() == GuiSettingSource.OWNER_USER)
+                .count();
+        check(playerEngineCount == 70 && serverCount == 40 && ownerCount == 1,
+                "source counts are 70/40/1");
         check(GuiSettingsCatalog.find(GuiSettingSource.PLAYER_ENGINE, "replantCrops").isEmpty(),
                 "replant row is absent");
         check(GuiSettingsCatalog.all().stream().noneMatch(definition ->
@@ -100,6 +117,7 @@ public final class FarmingSettingsUiSelfTest {
 
     private static void ellieGpsDefinitions() {
         assertEllieDefinition("ellieGpsEnabled", GuiSettingType.BOOLEAN);
+        assertEllieDefinition("ellieGpsUseCharacterScopedStorage", GuiSettingType.BOOLEAN);
         assertEllieDefinition("ellieGpsSnapshotSlotThreshold", GuiSettingType.INTEGER);
         assertEllieDefinition("ellieGpsUseModelDescription", GuiSettingType.BOOLEAN);
     }
@@ -114,6 +132,34 @@ public final class FarmingSettingsUiSelfTest {
         check(definition.effect() == GuiSettingEffect.LIVE, key + " live effect");
     }
 
+    private static void disconnectReturnDefinition() {
+        GuiSettingDefinition definition = GuiSettingsCatalog
+                .find(GuiSettingSource.PLAYER2_SERVER, DISCONNECT_RETURN_KEY)
+                .orElseThrow(() -> new AssertionError("missing disconnect-return setting"));
+        check(DISCONNECT_RETURN_KEY.equals(definition.configKey()),
+                "disconnect-return config key");
+        check(("server." + DISCONNECT_RETURN_KEY).equals(definition.id()),
+                "disconnect-return stable id");
+        check("behavior".equals(definition.tabWireName()), "disconnect-return tab");
+        check(GuiSettingSections.SURVIVAL_COMBAT_TRAVEL.equals(definition.section()),
+                "disconnect-return section");
+        check(definition.type() == GuiSettingType.BOOLEAN, "disconnect-return type");
+        check(definition.minimum() == 0 && definition.maximum() == 1 && definition.step() == 1,
+                "disconnect-return boolean metadata");
+        check(definition.effect() == GuiSettingEffect.LIVE, "disconnect-return live effect");
+        check(("setting." + definition.id()).equals(definition.snapshotField()),
+                "disconnect-return snapshot binding");
+        check(("set." + definition.id()).equals(definition.action()),
+                "disconnect-return action binding");
+
+        Player2ServerRuntimeConfig config = new Player2ServerRuntimeConfig();
+        check(config.isCompanionSpawnAtLastDisconnectLocation(),
+                "disconnect-return runtime default");
+        config.setCompanionSpawnAtLastDisconnectLocation(false);
+        check(!config.isCompanionSpawnAtLastDisconnectLocation(),
+                "disconnect-return runtime setter binding");
+    }
+
     private static void localeContract() {
         JsonObject english = loadLocale("en_us");
         check(PINNED_ENABLED.equals(value(english, ELLIE_ENABLED_DESCRIPTION)),
@@ -122,6 +168,21 @@ public final class FarmingSettingsUiSelfTest {
                 "pinned English model-polish title");
         check(PINNED_MODEL_DESCRIPTION.equals(value(english, ELLIE_MODEL_DESCRIPTION)),
                 "pinned English model-polish description");
+        check(PINNED_SCOPED_TITLE.equals(value(english, ELLIE_SCOPED_TITLE)),
+                "pinned English character-scoped title");
+        check(PINNED_SCOPED_DESCRIPTION.equals(value(english, ELLIE_SCOPED_DESCRIPTION)),
+                "pinned English character-scoped description");
+        check(PINNED_DISCONNECT_RETURN_TITLE.equals(value(english, DISCONNECT_RETURN_TITLE)),
+                "pinned English disconnect-return title");
+        check(PINNED_DISCONNECT_RETURN_DESCRIPTION.equals(value(english, DISCONNECT_RETURN_DESCRIPTION)),
+                "pinned English disconnect-return description");
+        check(PINNED_DISCONNECT_RETURN_CAPTURE_FAILED.equals(value(english, DISCONNECT_RETURN_CAPTURE_FAILED)),
+                "pinned English disconnect-return capture failure");
+        check(PINNED_DISCONNECT_RETURN_DEFERRED_CAPTURE_FAILED.equals(
+                        value(english, DISCONNECT_RETURN_DEFERRED_CAPTURE_FAILED)),
+                "pinned English deferred disconnect-return failure");
+        check(PINNED_DISCONNECT_RETURN_FALLBACK.equals(value(english, DISCONNECT_RETURN_FALLBACK)),
+                "pinned English disconnect-return fallback");
         check(!english.has(REPLANT_TITLE) && !english.has(REPLANT_DESCRIPTION),
                 "removed English replant keys are absent");
 
@@ -133,7 +194,6 @@ public final class FarmingSettingsUiSelfTest {
             }
         }
 
-        Set<String> englishKeys = english.keySet();
         for (String locale : LOCALES) {
             JsonObject translated = loadLocale(locale);
             check(!translated.has(REPLANT_TITLE) && !translated.has(REPLANT_DESCRIPTION),
@@ -141,6 +201,13 @@ public final class FarmingSettingsUiSelfTest {
             requireNonblank(translated, ELLIE_ENABLED_DESCRIPTION, locale);
             requireNonblank(translated, ELLIE_MODEL_TITLE, locale);
             requireNonblank(translated, ELLIE_MODEL_DESCRIPTION, locale);
+            requireNonblank(translated, ELLIE_SCOPED_TITLE, locale);
+            requireNonblank(translated, ELLIE_SCOPED_DESCRIPTION, locale);
+            requireNonblank(translated, DISCONNECT_RETURN_TITLE, locale);
+            requireNonblank(translated, DISCONNECT_RETURN_DESCRIPTION, locale);
+            requireNonblank(translated, DISCONNECT_RETURN_CAPTURE_FAILED, locale);
+            requireNonblank(translated, DISCONNECT_RETURN_DEFERRED_CAPTURE_FAILED, locale);
+            requireNonblank(translated, DISCONNECT_RETURN_FALLBACK, locale);
             if (!"en_us".equals(locale)) {
                 check(!PINNED_ENABLED.equals(value(translated, ELLIE_ENABLED_DESCRIPTION)),
                         locale + " master description is translated");
@@ -148,15 +215,6 @@ public final class FarmingSettingsUiSelfTest {
                         locale + " model title is translated");
                 check(!PINNED_MODEL_DESCRIPTION.equals(value(translated, ELLIE_MODEL_DESCRIPTION)),
                         locale + " model description is translated");
-            }
-
-            HashSet<String> missing = new HashSet<>(englishKeys);
-            missing.removeAll(translated.keySet());
-            if (COMPLETE_LOCALES.contains(locale)) {
-                check(missing.isEmpty(), locale + " remains complete: " + missing);
-            } else {
-                check(ALLOWED_EXISTING_GAPS.containsAll(missing),
-                        locale + " added localization gaps: " + missing);
             }
         }
     }

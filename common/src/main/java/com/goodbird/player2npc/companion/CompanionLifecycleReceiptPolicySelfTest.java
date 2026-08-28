@@ -9,6 +9,11 @@ public final class CompanionLifecycleReceiptPolicySelfTest {
     }
 
     public static void main(String[] args) {
+        DisconnectReturnReceiptCodecSelfTest.run();
+        DisconnectReturnPolicySelfTest.run();
+        CompanionReturnPositionResolverSelfTest.run();
+        CompanionActivityGateSelfTest.run();
+        CompanionDisconnectReturnIntegrationPolicySelfTest.run();
         UUID mapped = UUID.fromString("00000000-0000-0000-0000-000000000101");
         UUID duplicate = UUID.fromString("00000000-0000-0000-0000-000000000102");
         CompanionIdentityReconciliationPolicy.Decision snapshotSpawn =
@@ -37,6 +42,47 @@ public final class CompanionLifecycleReceiptPolicySelfTest {
                         CompanionIdentityReconciliationPolicy.CanonicalReceipt.spawned(true, false, false))
                         .canonicalReady(),
                 "an ordinary fresh spawn has no authoritative-state prerequisite");
+        require(!CompanionManager.defaultStateBindingAuthorizationAllowed(true, false),
+                "replacement controller cannot bind while prior controller retirement is pending");
+        require(CompanionManager.defaultStateBindingAuthorizationAllowed(true, true),
+                "replacement controller may bind only after prior controllers are unbound");
+        require(!CompanionManager.expiredReturnCompletionAllowed(true, false)
+                        && CompanionManager.expiredReturnCompletionAllowed(true, true)
+                        && CompanionManager.expiredReturnCompletionAllowed(false, false),
+                "expired completion requires the exact terminal generation/claim fence");
+        require(CompanionManager.completionMayReleasePending(
+                        CompanionManager.DisconnectReturnCompletionStatus.COMMITTED)
+                        && CompanionManager.completionMayReleasePending(
+                                CompanionManager.DisconnectReturnCompletionStatus.ABANDONED)
+                        && !CompanionManager.completionMayReleasePending(
+                                CompanionManager.DisconnectReturnCompletionStatus.RETRYABLE),
+                "pending receipt ownership survives checkpoint/retirement retries");
+        require(!CompanionManager.retirementRecordRemovalAllowed(
+                        true, true, false, true,
+                        CompanionManager.DisconnectReturnCompletion.committed(null))
+                        && CompanionManager.retirementRecordRemovalAllowed(
+                                true, true, true, true,
+                                CompanionManager.DisconnectReturnCompletion.committed(null)),
+                "retirement record cannot be removed while canonical authority is quiescent");
+        require(CompanionManager.retirementRetryCanonicalMatches(mapped, mapped)
+                        && !CompanionManager.retirementRetryCanonicalMatches(mapped, duplicate),
+                "retirement retry requires the replacement UUID to remain canonical");
+        CompanionIdentityReconciliationPolicy.Decision terminalFallback =
+                CompanionIdentityReconciliationPolicy.decideTerminalReturnFallback(
+                        mapped, false, false, List.of(), true);
+        require(terminalFallback.action()
+                        == CompanionIdentityReconciliationPolicy.Action.SPAWN_FRESH,
+                "only an authorized terminal receipt may replace an unresolved mapped UUID");
+        require(CompanionIdentityReconciliationPolicy.decideTerminalReturnFallback(
+                        mapped, false, false, List.of(), false).action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_UNRESOLVED,
+                "an unclaimed terminal fallback must preserve unresolved mapping ownership");
+        require(CompanionIdentityReconciliationPolicy.decideTerminalReturnFallback(
+                        mapped, false, false, List.of(duplicate), true).action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT,
+                "terminal fallback cannot override an exact loaded identity conflict");
+        require(CompanionIdentityReconciliationPolicy.mayScheduleIdentityObservation(ordinaryFresh),
+                "disk fallback must schedule a provenance-aware, nondestructive late-body observation");
 
         CompanionIdentityReconciliationPolicy.Decision canonicalDeath =
                 CompanionIdentityReconciliationPolicy.decideAfterDeath(
@@ -57,6 +103,30 @@ public final class CompanionLifecycleReceiptPolicySelfTest {
         require(!CompanionIdentityReconciliationPolicy.mayUseDyingState(
                         mapped, duplicate, true, duplicateDeath),
                 "a dying duplicate must never overwrite canonical inventory state");
+        require(!CompanionIdentityReconciliationPolicy.shouldPersistCanonicalInventoryForRemoval(
+                        false, false, false),
+                "a stale duplicate chunk unload must never overwrite shared canonical inventory storage");
+        require(CompanionIdentityReconciliationPolicy.shouldPersistCanonicalInventoryForRemoval(
+                        false, false, true),
+                "the current exact mapped body may refresh its canonical unload backup");
+        require(!CompanionIdentityReconciliationPolicy.shouldPersistCanonicalInventoryForRemoval(
+                        true, false, true),
+                "death must use its explicit post-death receipt instead of generic unload persistence");
+        require(CompanionIdentityReconciliationPolicy.shouldQuarantineNoncanonicalDeath(
+                        true, false, true),
+                "an exact noncanonical death must quarantine its isolated state instead of deleting it");
+        require(!CompanionIdentityReconciliationPolicy.shouldQuarantineNoncanonicalDeath(
+                        true, true, true),
+                "the mapped death owns canonical recovery rather than quarantine");
+        require(!CompanionIdentityReconciliationPolicy.shouldQuarantineNoncanonicalDeath(
+                        false, false, true),
+                "a body without exact stable identity cannot write an owner-scoped quarantine receipt");
+        require(!CompanionIdentityReconciliationPolicy.terminalCleanupAuthorized(true, false),
+                "manual restore without a durable snapshot must preserve map and alternate receipts");
+        require(CompanionIdentityReconciliationPolicy.terminalCleanupAuthorized(true, true),
+                "a durable manual snapshot may authorize terminal map transition");
+        require(CompanionIdentityReconciliationPolicy.terminalCleanupAuthorized(false, false),
+                "a configured terminal death does not require a restoration snapshot");
 
         CompanionIdentityReconciliationPolicy.Decision orphanDeath =
                 CompanionIdentityReconciliationPolicy.decideAfterDeath(

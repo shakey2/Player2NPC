@@ -9,8 +9,8 @@ public final class UiRenderCompat {
     private static final int BUTTON_SOURCE_WIDTH = 512;
     private static final int BUTTON_SOURCE_HEIGHT = 96;
     private static final int ICON_SOURCE_SIZE = 16;
-    private static final int LOGO_SOURCE_WIDTH = 1024;
-    private static final int LOGO_SOURCE_HEIGHT = 256;
+    public static final int LOGO_SOURCE_WIDTH = 1024;
+    public static final int LOGO_SOURCE_HEIGHT = 256;
     private static final ResourceLocation WINDOW = Player2NPC.id("textures/gui/sprites/panel/window.png");
     private static final ResourceLocation CARD = Player2NPC.id("textures/gui/sprites/panel/card.png");
     private static final ResourceLocation LOGO = Player2NPC.id("textures/gui/sprites/brand/player2_ai_npcs.png");
@@ -104,8 +104,17 @@ public final class UiRenderCompat {
     }
 
     public static void drawLogo(GuiGraphics graphics, int x, int y, int maxWidth, int maxHeight) {
-        if (maxWidth <= 0 || maxHeight <= 0) {
+        LogoBounds bounds = logoBounds(x, y, maxWidth, maxHeight);
+        if (bounds.width() <= 0 || bounds.height() <= 0) {
             return;
+        }
+        blit(graphics, LOGO, bounds.x(), bounds.y(), bounds.width(), bounds.height(), LOGO_SOURCE_WIDTH, LOGO_SOURCE_HEIGHT);
+    }
+
+    /** Returns the exact fitted rectangle used by {@link #drawLogo}. */
+    public static LogoBounds logoBounds(int x, int y, int maxWidth, int maxHeight) {
+        if (maxWidth <= 0 || maxHeight <= 0) {
+            return new LogoBounds(x, y, 0, 0);
         }
         int width = maxWidth;
         int height = Math.max(1, Math.round((float) width * LOGO_SOURCE_HEIGHT / LOGO_SOURCE_WIDTH));
@@ -113,7 +122,17 @@ public final class UiRenderCompat {
             height = maxHeight;
             width = Math.max(1, Math.round((float) height * LOGO_SOURCE_WIDTH / LOGO_SOURCE_HEIGHT));
         }
-        blit(graphics, LOGO, x, y, width, height, LOGO_SOURCE_WIDTH, LOGO_SOURCE_HEIGHT);
+        return new LogoBounds(x, y, width, height);
+    }
+
+    public record LogoBounds(int x, int y, int width, int height) {
+        public int right() {
+            return x + width;
+        }
+
+        public int bottom() {
+            return y + height;
+        }
     }
 
     public static void drawScrollbar(GuiGraphics graphics, int x, int y, int height, int contentHeight, int viewportHeight, int scrollOffset) {

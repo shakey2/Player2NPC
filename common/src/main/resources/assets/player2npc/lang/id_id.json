@@ -259,6 +259,12 @@
 
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "Memulai",
+  "screen.player2npc.ui.tab.search": "Pencarian",
+  "screen.player2npc.ui.search.title": "Cari Pengaturan",
+  "screen.player2npc.ui.search.body": "Temukan opsi konfigurasi apa pun dan langsung buka opsi tersebut.",
+  "screen.player2npc.ui.search.placeholder": "Cari opsi konfigurasi...",
+  "screen.player2npc.ui.search.no_results": "Tidak ada opsi konfigurasi yang cocok.",
+  "screen.player2npc.ui.search.result_count": "Hasil: %s",
   "screen.player2npc.ui.tab.companions": "Pendamping",
   "screen.player2npc.ui.tab.behavior": "Perilaku",
   "screen.player2npc.ui.tab.budget": "Anggaran & Joule",
@@ -697,6 +703,8 @@
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.description": "Hentikan berjalan pemulihan setelah waktu ini tanpa perbaikan pencarian jalan. Atur ke 0 untuk mematikan penghentian awal ini.",
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.unit": "detik",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.title": "EllieGPS",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.title": "Penyimpanan EllieGPS khusus karakter",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.description": "Simpan set data EllieGPS terpisah untuk setiap pemilik dan karakter. Matikan ini untuk memakai set data global lama bersama. Pergantian tidak menyinkronkan set data.",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.description": "Aktifkan pembuatan, pencarian, audit, dan penyimpanan dalam memori untuk waypoint inventaris dan pertanian.",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.title": "Batas slot snapshot inventaris",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.description": "Abaikan snapshot item lengkap wadah saat slot terpakainya melebihi batas ini; EllieGPS tetap menyimpan kata kunci.",
@@ -823,5 +831,17 @@
   "message.player2npc.companion.lifecycle_message_degraded": "%s is active with restored state, but its lifecycle message could not be delivered.",
   "message.player2npc.companion.despawned_with_task": "%s was despawned while working; that task was cancelled.",
   "message.player2npc.companion.duplicate_task_cancelled": "A duplicate %s was removed during recovery; its unfinished task was cancelled.",
-  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried."
+  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried.",
+  "message.player2npc.companion.restore_deferred_unresolved": "Tubuh %s sebelumnya masih dalam proses pemeriksaan. Inventaris tersimpannya dibiarkan apa adanya, dan pemulihan akan dicoba lagi secara otomatis.",
+  "message.player2npc.companion.restore_unresolved_disk_fallback": "%s dipulihkan dari inventaris tersimpan karena tubuh sebelumnya tidak dapat dipastikan. Inventaris tersebut mungkin berasal dari keadaan yang lebih lama; setiap tubuh yang muncul belakangan akan dipertahankan.",
+  "message.player2npc.companion.restore_identity_conflict": "%s memiliki beberapa tubuh yang dapat dipulihkan, tetapi tidak dapat dipastikan inventaris mana yang harus dijadikan acuan. Semuanya dipertahankan untuk menghindari inventaris kembali ke keadaan lama.",
+  "message.player2npc.companion.owner_handoff_degraded": "Pemulihan pendamping setelah Anda hidup kembali tertunda. Keadaannya tetap tersimpan dan pemulihan akan dicoba lagi secara otomatis.",
+  "message.player2npc.companion.noncanonical_death_quarantined": "Tubuh alternatif %s mati saat terjadi konflik inventaris. Keadaannya dikarantina alih-alih dibuang.",
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "Tubuh alternatif %s mati saat terjadi konflik inventaris, tetapi catatan karantinanya tidak dapat disimpan. Keadaan acuan tidak ditimpa."
+  ,
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "Kembalikan pendamping ke lokasi saat terputus",
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "Menjelaskan pemutusan manual, pemilik keluar, dan penghentian server yang wajar; jika dinonaktifkan, pendamping akan kembali secara normal ke dekat pemilik.",
+  "message.player2npc.companion.disconnect_return.capture_failed": "%s terputus, tetapi lokasi kembalinya yang tepat tidak dapat disimpan.",
+  "message.player2npc.companion.disconnect_return.deferred_capture_failed": "Lokasi pemutusan sebelumnya milik %s tidak tersedia, jadi perilaku kembali normal digunakan.",
+"message.player2npc.companion.disconnect_return.fallback": "Lokasi tersimpan milik %s tidak tersedia atau tidak aman, jadi pendamping kembali ke dekat pemiliknya."
 }

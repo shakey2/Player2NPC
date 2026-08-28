@@ -16,6 +16,10 @@ import com.player2.playerengine.automaton.api.entity.IAutomatone;
 import com.player2.playerengine.automaton.api.entity.IHungerManagerProvider;
 import com.player2.playerengine.automaton.api.entity.IInteractionManagerProvider;
 import com.player2.playerengine.automaton.api.entity.IInventoryProvider;
+import com.player2.playerengine.automaton.api.enchanting.CompanionEnchantingPortProvider;
+import com.player2.playerengine.automaton.api.enchanting.CompanionEnchantingStatePort;
+import com.player2.playerengine.automaton.api.experience.CompanionExperienceRewardPort;
+import com.player2.playerengine.automaton.api.experience.CompanionExperienceRewardProvider;
 import com.player2.playerengine.automaton.api.entity.LivingEntityHungerManager;
 import com.player2.playerengine.automaton.api.entity.LivingEntityInteractionManager;
 import com.player2.playerengine.automaton.api.entity.LivingEntityInventory;
@@ -46,6 +50,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.EquipmentSlot.Type;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -58,13 +63,17 @@ import net.minecraft.world.phys.Vec3;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInventoryProvider, IInteractionManagerProvider, IHungerManagerProvider {
+public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInventoryProvider,
+        IInteractionManagerProvider, IHungerManagerProvider, CompanionEnchantingPortProvider,
+        CompanionExperienceRewardProvider {
     private static final Logger LOGGER = LogManager.getLogger();
     public LivingEntityInteractionManager manager;
     public LivingEntityInventory inventory;
     public LivingEntityHungerManager hungerManager;
     public PlayerEngineController controller;
     public Character character;
+    private CompanionEnchantingStatePort enchantingStatePort;
+    private CompanionExperienceRewardPort experienceRewardPort;
     public ResourceLocation textureLocation;
     protected Vec3 lastVelocity;
     /**
@@ -75,8 +84,20 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
      * is offline, so every save must retain it even when {@code controller.getOwner()} is null.
      */
     private UUID ownerUuid;
+    private boolean lifecycleQuiescent;
+    private boolean lifecycleQuiescenceLatched;
+    /** Cross-level return replacement waits to create/register its controller until the old body retires. */
+    private boolean deferControllerInitialization;
     /** True only while the exact online mapped canonical is inside vanilla death-loot handling. */
     private boolean canonicalDeathDropAuthorized;
+    /** Runtime-only once fence for a WAL-owned death that intentionally bypasses live reconciliation. */
+    private boolean walOwnedDeathFinalized;
+    /** Runtime-only reentrancy fence covering the vanilla death event and drop callback. */
+    private boolean walOwnedDeathInProgress;
+    /** Runtime-only marker for a canceled WAL-owned death whose zero-health tickDeath must finish. */
+    private boolean walOwnedDeathPendingRemoval;
+    /** Runtime-only reentrancy fence for the terminal KILLED removal of that canceled death. */
+    private boolean walOwnedRemovalInProgress;
     /**
      * Persisted follow mode (WS2). Parsed in {@link #readAdditionalSaveData(CompoundTag)} and applied to the
      * controller on whichever path builds it: the read-path construction (cold load) applies it immediately,
@@ -119,7 +140,7 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
         this.manager = new LivingEntityInteractionManager(this);
         this.inventory = new LivingEntityInventory(this);
         this.hungerManager = new LivingEntityHungerManager();
-        if (!this.level().isClientSide && this.character != null) {
+        if (!this.level().isClientSide && this.character != null && !this.deferControllerInitialization) {
             this.controller = new PlayerEngineController((IBaritone)IBaritone.KEY.get(this), this.character,
                     "player2-ai-npc-minecraft", companionOwner);
             if (companionOwner != null) {
@@ -169,7 +190,58 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
     /** Called by CompanionManager only after synchronous state application and accepted world spawn. */
     void finishManagedSpawnInitialization(
             SpawnReason reason, String deathCause, Player companionOwner) {
+        this.initializeManagedController(companionOwner);
         this.dispatchSpawnLifecycleMessage(reason, deathCause, companionOwner);
+    }
+
+    /** Creates/registers a deferred replacement controller after the superseded body is retired. */
+    void initializeManagedController(Player companionOwner) {
+        if (this.level().isClientSide || this.character == null || this.controller != null) {
+            return;
+        }
+        PlayerEngineController candidate = null;
+        try {
+            candidate = new PlayerEngineController(
+                    (IBaritone) IBaritone.KEY.get(this), this.character,
+                    "player2-ai-npc-minecraft", companionOwner);
+            if (this.pendingFollowMode != null) {
+                candidate.setFollowMode(this.pendingFollowMode);
+            }
+            // Publication is the final local commit. The PlayerEngine constructor is also
+            // publication-last, so a constructor/configuration failure cannot expose this entity as
+            // a half-initialized controller authority.
+            this.controller = candidate;
+            if (companionOwner != null) {
+                this.ownerUuid = companionOwner.getUUID();
+            }
+            this.deferControllerInitialization = false;
+        } catch (RuntimeException initializationFailure) {
+            if (candidate != null) {
+                try {
+                    candidate.stop();
+                } catch (RuntimeException ignored) {
+                    // Containment below still clears the entity-side authority reference.
+                }
+                try {
+                    candidate.unregisterFromGlobalRegistry();
+                } catch (RuntimeException ignored) {
+                    // The PlayerEngine constructor may not have published this candidate yet.
+                }
+            }
+            try {
+                ConversationManager.despwnCompanion(this.getUUID());
+            } catch (RuntimeException ignored) {
+                // Preserve the original construction/configuration failure for the staged retry.
+            }
+            try {
+                CompanionLocationTracker.clear(this.getUUID());
+            } catch (RuntimeException ignored) {
+                // Preserve the original construction/configuration failure for the staged retry.
+            }
+            this.controller = null;
+            this.deferControllerInitialization = true;
+            throw initializationFailure;
+        }
     }
 
     private void dispatchSpawnLifecycleMessage(
@@ -207,8 +279,23 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
             SpawnReason reason,
             String deathCause,
             boolean inventoryStateManagedExternally) {
+        this(world, character, owner, reason, deathCause, inventoryStateManagedExternally, false);
+    }
+
+    AutomatoneEntity(
+            Level world,
+            Character character,
+            Player owner,
+            SpawnReason reason,
+            String deathCause,
+            boolean inventoryStateManagedExternally,
+            boolean deferControllerInitialization) {
         super(Player2NPC.AUTOMATONE.get(), world);
         this.setCharacter(character);
+        this.deferControllerInitialization = deferControllerInitialization;
+        if (owner != null) {
+            this.ownerUuid = owner.getUUID();
+        }
         this.init(owner, reason, deathCause, inventoryStateManagedExternally);
     }
 
@@ -319,16 +406,70 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
         if (newOwner != null && this.controller != null) {
             this.controller.setOwner(newOwner);
             this.ownerUuid = newOwner.getUUID();
+            if (isEnchantingRecoveryQuarantined()) {
+                quiesceForEnchantingRecovery();
+            } else {
+                releaseEnchantingRecoveryQuiescence();
+            }
         }
+    }
+
+    /** Called by lifecycle capture; retains identity/world presence while stopping controller work. */
+    public void setLifecycleQuiescent(boolean quiescent) {
+        this.lifecycleQuiescent = quiescent;
+    }
+
+    public boolean isLifecycleQuiescent() {
+        return this.lifecycleQuiescent;
+    }
+
+    /** Synchronously stops controller/path/input work while a durable enchanting WAL owns the body. */
+    public void quiesceForEnchantingRecovery() {
+        this.lifecycleQuiescent = true;
+        this.lifecycleQuiescenceLatched = true;
+        if (this.controller != null) {
+            // Frozen neutral PE recovery seam: cancel ordinary path/input/task leases without
+            // tearing down the enchanting root operation that owns the WAL.
+            this.controller.forceCancelForEnchantingRecovery();
+        }
+        this.setDeltaMovement(Vec3.ZERO);
+        this.hasImpulse = true;
+    }
+
+    /** Releases entity-local recovery quiescence after durable/live convergence. */
+    public void releaseEnchantingRecoveryQuiescence() {
+        this.lifecycleQuiescent = false;
+        this.lifecycleQuiescenceLatched = false;
     }
 
     public void tick() {
         this.lastVelocity = this.getDeltaMovement();
-        this.manager.update();
-        this.inventory.updateItems();
+        boolean recoveryBlocked = isEnchantingRecoveryQuarantined();
+        if (recoveryBlocked) {
+            quiesceForEnchantingRecovery();
+        }
+        if (!recoveryBlocked) {
+            this.manager.update();
+            this.inventory.updateItems();
+        }
         ++this.attackStrengthTicker;
-        if (!this.level().isClientSide && this.controller != null && this.isAlive()) {
-            this.controller.serverTick();
+        if (!recoveryBlocked && !this.level().isClientSide && this.controller != null && this.isAlive()) {
+            boolean gateQuiescent = false;
+            MinecraftServer server = this.level().getServer();
+            if (server != null && this.ownerUuid != null && this.character != null) {
+                gateQuiescent = CompanionActivityGate.isQuiescent(
+                        CompanionActivityGate.decide(server, this.ownerUuid, this.character.id()));
+            }
+            gateQuiescent |= this.lifecycleQuiescent;
+            if (gateQuiescent) {
+                if (!this.lifecycleQuiescenceLatched) {
+                    this.lifecycleQuiescenceLatched = true;
+                    this.controller.stop();
+                }
+            } else {
+                this.lifecycleQuiescenceLatched = false;
+                this.controller.serverTick();
+            }
             // Throttled, in-memory-only last-known location hint (dimension-generic). Lets
             // CompanionManager positively confirm a merely-unloaded companion before spawning a clone.
             if ((this.tickCount % 100) == 0) {
@@ -337,25 +478,130 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
         }
 
         super.tick();
-        this.updateSwingTime();
-        if (this.controller != null) {
+        if (!recoveryBlocked) {
+            this.updateSwingTime();
+        }
+        if (!recoveryBlocked && this.controller != null) {
             this.hungerManager.setHungerEnabled(this.controller.getModSettings().isHungerEnabled());
             this.hungerManager.setDeathByHungerMatchesDifficulty(this.controller.getModSettings().isDeathByHungerMatchesDifficulty());
         }
-        this.hungerManager.update(this);
+        if (!recoveryBlocked) {
+            this.hungerManager.update(this);
+        }
+    }
+
+    private boolean isEnchantingRecoveryQuarantined() {
+        return isEnchantingRecoveryBlocked(CompanionEnchantRecoveryGate.Domain.BODY_LANGUAGE);
+    }
+
+    private boolean isEnchantingRecoveryBlocked(CompanionEnchantRecoveryGate.Domain domain) {
+        if (this.level().isClientSide || this.level().getServer() == null) {
+            return false;
+        }
+        CompanionExperienceKey key = CompanionManager.experienceKeyForIdentity(this);
+        CompanionExperienceService service = CompanionExperienceRegistry.service(this.level().getServer());
+        if (key == null || service == null) {
+            return true;
+        }
+        boolean blocked = service.transactionCoordinator().blocked(key, domain);
+        if (blocked) {
+            service.requestEnchantingRecovery(key);
+        }
+        return blocked;
+    }
+
+    /** Retries the exact owner/character WAL before admitting a damage/death boundary. */
+    private boolean retryEnchantingRecovery(CompanionEnchantRecoveryGate.Domain domain) {
+        if (this.level().isClientSide || !isEnchantingRecoveryBlocked(domain)) {
+            return true;
+        }
+        quiesceForEnchantingRecovery();
+        MinecraftServer server = this.level().getServer();
+        CompanionExperienceKey key = CompanionManager.experienceKeyForIdentity(this);
+        if (server != null && key != null) {
+            CompanionExperienceRegistry.recoverBeforeBodyAdmission(
+                    server, key.ownerUuid(), key.characterId());
+        }
+        boolean blocked = isEnchantingRecoveryBlocked(domain);
+        if (!blocked) {
+            releaseEnchantingRecoveryQuiescence();
+        }
+        return !blocked;
+    }
+
+    enum EnchantingDeathPolicy {
+        NORMAL_RECONCILIATION,
+        WAL_OWNED_VANILLA_DEATH,
+        IN_PROGRESS,
+        ALREADY_FINALIZED
+    }
+
+    enum EnchantingRemovalPolicy {
+        NORMAL,
+        WAL_OWNED_PENDING,
+        IN_PROGRESS,
+        ALREADY_FINALIZED
+    }
+
+    static EnchantingDeathPolicy enchantingDeathPolicy(
+            boolean recoveryConverged, boolean alreadyFinalized, boolean inProgress) {
+        if (alreadyFinalized) {
+            return EnchantingDeathPolicy.ALREADY_FINALIZED;
+        }
+        if (inProgress) {
+            return EnchantingDeathPolicy.IN_PROGRESS;
+        }
+        return recoveryConverged
+                ? EnchantingDeathPolicy.NORMAL_RECONCILIATION
+                : EnchantingDeathPolicy.WAL_OWNED_VANILLA_DEATH;
+    }
+
+    static boolean terminalRemovalMayPersist(boolean ordinaryPersistenceAllowed,
+            boolean recoveryBlocked) {
+        return ordinaryPersistenceAllowed && !recoveryBlocked;
+    }
+
+    static boolean vanillaDeathAccepted(boolean deadBeforeVanilla, boolean deadAfterVanilla) {
+        return !deadBeforeVanilla && deadAfterVanilla;
+    }
+
+    static boolean canceledDeathNeedsVanillaRemoval(boolean deathAccepted, float health) {
+        return !deathAccepted && health <= 0.0F;
+    }
+
+    static EnchantingRemovalPolicy enchantingRemovalPolicy(
+            boolean pendingRemoval, boolean alreadyFinalized, boolean inProgress) {
+        if (inProgress) {
+            return EnchantingRemovalPolicy.IN_PROGRESS;
+        }
+        if (alreadyFinalized) {
+            return EnchantingRemovalPolicy.ALREADY_FINALIZED;
+        }
+        return pendingRemoval
+                ? EnchantingRemovalPolicy.WAL_OWNED_PENDING
+                : EnchantingRemovalPolicy.NORMAL;
     }
 
     public void aiStep() {
+        if (this.isEnchantingRecoveryQuarantined()) {
+            quiesceForEnchantingRecovery();
+            return;
+        }
         if (this.isInWater() && this.isShiftKeyDown() && this.isAffectedByFluids()) {
             this.goDownInWater();
         }
 
         super.aiStep();
         this.yHeadRot = this.getYRot();
-        this.pickupItems();
+        if (!this.isEnchantingRecoveryQuarantined()) {
+            this.pickupItems();
+        }
     }
 
     public void pickupItems() {
+        if (this.isEnchantingRecoveryQuarantined()) {
+            return;
+        }
         // NOTE: pickup of the owner's drops must NOT be gated on the mobGriefing gamerule.
         // mobGriefing controls mob block/world modification (creepers, endermen); servers commonly
         // set it false, which previously silently disabled the companion's passive item pickup
@@ -388,7 +634,25 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
 
     }
 
+    @Override
+    public void awardKillScore(Entity killed, int scoreValue, DamageSource source) {
+        // Vanilla criteria/player kill-credit behavior is authoritative and must always run first.
+        super.awardKillScore(killed, scoreValue, source);
+        if (this.level().isClientSide || killed instanceof AutomatoneEntity
+                || !(killed instanceof Mob victim) || source == null) {
+            return;
+        }
+        CompanionExperienceKey key = CompanionManager.canonicalExperienceKeyFor(this);
+        if (key == null) {
+            return;
+        }
+        CompanionExperienceRegistry.enqueue(this, victim, source, key);
+    }
+
     public boolean doHurtTarget(Entity target) {
+        if (this.isEnchantingRecoveryQuarantined()) {
+            return false;
+        }
         this.attackStrengthTicker = 0;
         float f = (float)this.getAttributeValue(Attributes.ATTACK_DAMAGE);
         float g = (float)this.getAttributeValue(Attributes.ATTACK_KNOCKBACK);
@@ -417,6 +681,9 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
     }
 
     public void knockback(double strength, double x, double z) {
+        if (this.isEnchantingRecoveryQuarantined()) {
+            return;
+        }
         if (this.hurtMarked) {
             super.knockback(strength, x, z);
         }
@@ -442,6 +709,9 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
     }
 
     public void setItemSlot(EquipmentSlot slot, ItemStack stack) {
+        if (this.isEnchantingRecoveryQuarantined()) {
+            return;
+        }
         if (slot == EquipmentSlot.MAINHAND) {
             this.inventory.setItem(this.inventory.selectedSlot, stack);
         } else if (slot == EquipmentSlot.OFFHAND) {
@@ -468,6 +738,22 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
 
     public void setCharacter(Character character) {
         this.character = character;
+    }
+
+    @Override
+    public CompanionEnchantingStatePort enchantingStatePort() {
+        if (enchantingStatePort == null) {
+            enchantingStatePort = new CompanionEnchantingStatePortImpl(this);
+        }
+        return enchantingStatePort;
+    }
+
+    @Override
+    public CompanionExperienceRewardPort experienceRewardPort() {
+        if (experienceRewardPort == null) {
+            experienceRewardPort = new CompanionExperienceRewardPortImpl(this);
+        }
+        return experienceRewardPort;
     }
 
     public Vec3 lerpVelocity(float delta) {
@@ -502,12 +788,56 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
 
     @Override
     public void die(DamageSource damageSource) {
+        EnchantingDeathPolicy currentPolicy = enchantingDeathPolicy(
+                true, this.walOwnedDeathFinalized, this.walOwnedDeathInProgress);
+        if (currentPolicy == EnchantingDeathPolicy.ALREADY_FINALIZED
+                || currentPolicy == EnchantingDeathPolicy.IN_PROGRESS) {
+            return;
+        }
+        boolean recoveryConverged = retryEnchantingRecovery(
+                CompanionEnchantRecoveryGate.Domain.DEATH);
+        if (enchantingDeathPolicy(recoveryConverged, false, false)
+                == EnchantingDeathPolicy.WAL_OWNED_VANILLA_DEATH) {
+            // Keep the WAL/gate and owner mapping as the sole recovery authority. Vanilla marks this
+            // body dead exactly once, but canonical drops and all live-body capture/respawn writes stay
+            // suppressed so a later no-body retry can promote both durable after-images safely.
+            boolean deadBeforeVanilla = this.dead;
+            this.walOwnedDeathInProgress = true;
+            this.canonicalDeathDropAuthorized = false;
+            quiesceForEnchantingRecovery();
+            try {
+                super.die(damageSource);
+            } finally {
+                this.canonicalDeathDropAuthorized = false;
+                this.walOwnedDeathInProgress = false;
+            }
+            if (vanillaDeathAccepted(deadBeforeVanilla, this.dead)) {
+                // Only an accepted LivingDeathEvent may consume the once fence and tear down the
+                // controller. A canceled event leaves the body quiescent but retryable.
+                this.walOwnedDeathFinalized = true;
+                this.walOwnedDeathPendingRemoval = false;
+                stopDeadController();
+            } else {
+                // Forge may cancel LivingDeathEvent after lethal damage has already reached zero
+                // health. Do not resurrect or suppress tickDeath; retain a runtime terminal marker so
+                // remove(KILLED) can finish vanilla removal once, with WAL-owned persistence still
+                // fenced for the later no-body after-image recovery.
+                this.walOwnedDeathPendingRemoval = canceledDeathNeedsVanillaRemoval(
+                        false, this.getHealth());
+                quiesceForEnchantingRecovery();
+            }
+            return;
+        }
         Player ownerPlayer = this.controller != null ? this.controller.getOwner() : null;
-        ServerPlayer onlineOwner = ownerPlayer instanceof ServerPlayer
-                ? (ServerPlayer) ownerPlayer : null;
-        if (onlineOwner != null && (onlineOwner.getServer() == null
-                || onlineOwner.getServer().getPlayerList().getPlayer(onlineOwner.getUUID()) != onlineOwner)) {
-            onlineOwner = null;
+        UUID attachedOwnerUuid = ownerPlayer != null ? ownerPlayer.getUUID() : null;
+        UUID resolvedOwnerUuid = ownerUuidForSave(this.ownerUuid, attachedOwnerUuid);
+        MinecraftServer server = this.level().getServer();
+        ServerPlayer onlineOwner = server == null || resolvedOwnerUuid == null
+                ? null : server.getPlayerList().getPlayer(resolvedOwnerUuid);
+        if (onlineOwner != null && onlineOwner != ownerPlayer) {
+            // Vanilla player respawn replaces the ServerPlayer object without changing the UUID. Resolve
+            // the current incarnation before classifying this as an offline death.
+            this.reattachOwner(onlineOwner);
         }
         CompanionManager ownerManager = onlineOwner == null
                 ? null : CompanionManager.get(onlineOwner);
@@ -525,8 +855,6 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
             return;
         }
 
-        UUID resolvedOwnerUuid = onlineOwner != null ? onlineOwner.getUUID() : this.ownerUuid;
-        MinecraftServer server = this.level().getServer();
         String deathCause = boundedSingleLine(
                 damageSource.getLocalizedDeathMessage(this).getString(), 256);
         if (server == null || resolvedOwnerUuid == null || this.character == null
@@ -582,8 +910,18 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
         // mapped for this stable owner+character identity may spend that post-death receipt.
         CompanionManager.DeathStateReceipt deathState = ownerManager.capturePostDeathState(this);
         if (!deathState.mappedAuthority()) {
+            if (interruptedTask) {
+                onlineOwner.sendSystemMessage(Component.translatable(
+                        "message.player2npc.companion.despawned_with_task",
+                        this.character.shortName()));
+            }
             ownerManager.reconcileTerminalDeath(
-                    this, this.character, deathState, false, "", deathCause);
+                    this,
+                    this.character,
+                    deathState,
+                    false,
+                    noncanonicalDeathLifecycleNote(interruptedTask),
+                    deathCause);
             stopDeadController();
             return;
         }
@@ -688,6 +1026,12 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
                         ? " Your interrupted task was cancelled and did not complete." : "");
     }
 
+    private static String noncanonicalDeathLifecycleNote(boolean interruptedTask) {
+        return interruptedTask
+                ? "The alternate body's interrupted task was cancelled and did not complete."
+                : "";
+    }
+
     private static String pendingDismissDeathLifecycleNote(boolean interruptedTask) {
         return "You died while your owner's dismissal request was pending. You remained dismissed until"
                 + " explicitly summoned."
@@ -717,6 +1061,18 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
 
     @Override
     public void remove(RemovalReason reason) {
+        if (!this.level().isClientSide && reason != null && reason.shouldDestroy()
+                && (isEnchantingRecoveryBlocked(CompanionEnchantRecoveryGate.Domain.DEATH)
+                        || isEnchantingRecoveryBlocked(CompanionEnchantRecoveryGate.Domain.UNLOAD)
+                        || isEnchantingRecoveryBlocked(CompanionEnchantRecoveryGate.Domain.DELETE_FINALIZATION))) {
+            // Terminal unload/delete paths make one bounded same-thread recovery attempt first. The
+            // manager/cache and ordinary-save gates remain authoritative if the body cannot converge.
+            CompanionExperienceKey key = CompanionManager.experienceKeyForIdentity(this);
+            if (key != null && this.level().getServer() != null) {
+                CompanionExperienceRegistry.recoverBeforeBodyAdmission(
+                        this.level().getServer(), key.ownerUuid(), key.characterId());
+            }
+        }
         // Location-hint lifecycle chokepoint: clear the tracker hint ONLY on a terminal removal
         // (reason.shouldDestroy() — KILLED / DISCARDED). A chunk-unload (UNLOADED_TO_CHUNK) or dimension
         // change must PRESERVE the hint — that is precisely the merely-unloaded state the hint exists to
@@ -724,6 +1080,35 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
         // possibly unloaded" a reliable signal for classifySummon / dismiss / resolveViaLocationHint.
         if (reason.shouldDestroy()) {
             CompanionLocationTracker.clear(this.getUUID());
+        }
+        if (reason == RemovalReason.KILLED
+                && enchantingRemovalPolicy(
+                        this.walOwnedDeathPendingRemoval,
+                        this.walOwnedDeathFinalized,
+                        this.walOwnedRemovalInProgress)
+                        == EnchantingRemovalPolicy.WAL_OWNED_PENDING) {
+            // A canceled zero-health death must not be held alive or have its fields rewritten. Let
+            // vanilla complete KILLED removal, but finalize the no-transfer controller path exactly
+            // once before super.remove so no ordinary save/respawn callback can overwrite WAL-owned
+            // canonical state. The WAL/gate and identity mapping remain for no-body recovery.
+            this.walOwnedRemovalInProgress = true;
+            this.walOwnedDeathFinalized = true;
+            this.walOwnedDeathPendingRemoval = false;
+            this.canonicalDeathDropAuthorized = false;
+            try {
+                stopDeadController();
+            } finally {
+                this.walOwnedRemovalInProgress = false;
+            }
+        } else if (reason == RemovalReason.KILLED
+                && enchantingRemovalPolicy(
+                        this.walOwnedDeathPendingRemoval,
+                        this.walOwnedDeathFinalized,
+                        this.walOwnedRemovalInProgress)
+                        == EnchantingRemovalPolicy.IN_PROGRESS) {
+            // Reentrant removal from controller/event callbacks is absorbed by the outer terminal
+            // path; it must not run a second stop/unregister or persistence transfer.
+            return;
         }
         // On death, die() has already run the full cleanup (canonical-gated post-death state receipt +
         // stopWithRespawnNotification + unregisterFromGlobalRegistry + despwnCompanion).
@@ -741,7 +1126,13 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
             // makes clone cleanup and character-data deletion write an orphan's inventory back over
             // the owner+character canonical file they are intentionally removing. Keep chunk-unload
             // persistence, but never persist a terminal explicit discard implicitly.
-            if (shouldPersistInventoryForRemoval(reason)) {
+            if (CompanionIdentityReconciliationPolicy.shouldPersistCanonicalInventoryForRemoval(
+                    reason == RemovalReason.KILLED,
+                    reason == RemovalReason.DISCARDED,
+                    terminalRemovalMayPersist(
+                            CompanionManager.mayPersistCanonicalUnload(this),
+                            isEnchantingRecoveryBlocked(
+                                    CompanionEnchantRecoveryGate.Domain.ORDINARY_SAVE)))) {
                 PersistentDataManager.saveInventory(this);
             }
             if (this.controller != null) {

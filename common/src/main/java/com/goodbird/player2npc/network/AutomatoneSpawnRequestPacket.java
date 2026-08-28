@@ -5,6 +5,7 @@ import com.player2.playerengine.player2api.utils.CharacterUtils;
 import com.goodbird.player2npc.companion.CompanionManager;
 import dev.architectury.networking.NetworkManager;
 import io.netty.buffer.Unpooled;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import org.apache.logging.log4j.LogManager;
@@ -28,6 +29,10 @@ public class AutomatoneSpawnRequestPacket {
         return buf;
     }
 
+    public static FriendlyByteBuf create(RegistryAccess access, Character character) {
+        return create(character);
+    }
+
     public void write(FriendlyByteBuf buf) {
         CharacterUtils.writeToBuf(buf, character);
     }
@@ -36,7 +41,8 @@ public class AutomatoneSpawnRequestPacket {
         AutomatoneSpawnRequestPacket packet = new AutomatoneSpawnRequestPacket(var4);
         LOGGER.info("AutomatoneSpawnReqPacket C2S/ character={}", packet.character);
         if(packet.character != null){
-            var5.queue(() -> CompanionManager.get((ServerPlayer) var5.getPlayer()).ensureCompanionExists(packet.character));
+            var5.queue(() -> CompanionManager.get((ServerPlayer) var5.getPlayer())
+                    .connectCompanionManually(packet.character));
         }
     }
 }

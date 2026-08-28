@@ -7,6 +7,7 @@ import com.goodbird.player2npc.companion.gui.Player2NpcGuiSnapshot;
 import com.goodbird.player2npc.companion.gui.Player2NpcGuiStateService;
 import dev.architectury.networking.NetworkManager;
 import io.netty.buffer.Unpooled;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -31,6 +32,10 @@ public class GuiSnapshotRequestPacket {
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         new GuiSnapshotRequestPacket(tab).write(buf);
         return buf;
+    }
+
+    public static FriendlyByteBuf create(RegistryAccess access, Player2NpcTab tab) {
+        return create(tab);
     }
 
     public void write(FriendlyByteBuf buf) {

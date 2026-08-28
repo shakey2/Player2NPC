@@ -5,13 +5,16 @@ import com.player2.playerengine.automaton.api.entity.LivingEntityHungerManager;
 import com.player2.playerengine.automaton.api.entity.LivingEntityInventory;
 import com.player2.playerengine.player2api.Character;
 import com.player2.playerengine.player2api.utils.CharacterUtils;
+import com.player2.playerengine.enchanting.EnchantingInventoryPlan;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -21,6 +24,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.item.ItemStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -78,11 +82,198 @@ public final class PersistentDataManager {
     }
 
     public static boolean saveInventoryNowWithReceipt(AutomatoneEntity entity) {
+        CompanionExperienceKey canonical = CompanionManager.canonicalExperienceKeyFor(entity);
+        if (canonical != null && CompanionExperienceRegistry.isRecoveryBlocked(
+                entity, CompanionEnchantRecoveryGate.Domain.ORDINARY_SAVE)) {
+            return false;
+        }
         InventoryStateReceipt captured = captureInventoryStateNow(entity);
         if (!captured.ready() || captured.state() == null) {
             return false;
         }
         return saveStateInternal(entity, captured.state());
+    }
+
+    /** Builds the complete canonical inventory after-image without mutating the live body. */
+    static CompoundTag inventoryStateAfterPlan(AutomatoneEntity entity,
+            EnchantingInventoryPlan plan) {
+        if (entity == null || plan == null || !plan.accepted()) {
+            return null;
+        }
+        InventoryStateReceipt captured = captureInventoryStateNow(entity);
+        return inventoryStateAfterPlan(entity, plan, captured);
+    }
+
+    /** Derives the after-image from a caller-owned, single canonical capture. */
+    static CompoundTag inventoryStateAfterPlan(AutomatoneEntity entity,
+            EnchantingInventoryPlan plan, InventoryStateReceipt captured) {
+        if (entity == null || plan == null || !plan.accepted()
+                || captured == null || !captured.ready() || captured.state() == null
+                || !inventoryStateMatchesPlanBefore(entity, captured.state(), plan.before())) {
+            return null;
+        }
+        List<ItemStack> after = plan.after();
+        LivingEntityInventory staged = new LivingEntityInventory(entity);
+        if (after.size() != staged.getContainerSize()) {
+            return null;
+        }
+        for (int slot = 0; slot < after.size(); slot++) {
+            staged.setItem(slot, after.get(slot).copy());
+        }
+        CompoundTag state = captured.state().copy();
+        state.put(KEY_INVENTORY, writeInventoryNbt(entity, staged));
+        return state;
+    }
+
+    /** Full inventory equality proof between the canonical capture and a detached provider plan. */
+    static boolean inventoryStateMatchesPlanBefore(AutomatoneEntity entity,
+            CompoundTag capturedState, List<ItemStack> planBefore) {
+        if (entity == null || capturedState == null || planBefore == null) {
+            return false;
+        }
+        try {
+            ListTag inventoryNbt = inventoryListOrNull(capturedState);
+            if (inventoryNbt == null || planBefore.size() != entity.getLivingInventory().getContainerSize()) {
+                return false;
+            }
+            LivingEntityInventory captured = new LivingEntityInventory(entity);
+            readInventoryNbt(entity, captured, inventoryNbt);
+            if (captured.getContainerSize() != planBefore.size()) {
+                return false;
+            }
+            for (int slot = 0; slot < planBefore.size(); slot++) {
+                if (!ItemStack.matches(captured.getItem(slot), planBefore.get(slot))) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (RuntimeException mismatch) {
+            return false;
+        }
+    }
+
+    /** Decodes a caller-owned canonical receipt without recapturing or mutating the live body. */
+    static List<ItemStack> inventoryStacksFromState(AutomatoneEntity entity, CompoundTag capturedState) {
+        if (entity == null || capturedState == null) {
+            return null;
+        }
+        try {
+            ListTag inventoryNbt = inventoryListOrNull(capturedState);
+            if (inventoryNbt == null) {
+                return null;
+            }
+            LivingEntityInventory decoded = new LivingEntityInventory(entity);
+            readInventoryNbt(entity, decoded, inventoryNbt);
+            List<ItemStack> stacks = new ArrayList<>(decoded.getContainerSize());
+            for (int slot = 0; slot < decoded.getContainerSize(); slot++) {
+                stacks.add(decoded.getItem(slot).copy());
+            }
+            return List.copyOf(stacks);
+        } catch (RuntimeException malformed) {
+            return null;
+        }
+    }
+
+    /** Compares live inventory against a prior receipt without taking a second canonical capture. */
+    static boolean liveInventoryMatchesState(AutomatoneEntity entity, CompoundTag capturedState) {
+        if (entity == null || capturedState == null) {
+            return false;
+        }
+        try {
+            ListTag expected = inventoryListOrNull(capturedState);
+            return expected != null
+                    && expected.equals(writeInventoryNbt(entity, entity.getLivingInventory()));
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    static CompoundTag inventoryStateFromImage(byte[] bytes) {
+        if (bytes == null || bytes.length == 0 || bytes.length > CompanionEnchantTransaction.MAX_IMAGE_BYTES) {
+            return null;
+        }
+        try {
+            return CompanionEnchantTransaction.Image.fromBytes(bytes).tag();
+        } catch (RuntimeException malformed) {
+            return null;
+        }
+    }
+
+    /** Absolute adapter used by the WAL coordinator; never follows a symlink or escapes owners/. */
+    static CompanionEnchantTransactionCoordinator.ImageRead readCanonicalInventoryImage(
+            Path worldRoot, CompanionExperienceKey key) {
+        if (worldRoot == null || key == null) {
+            return CompanionEnchantTransactionCoordinator.ImageRead.ioFailure();
+        }
+        try {
+            Path file = canonicalInventoryPath(worldRoot, key);
+            if (Files.notExists(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                return CompanionEnchantTransactionCoordinator.ImageRead.absent();
+            }
+            if (Files.isSymbolicLink(file)) {
+                return CompanionEnchantTransactionCoordinator.ImageRead.symlink();
+            }
+            if (!Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                return CompanionEnchantTransactionCoordinator.ImageRead.nonregular();
+            }
+            long size = Files.size(file);
+            if (size <= 0L || size > CompanionEnchantTransaction.MAX_IMAGE_BYTES) {
+                return CompanionEnchantTransactionCoordinator.ImageRead.malformed();
+            }
+            return CompanionEnchantTransactionCoordinator.ImageRead.ready(Files.readAllBytes(file));
+        } catch (java.io.IOException | RuntimeException failure) {
+            return CompanionEnchantTransactionCoordinator.ImageRead.ioFailure();
+        }
+    }
+
+    static boolean promoteCanonicalInventoryImage(Path worldRoot, CompanionExperienceKey key,
+            CompoundTag afterImage) {
+        if (worldRoot == null || key == null || afterImage == null) {
+            return false;
+        }
+        try {
+            if (!isFullStateForIdentity(afterImage, key.ownerUuid(), key.characterId())) {
+                return false;
+            }
+            writeNbtAtomically(canonicalInventoryPath(worldRoot, key), afterImage);
+            return true;
+        } catch (Exception failure) {
+            return false;
+        }
+    }
+
+    static boolean reconcileCanonicalInventoryLive(AutomatoneEntity entity, CompoundTag afterImage) {
+        if (entity == null || afterImage == null || !applyInventoryStateNow(entity, afterImage)) {
+            return false;
+        }
+        try {
+            InventoryStateReceipt verified = captureInventoryStateNow(entity);
+            return verified.ready() && verified.state() != null
+                    && exactDurableAfterImage(verified.state(), afterImage);
+        } catch (RuntimeException verificationFailure) {
+            return false;
+        }
+    }
+
+    /** Pure exact-image proof used after a no-body promotion and on the later replacement restore. */
+    static boolean exactDurableAfterImage(CompoundTag loadedState, CompoundTag expectedAfterImage) {
+        if (loadedState == null || expectedAfterImage == null) {
+            return false;
+        }
+        try {
+            return CompanionEnchantTransaction.Image.fromTag(loadedState).matches(
+                    CompanionEnchantTransaction.Image.fromTag(expectedAfterImage));
+        } catch (RuntimeException malformed) {
+            return false;
+        }
+    }
+
+    private static Path canonicalInventoryPath(Path worldRoot, CompanionExperienceKey key)
+            throws java.io.IOException {
+        com.player2.playerengine.state.CompanionCharacterId characterId =
+                com.player2.playerengine.state.CompanionCharacterId.of(key.characterId());
+        return OwnerCharacterStoragePaths.ownerCharacterDir(worldRoot, key.ownerUuid(), characterId)
+                .resolve("inventory.dat");
     }
 
     /**
@@ -118,6 +309,33 @@ public final class PersistentDataManager {
             LOGGER.error("Error capturing transactional companion state for characterId={}",
                     getCharacterIdOrNull(entity), captureFailure);
             return InventoryStateReceipt.failed();
+        }
+    }
+
+    /**
+     * Returns the mutation-bearing subset used to prove that an unverified disk fallback has not
+     * acquired newer inventory/task-relevant state before a predecessor body appears. Head yaw and
+     * lifecycle feedback are deliberately excluded because they are not inventory authority.
+     */
+    static CompoundTag mutationAuthorityFingerprint(CompoundTag state) {
+        CompoundTag fingerprint = new CompoundTag();
+        if (state == null) {
+            return fingerprint;
+        }
+        copyIfPresent(state, fingerprint, KEY_SCHEMA);
+        copyIfPresent(state, fingerprint, KEY_INVENTORY);
+        copyIfPresent(state, fingerprint, KEY_SELECTED_SLOT);
+        copyIfPresent(state, fingerprint, KEY_HUNGER);
+        copyIfPresent(state, fingerprint, KEY_FOLLOW_MODE);
+        copyIfPresent(state, fingerprint, KEY_OWNER_UUID);
+        copyIfPresent(state, fingerprint, KEY_CHARACTER);
+        return fingerprint;
+    }
+
+    private static void copyIfPresent(CompoundTag source, CompoundTag destination, String key) {
+        net.minecraft.nbt.Tag value = source.get(key);
+        if (value != null) {
+            destination.put(key, value.copy());
         }
     }
 

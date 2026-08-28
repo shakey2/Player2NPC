@@ -13,6 +13,8 @@ public class Player2NpcButtonWidget extends AbstractWidget {
     private final boolean primary;
     private final ResourceLocation icon;
     private UiLayoutRect clip;
+    private boolean selected;
+    private boolean pending;
 
     public Player2NpcButtonWidget(int x, int y, int width, int height, Component message, boolean primary, Runnable onPress) {
         this(x, y, width, height, message, primary, null, onPress);
@@ -31,6 +33,16 @@ public class Player2NpcButtonWidget extends AbstractWidget {
         return this;
     }
 
+    public Player2NpcButtonWidget withSelected(boolean selected) {
+        this.selected = selected;
+        return this;
+    }
+
+    public Player2NpcButtonWidget withPending(boolean pending) {
+        this.pending = pending;
+        return this;
+    }
+
     public void setHeight(int height) {
         this.height = height;
     }
@@ -40,9 +52,10 @@ public class Player2NpcButtonWidget extends AbstractWidget {
         if (clip != null) {
             graphics.enableScissor(clip.x(), clip.y(), clip.right(), clip.bottom());
         }
-        UiRenderCompat.drawButton(graphics, getX(), getY(), getWidth(), getHeight(), active, isHoveredOrFocused(), primary);
+        boolean enabled = active && !pending;
+        UiRenderCompat.drawButton(graphics, getX(), getY(), getWidth(), getHeight(), enabled, isHoveredOrFocused(), primary);
         if (icon == null) {
-            int color = active ? Player2NpcUiTheme.TEXT : Player2NpcUiTheme.TEXT_DIM;
+            int color = enabled ? Player2NpcUiTheme.TEXT : Player2NpcUiTheme.TEXT_DIM;
             var gameFont = Minecraft.getInstance().font;
             Component visualMessage = getMessage();
             int maxTextWidth = Math.max(1, getWidth() - 8);
@@ -57,6 +70,16 @@ public class Player2NpcButtonWidget extends AbstractWidget {
         } else {
             int iconSize = Math.max(8, Math.min(16, Math.min(getWidth(), getHeight()) - 2));
             UiRenderCompat.drawIcon(graphics, icon, getX() + (getWidth() - iconSize) / 2, getY() + (getHeight() - iconSize) / 2, iconSize);
+        }
+        if (pending) {
+            graphics.fill(getX() + 1, getY() + 1, getX() + getWidth() - 1, getY() + getHeight() - 1, 0x7712172A);
+            graphics.fill(getX() + getWidth() - 5, getY() + 2, getX() + getWidth() - 2, getY() + 5,
+                    Player2NpcUiTheme.WARN);
+        }
+        if (selected) {
+            graphics.renderOutline(getX(), getY(), getWidth(), getHeight(), Player2NpcUiTheme.ACCENT);
+            graphics.fill(getX() + 2, getY() + getHeight() - 3, getX() + getWidth() - 2,
+                    getY() + getHeight() - 1, Player2NpcUiTheme.ACCENT);
         }
         if (clip != null) {
             graphics.disableScissor();
@@ -73,14 +96,14 @@ public class Player2NpcButtonWidget extends AbstractWidget {
 
     @Override
     public void onClick(double mouseX, double mouseY) {
-        if (active && visible && isInsideClip(mouseX, mouseY)) {
+        if (active && !pending && visible && isInsideClip(mouseX, mouseY)) {
             onPress.run();
         }
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!active || !visible || !CommonInputs.selected(keyCode)) {
+        if (!active || pending || !visible || !CommonInputs.selected(keyCode)) {
             return false;
         }
         playDownSound(Minecraft.getInstance().getSoundManager());

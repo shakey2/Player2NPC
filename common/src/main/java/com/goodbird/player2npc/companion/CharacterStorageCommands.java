@@ -210,11 +210,17 @@ public final class CharacterStorageCommands {
         ServerPlayer player = requireExecutorPlayer(ctx);
         try {
             CharacterStorageOperations.dismissAllAutomatonsForOwner(player);
+            if (CharacterStorageOperations.hasLoadedCanonicalBodyForOwner(
+                    player.getServer(), player.getUUID())) {
+                ctx.getSource().sendFailure(Component.translatable(
+                        "command.player2npc.storage.delete.error_live_body"));
+                return 0;
+            }
             CharacterStorageOperations.deleteAllCharacterData(player.getServer(), player.getUUID());
             ctx.getSource().sendSuccess(() -> Component.translatable("command.player2npc.storage.delete_self.success_all").withStyle(ChatFormatting.GREEN), false);
             return 1;
         } catch (IOException e) {
-            ctx.getSource().sendFailure(Component.translatable("command.player2npc.storage.delete.error_io", e.getMessage()));
+            ctx.getSource().sendFailure(storageDeleteFailure(e));
             return 0;
         }
     }
@@ -244,12 +250,17 @@ public final class CharacterStorageCommands {
             ServerPlayer online = server.getPlayerList().getPlayer(owner);
             if (online != null) {
                 CharacterStorageOperations.dismissAllAutomatonsForOwner(online);
+                if (CharacterStorageOperations.hasLoadedCanonicalBodyForOwner(server, owner)) {
+                    ctx.getSource().sendFailure(Component.translatable(
+                            "command.player2npc.storage.delete.error_live_body"));
+                    return 0;
+                }
             }
             CharacterStorageOperations.deleteAllCharacterData(server, owner);
             ctx.getSource().sendSuccess(() -> Component.translatable("command.player2npc.storage.delete_op.success_all", owner.toString()).withStyle(ChatFormatting.GREEN), true);
             return 1;
         } catch (IOException e) {
-            ctx.getSource().sendFailure(Component.translatable("command.player2npc.storage.delete.error_io", e.getMessage()));
+            ctx.getSource().sendFailure(storageDeleteFailure(e));
             return 0;
         }
     }
@@ -278,12 +289,15 @@ public final class CharacterStorageCommands {
             source.sendFailure(Component.translatable("command.player2npc.storage.delete.error_no_server"));
             return 0;
         }
-        boolean hadDir = java.nio.file.Files.isDirectory(CharacterStorageOperations.ownerDir(server, ownerUuid).resolve(characterId));
         CharacterStorageOperations.dismissLiveByCharacterId(server, ownerUuid, characterId);
+        CompanionExperienceKey key = CompanionExperienceKey.tryCreate(ownerUuid, characterId).orElse(null);
+        if (key != null && CompanionManager.loadedCanonicalBodyCount(server, key) != 0) {
+            source.sendFailure(Component.translatable(
+                    "command.player2npc.storage.delete.error_live_body"));
+            return 0;
+        }
         try {
-            if (hadDir) {
-                CharacterStorageOperations.deleteCharacterData(server, ownerUuid, characterId);
-            }
+            boolean hadDir = CharacterStorageOperations.deleteCharacterData(server, ownerUuid, characterId);
             if (hadDir) {
                 source.sendSuccess(() -> Component.translatable("command.player2npc.storage.delete.success_by_id", characterId).withStyle(ChatFormatting.GREEN), false);
             } else {
@@ -291,9 +305,21 @@ public final class CharacterStorageCommands {
             }
             return 1;
         } catch (IOException e) {
-            source.sendFailure(Component.translatable("command.player2npc.storage.delete.error_io", e.getMessage()));
+            source.sendFailure(storageDeleteFailure(e));
             return 0;
         }
+    }
+
+    private static Component storageDeleteFailure(IOException failure) {
+        String reason = failure == null ? "" : failure.getMessage();
+        return switch (reason) {
+            case "LIVE_CANONICAL_BODY_REMAINS" -> Component.translatable(
+                    "command.player2npc.storage.delete.error_live_body");
+            case "ENCHANTING_RECOVERY_REQUIRED" -> Component.translatable(
+                    "command.player2npc.storage.delete.error_recovery_required");
+            default -> Component.translatable(
+                    "command.player2npc.storage.delete.error_io", reason);
+        };
     }
 
     private static int listOp(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

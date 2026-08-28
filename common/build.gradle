@@ -19,6 +19,20 @@ tasks.register('farmingSettingsUiSelfTest', JavaExec) {
     enableAssertions = true
 }
 
+tasks.register('guiSearchCatalogSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.client.gui.search.GuiSearchCatalogSelfTest'
+    enableAssertions = true
+}
+
+tasks.register('buildingSettingsUiSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.gui.settings.BuildingSettingsUiSelfTest'
+    enableAssertions = true
+}
+
 tasks.register('companionIdentityReconciliationPolicySelfTest', JavaExec) {
     dependsOn classes
     classpath = sourceSets.main.runtimeClasspath
@@ -30,6 +44,13 @@ tasks.register('companionLifecycleReceiptPolicySelfTest', JavaExec) {
     dependsOn classes
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.goodbird.player2npc.companion.CompanionLifecycleReceiptPolicySelfTest'
+    enableAssertions = true
+}
+
+tasks.register('companionOwnerIncarnationPolicySelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.CompanionOwnerIncarnationPolicySelfTest'
     enableAssertions = true
 }
 
@@ -54,11 +75,132 @@ tasks.register('persistentDataManagerStateValidationSelfTest', JavaExec) {
     enableAssertions = true
 }
 
+tasks.register('characterStorageContainmentSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.CharacterStorageContainmentSelfTest'
+    enableAssertions = true
+}
+
+tasks.register('defaultStateServerProtocolSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.gui.DefaultStateGuiSessionSelfTest'
+    enableAssertions = true
+}
+
+tasks.register('companionCardActionLayoutSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.client.gui.CompanionCardActionLayoutSelfTest'
+    enableAssertions = true
+}
+
+tasks.register('companionDefaultStateUiReducerSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.client.gui.CompanionDefaultStateUiReducerSelfTest'
+    enableAssertions = true
+}
+
+tasks.register('companionExperienceMathSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.CompanionExperienceMathSelfTest'
+    enableAssertions = true
+}
+
+tasks.register('companionExperienceStorageSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.CompanionExperienceStorageSelfTest'
+    enableAssertions = true
+}
+
+tasks.register('companionExperienceServiceSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.CompanionExperienceServiceSelfTest'
+    enableAssertions = true
+}
+
+tasks.register('companionExperienceRewardPortSelfTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.CompanionExperienceRewardPortSelfTest'
+    enableAssertions = true
+}
+
+tasks.register('companionExperienceSnapshotProjectionSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.gui.CompanionExperienceSnapshotProjectionSelfTest'
+    enableAssertions = true
+}
+
+// Window-1 native-enchanting state/WAL/lifecycle fixtures run from the test source set so the
+// exact schema-v2 and recovery contracts remain release-gated alongside the existing projections.
+['companionExperienceV2SelfTest': 'com.goodbird.player2npc.companion.CompanionExperienceV2SelfTest',
+ 'companionEnchantTransactionSelfTest': 'com.goodbird.player2npc.companion.CompanionEnchantTransactionSelfTest',
+ 'companionEnchantLifecycleSelfTest': 'com.goodbird.player2npc.companion.CompanionEnchantLifecycleSelfTest',
+ 'companionExperienceV2ProjectionSelfTest': 'com.goodbird.player2npc.companion.gui.CompanionExperienceV2ProjectionSelfTest']
+        .each { taskName, mainClassName ->
+            tasks.register(taskName, JavaExec) {
+                dependsOn testClasses
+                classpath = sourceSets.test.runtimeClasspath
+                mainClass = mainClassName
+                enableAssertions = true
+            }
+        }
+
+
 tasks.named('check') {
     dependsOn tasks.named('farmingSettingsUiSelfTest')
+    dependsOn tasks.named('guiSearchCatalogSelfTest')
+    dependsOn tasks.named('buildingSettingsUiSelfTest')
     dependsOn tasks.named('companionIdentityReconciliationPolicySelfTest')
     dependsOn tasks.named('companionLifecycleReceiptPolicySelfTest')
+    dependsOn tasks.named('companionOwnerIncarnationPolicySelfTest')
     dependsOn tasks.named('offlineDeathTombstoneStorageSelfTest')
     dependsOn tasks.named('permadeathBanStorageSelfTest')
     dependsOn tasks.named('persistentDataManagerStateValidationSelfTest')
+    dependsOn tasks.named('characterStorageContainmentSelfTest')
+    dependsOn tasks.named('defaultStateServerProtocolSelfTest')
+    dependsOn tasks.named('companionCardActionLayoutSelfTest')
+    dependsOn tasks.named('companionDefaultStateUiReducerSelfTest')
+    dependsOn tasks.named('companionExperienceMathSelfTest')
+    dependsOn tasks.named('companionExperienceStorageSelfTest')
+    dependsOn tasks.named('companionExperienceServiceSelfTest')
+    dependsOn tasks.named('companionExperienceRewardPortSelfTest')
+    dependsOn tasks.named('companionExperienceSnapshotProjectionSelfTest')
+    dependsOn tasks.named('companionExperienceV2SelfTest')
+    dependsOn tasks.named('companionEnchantTransactionSelfTest')
+    dependsOn tasks.named('companionEnchantLifecycleSelfTest')
+    dependsOn tasks.named('companionExperienceV2ProjectionSelfTest')
+}
+
+// Staging-only code (mod backlog M12): the tester-build features live in ../staging-only, a separate private
+// repository the public repository ignores. Only script-tools/build-staging.ps1 passes -Pplayer2npc.staging=true;
+// any other build (plain Gradle, build-production.ps1) compiles the public code alone.
+def player2npcStaging = providers.gradleProperty('player2npc.staging').map { it.equalsIgnoreCase('true') }.getOrElse(false)
+if (player2npcStaging) {
+    File stagingRoot = rootProject.file('staging-only')
+    if (!new File(stagingRoot, 'common/src/main/java').isDirectory() || !new File(stagingRoot, 'staging.gradle').isFile()) {
+        throw new GradleException("player2npc.staging=true but ${stagingRoot} has no staging-only sources")
+    }
+    sourceSets.main.java.srcDir(new File(stagingRoot, 'common/src/main/java'))
+    sourceSets.main.resources.srcDir(new File(stagingRoot, 'common/src/main/resources'))
+    apply from: new File(stagingRoot, 'staging.gradle')
+}
+
+// The public extension stubs start nothing and register nothing unless the staging part is compiled in (M12).
+tasks.register('stagingExtensionsSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.extension.StagingExtensionsSelfTest'
+    systemProperty 'stagingExtensionsSelfTest.expectStaging', player2npcStaging.toString()
+    enableAssertions = true
+}
+tasks.named('check') {
+    dependsOn tasks.named('stagingExtensionsSelfTest')
 }

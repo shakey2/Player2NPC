@@ -4,10 +4,16 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.io.Writer;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.channels.FileChannel;
+import java.nio.channels.Channels;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
@@ -26,6 +32,10 @@ public final class OwnerUserSettingsStorage {
     public static final String KEY_AUTO_EQUIP_ARMOR = "autoEquipArmor";
     public static final String KEY_AUTO_RESPAWN = "autoRespawn";
     public static final String KEY_BOT_PERMADEATH = "botPermadeath";
+    public static final String KEY_COMMAND_LANGUAGE = "commandLanguage";
+    public static final String DEFAULT_COMMAND_LANGUAGE = "follow_minecraft";
+    private static final Set<String> SUPPORTED_COMMAND_LANGUAGES = Set.of(
+            DEFAULT_COMMAND_LANGUAGE, "en_us", "fr_fr", "es_es", "de_de", "ru_ru", "zh_cn", "ar_sa");
 
     public enum ListMode {
         BLACKLIST,
@@ -43,19 +53,27 @@ public final class OwnerUserSettingsStorage {
         }
     }
 
-    /**
-     * Per-owner settings snapshot.
-     *
-     * <p>{@code botPermadeath} is a tri-state nullable {@link Boolean}: {@code null} means
-     * "never set" (the JSON key is absent), so the lifecycle resolver can fall back to the
-     * world's hardcore flag (Model A). An explicit {@code true}/{@code false} is honored verbatim.
-     * Absent must never be coerced to {@code false}.
-     */
     public record Snapshot(ListMode userListMode, ListMode botListMode, boolean autoEquipArmor,
-                           boolean autoRespawn, Boolean botPermadeath) {
-        public static Snapshot defaults() {
-            return new Snapshot(ListMode.BLACKLIST, ListMode.BLACKLIST, true, true, null);
+                           boolean autoRespawn, Boolean botPermadeath /* tri-state: null = unset */,
+                           String commandLanguage) {
+        public Snapshot(ListMode userListMode, ListMode botListMode, boolean autoEquipArmor,
+                        boolean autoRespawn, Boolean botPermadeath) {
+            this(userListMode, botListMode, autoEquipArmor, autoRespawn, botPermadeath,
+                    DEFAULT_COMMAND_LANGUAGE);
         }
+
+        public Snapshot {
+            commandLanguage = commandLanguage == null ? DEFAULT_COMMAND_LANGUAGE : commandLanguage;
+        }
+
+        public static Snapshot defaults() {
+            return new Snapshot(ListMode.BLACKLIST, ListMode.BLACKLIST, true, true,
+                    /*botPermadeath*/ null, DEFAULT_COMMAND_LANGUAGE);
+        }
+    }
+
+    /** Bounded load outcome used by the owner GUI to distinguish malformed input from a valid default. */
+    public record LoadResult(Snapshot snapshot, boolean loadFailed) {
     }
 
     private OwnerUserSettingsStorage() {
@@ -67,9 +85,16 @@ public final class OwnerUserSettingsStorage {
     }
 
     public static Snapshot load(MinecraftServer server, UUID ownerUuid) {
-        Path path = fileFor(server, ownerUuid);
+        return loadResult(server, ownerUuid).snapshot();
+    }
+
+    public static LoadResult loadResult(MinecraftServer server, UUID ownerUuid) {
+        return loadResult(fileFor(server, ownerUuid));
+    }
+
+    public static LoadResult loadResult(Path path) {
         if (!Files.isRegularFile(path)) {
-            return Snapshot.defaults();
+            return new LoadResult(Snapshot.defaults(), false);
         }
         try {
             String raw = Files.readString(path, StandardCharsets.UTF_8);
@@ -82,14 +107,18 @@ public final class OwnerUserSettingsStorage {
                     : ListMode.BLACKLIST;
             boolean autoEquip = !root.has(KEY_AUTO_EQUIP_ARMOR) || root.get(KEY_AUTO_EQUIP_ARMOR).getAsBoolean();
             boolean autoRespawn = !root.has(KEY_AUTO_RESPAWN) || root.get(KEY_AUTO_RESPAWN).getAsBoolean();
-            // Tri-state: absent key stays null (unset). Never coerce absent to false.
+            // Tri-state: an absent key MUST stay null (unset) so the resolver's hardcore default applies.
+            // Never coerce absent -> false (Non-negotiable #6).
             Boolean botPermadeath = root.has(KEY_BOT_PERMADEATH)
                     ? root.get(KEY_BOT_PERMADEATH).getAsBoolean()
                     : null;
-            return new Snapshot(user, bot, autoEquip, autoRespawn, botPermadeath);
+            String commandLanguage = root.has(KEY_COMMAND_LANGUAGE)
+                    ? root.get(KEY_COMMAND_LANGUAGE).getAsString()
+                    : DEFAULT_COMMAND_LANGUAGE;
+            return new LoadResult(new Snapshot(user, bot, autoEquip, autoRespawn, botPermadeath, commandLanguage), false);
         } catch (Exception e) {
             LOGGER.warn("Failed to load user settings at {}", path, e);
-            return Snapshot.defaults();
+            return new LoadResult(Snapshot.defaults(), true);
         }
     }
 
@@ -97,26 +126,82 @@ public final class OwnerUserSettingsStorage {
      * Reads existing JSON (if any), updates known keys, preserves unknown keys, writes atomically via replace.
      */
     public static void saveSnapshot(MinecraftServer server, UUID ownerUuid, Snapshot snapshot) throws IOException {
-        Path path = fileFor(server, ownerUuid);
-        Files.createDirectories(path.getParent());
+        saveSnapshot(fileFor(server, ownerUuid), snapshot);
+    }
+
+    public static void saveSnapshot(Path path, Snapshot snapshot) throws IOException {
+        if (snapshot == null) {
+            throw new IOException("invalid_value");
+        }
+        Path parent = path.getParent();
+        Files.createDirectories(parent);
         JsonObject root = new JsonObject();
         if (Files.isRegularFile(path)) {
             try {
                 String raw = Files.readString(path, StandardCharsets.UTF_8);
                 root = JsonParser.parseString(raw).getAsJsonObject();
             } catch (Exception e) {
-                LOGGER.warn("Replacing malformed user settings at {}", path, e);
+                // Keep the malformed bytes available for diagnosis before an explicit valid save replaces them.
+                Path corrupt = path.resolveSibling(path.getFileName() + ".corrupt");
+                Files.copy(path, corrupt, StandardCopyOption.REPLACE_EXISTING);
+                LOGGER.warn("Replacing malformed user settings at {}; preserved {}", path, corrupt, e);
                 root = new JsonObject();
+            }
+        }
+        if (!isSupportedCommandLanguage(snapshot.commandLanguage())) {
+            // An unrelated owner-setting update may preserve an already-saved stale locale token,
+            // but no caller may introduce or change one. The explicit command-language editor only
+            // supplies allowlisted values, so the invalid state remains visible until that editor saves.
+            if (!root.has(KEY_COMMAND_LANGUAGE)
+                    || !root.get(KEY_COMMAND_LANGUAGE).isJsonPrimitive()
+                    || !root.get(KEY_COMMAND_LANGUAGE).getAsJsonPrimitive().isString()
+                    || !snapshot.commandLanguage().equals(root.get(KEY_COMMAND_LANGUAGE).getAsString())) {
+                throw new IOException("invalid_value");
             }
         }
         root.addProperty(KEY_USER_LIST_MODE, snapshot.userListMode().toJson());
         root.addProperty(KEY_BOT_LIST_MODE, snapshot.botListMode().toJson());
         root.addProperty(KEY_AUTO_EQUIP_ARMOR, snapshot.autoEquipArmor());
         root.addProperty(KEY_AUTO_RESPAWN, snapshot.autoRespawn());
-        // Only write botPermadeath when explicitly set; leaving it absent keeps it unset (null).
+        // Only write botPermadeath when explicitly set; leaving the key out keeps it unset (null),
+        // which the resolver maps to the world-hardcore default (Non-negotiable #6).
         if (snapshot.botPermadeath() != null) {
             root.addProperty(KEY_BOT_PERMADEATH, snapshot.botPermadeath());
         }
-        Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
+        root.addProperty(KEY_COMMAND_LANGUAGE, snapshot.commandLanguage());
+
+        Path temporary = Files.createTempFile(parent, path.getFileName().toString() + ".", ".tmp");
+        boolean moved = false;
+        try {
+            try (FileChannel channel = FileChannel.open(temporary,
+                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+                 Writer writer = Channels.newWriter(channel, StandardCharsets.UTF_8.newEncoder(), -1)) {
+                writer.write(GSON.toJson(root));
+                writer.flush();
+                try {
+                    channel.force(true);
+                } catch (UnsupportedOperationException ignored) {
+                    // A close/flush-backed replace remains safe on filesystems without force support.
+                }
+            }
+            try {
+                Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+            moved = true;
+        } finally {
+            if (!moved) {
+                Files.deleteIfExists(temporary);
+            }
+        }
+    }
+
+    public static boolean isSupportedCommandLanguage(String token) {
+        return token != null && SUPPORTED_COMMAND_LANGUAGES.contains(token);
+    }
+
+    public static Set<String> supportedCommandLanguages() {
+        return SUPPORTED_COMMAND_LANGUAGES;
     }
 }

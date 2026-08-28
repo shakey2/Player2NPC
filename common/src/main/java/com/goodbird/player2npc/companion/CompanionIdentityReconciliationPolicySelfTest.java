@@ -1,7 +1,9 @@
 package com.goodbird.player2npc.companion;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
 
 /** Controller-free checks for stable owner/character orphan reconciliation. */
 public final class CompanionIdentityReconciliationPolicySelfTest {
@@ -51,18 +53,23 @@ public final class CompanionIdentityReconciliationPolicySelfTest {
         require(mappedWins.consumeExactSnapshot(),
                 "a mapped canonical must consume its stale exact snapshot after success");
 
-        CompanionIdentityReconciliationPolicy.Decision adopt =
+        CompanionIdentityReconciliationPolicy.Decision ambiguousMapless =
                 CompanionIdentityReconciliationPolicy.decide(
                         null,
                         false,
                         false,
                         List.of(nearSameDimension, farSameDimension, otherDimension));
-        require(adopt.action() == CompanionIdentityReconciliationPolicy.Action.ADOPT_LOADED,
-                "without a map or snapshot the best exact live match must be adopted");
-        require(nearSameDimension.equals(adopt.canonicalUuid()),
-                "adoption must preserve deterministic selection order");
-        require(adopt.discardAfterSuccess().equals(List.of(farSameDimension, otherDimension)),
-                "adoption must retire all additional exact clones after success");
+        require(ambiguousMapless.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT
+                        && ambiguousMapless.discardAfterSuccess().isEmpty(),
+                "multiple mapless exact bodies must be preserved because ordering is not freshness");
+        CompanionIdentityReconciliationPolicy.Decision adoptSole =
+                CompanionIdentityReconciliationPolicy.decide(
+                        null, false, false, List.of(nearSameDimension));
+        require(adoptSole.action() == CompanionIdentityReconciliationPolicy.Action.ADOPT_LOADED
+                        && nearSameDimension.equals(adoptSole.canonicalUuid())
+                        && adoptSole.discardAfterSuccess().isEmpty(),
+                "a sole exact mapless body may be adopted without destroying another receipt");
 
         CompanionIdentityReconciliationPolicy.Decision snapshotFresh =
                 CompanionIdentityReconciliationPolicy.decide(
@@ -83,6 +90,16 @@ public final class CompanionIdentityReconciliationPolicySelfTest {
                         List.of(nearSameDimension));
         require(nonmatchingSnapshot.action() == CompanionIdentityReconciliationPolicy.Action.ADOPT_LOADED,
                 "a malformed or same-name/different-id snapshot must have no destructive authority");
+
+        CompanionIdentityReconciliationPolicy.Decision unresolvedMapped =
+                CompanionIdentityReconciliationPolicy.decide(
+                        nearSameDimension, false, false, List.of());
+        require(unresolvedMapped.action() == CompanionIdentityReconciliationPolicy.Action.DEFER_UNRESOLVED,
+                "an unresolved mapped body must fail closed instead of loading older disk state");
+        require(!CompanionIdentityReconciliationPolicy.complete(
+                        unresolvedMapped,
+                        CompanionIdentityReconciliationPolicy.CanonicalReceipt.missing()).canonicalReady(),
+                "an unresolved mapping has no canonical commit receipt");
 
         CompanionIdentityReconciliationPolicy.Completion rejectedSpawn =
                 CompanionIdentityReconciliationPolicy.complete(
@@ -132,6 +149,295 @@ public final class CompanionIdentityReconciliationPolicySelfTest {
                 "death owns its separate persistence path");
         require(CompanionIdentityReconciliationPolicy.shouldPersistInventoryForRemoval(false, false),
                 "ordinary chunk unload must keep persistence enabled");
+        CompanionIdentityReconciliationPolicy.Decision ordinaryFresh = ordinaryFreshDecision();
+        require(CompanionIdentityReconciliationPolicy.mayScheduleIdentityObservation(ordinaryFresh),
+                "an unverified disk fallback needs a nondestructive late-body observation window");
+
+        UUID fallback = UUID.fromString("00000000-0000-0000-0000-000000000040");
+        UUID richOld = UUID.fromString("00000000-0000-0000-0000-000000000041");
+        UUID secondOld = UUID.fromString("00000000-0000-0000-0000-000000000042");
+        CompanionIdentityReconciliationPolicy.Decision unchangedFallbackConflict =
+                CompanionIdentityReconciliationPolicy.decide(
+                        fallback,
+                        true,
+                        false,
+                        List.of(fallback, richOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        true);
+        require(unchangedFallbackConflict.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT
+                        && fallback.equals(unchangedFallbackConflict.canonicalUuid())
+                        && unchangedFallbackConflict.discardAfterSuccess().isEmpty(),
+                "a sole alternate without an exact displaced-UUID receipt must remain ambiguous");
+        require(!CompanionIdentityReconciliationPolicy.complete(
+                        unchangedFallbackConflict,
+                        CompanionIdentityReconciliationPolicy.CanonicalReceipt.existing())
+                        .discardNow().contains(richOld),
+                "the sole alternate must never become an immediate cleanup target");
+
+        CompanionIdentityReconciliationPolicy.Decision mutatedFallbackConflict =
+                CompanionIdentityReconciliationPolicy.decide(
+                        fallback,
+                        true,
+                        false,
+                        List.of(fallback, richOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        false);
+        require(mutatedFallbackConflict.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT
+                        && mutatedFallbackConflict.discardAfterSuccess().isEmpty(),
+                "a fallback that may have acquired newer state must preserve both bodies");
+        CompanionIdentityReconciliationPolicy.Decision multiplePredecessors =
+                CompanionIdentityReconciliationPolicy.decide(
+                        fallback,
+                        true,
+                        false,
+                        List.of(fallback, richOld, secondOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        true);
+        require(multiplePredecessors.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT
+                        && multiplePredecessors.discardAfterSuccess().isEmpty(),
+                "multiple predecessor receipts must all survive ambiguous recovery");
+
+        CompanionIdentityReconciliationPolicy.Decision delayedReplay =
+                CompanionIdentityReconciliationPolicy.decide(
+                        fallback,
+                        true,
+                        false,
+                        List.of(fallback, richOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        false);
+        require(delayedReplay.discardAfterSuccess().isEmpty()
+                        && CompanionIdentityReconciliationPolicy.complete(
+                                delayedReplay,
+                                CompanionIdentityReconciliationPolicy.CanonicalReceipt.existing())
+                                .discardNow().isEmpty(),
+                "the delayed rescan must preserve the same unverified conflict as the immediate pass");
+
+        CompanionIdentityReconciliationPolicy.Decision authoritativeControl =
+                CompanionIdentityReconciliationPolicy.decide(
+                        fallback,
+                        true,
+                        false,
+                        List.of(fallback, richOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.AUTHORITATIVE_RECEIPT,
+                        true);
+        require(authoritativeControl.action()
+                        == CompanionIdentityReconciliationPolicy.Action.KEEP_MAPPED
+                        && authoritativeControl.discardAfterSuccess().equals(List.of(richOld)),
+                "a stronger authoritative receipt may still converge exact duplicates");
+
+        CompanionIdentityReconciliationPolicy.Decision unresolvedAuthoritativeMapping =
+                CompanionIdentityReconciliationPolicy.decide(
+                        fallback,
+                        false,
+                        false,
+                        List.of(richOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.AUTHORITATIVE_RECEIPT,
+                        true,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.LEGACY_UNKNOWN);
+        require(unresolvedAuthoritativeMapping.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT
+                        && fallback.equals(unresolvedAuthoritativeMapping.canonicalUuid())
+                        && unresolvedAuthoritativeMapping.discardAfterSuccess().isEmpty(),
+                "an unloaded authoritative mapping must not be abandoned for a loaded alternate body");
+        CompanionIdentityReconciliationPolicy.Decision retainedSnapshotVsUnloadedMapping =
+                CompanionIdentityReconciliationPolicy.decide(
+                        fallback,
+                        false,
+                        true,
+                        List.of(),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.AUTHORITATIVE_RECEIPT,
+                        true,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.AUTHORITATIVE_RECEIPT);
+        require(retainedSnapshotVsUnloadedMapping.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_UNRESOLVED
+                        && fallback.equals(retainedSnapshotVsUnloadedMapping.canonicalUuid())
+                        && !retainedSnapshotVsUnloadedMapping.consumeExactSnapshot()
+                        && retainedSnapshotVsUnloadedMapping.discardAfterSuccess().isEmpty(),
+                "a retained lifecycle snapshot must not respawn over an unresolved mapped body");
+        CompanionIdentityReconciliationPolicy.Decision authoritativeSnapshotVsMutatedFallback =
+                CompanionIdentityReconciliationPolicy.decide(
+                        fallback,
+                        true,
+                        true,
+                        List.of(fallback),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        false,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.AUTHORITATIVE_RECEIPT);
+        require(authoritativeSnapshotVsMutatedFallback.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT
+                        && !authoritativeSnapshotVsMutatedFallback.consumeExactSnapshot()
+                        && authoritativeSnapshotVsMutatedFallback.discardAfterSuccess().isEmpty(),
+                "an authoritative older snapshot must not overwrite a fallback that acquired newer state");
+
+        CompoundTag baseline = new CompoundTag();
+        baseline.putInt("inventoryFingerprint", 7);
+        CompanionCanonicalProvenance.Entry provenance =
+                CompanionCanonicalProvenance.unverifiedDiskFallback(
+                        owner, "character-a", fallback, baseline);
+        CompoundTag encoded = CompanionCanonicalProvenance.encode(Map.of("Maria", provenance));
+        Map<String, CompanionCanonicalProvenance.Entry> decoded =
+                CompanionCanonicalProvenance.decode(encoded, owner);
+        require(decoded.containsKey("Maria")
+                        && decoded.get("Maria").matches(owner, "character-a", fallback)
+                        && decoded.get("Maria").isUnverifiedLineage()
+                        && baseline.equals(decoded.get("Maria").baselineMutationState()),
+                "unverified fallback provenance and its mutation baseline must survive NBT round-trip");
+
+        CompoundTag transferredState = new CompoundTag();
+        transferredState.putString("inventory", "mutated-after-fallback");
+        CompoundTag lineageSnapshot = CompanionCanonicalProvenance.carryIntoState(
+                transferredState, provenance);
+        UUID replacement = UUID.fromString("00000000-0000-0000-0000-000000000043");
+        CompanionCanonicalProvenance.Entry restoredLineage =
+                CompanionCanonicalProvenance.fromStateOrLegacy(
+                        lineageSnapshot, owner, "character-a", replacement);
+        require(restoredLineage.source()
+                        == CompanionCanonicalProvenance.Source.DISK_FALLBACK_UNVERIFIED
+                        && baseline.equals(restoredLineage.baselineMutationState())
+                        && replacement.equals(restoredLineage.mappedUuid()),
+                "death, relocation, and dismissal replacements must retain the original fallback baseline");
+
+        CompanionIdentityReconciliationPolicy.Decision postLifecycleConflict =
+                CompanionIdentityReconciliationPolicy.decide(
+                        replacement,
+                        true,
+                        false,
+                        List.of(replacement, richOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        false,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.LEGACY_UNKNOWN);
+        require(postLifecycleConflict.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT
+                        && postLifecycleConflict.discardAfterSuccess().isEmpty(),
+                "a mutated fallback must remain conflicted after a lifecycle UUID replacement");
+
+        CompoundTag newerDiskState = new CompoundTag();
+        newerDiskState.putInt("inventoryFingerprint", 99);
+        CompanionCanonicalProvenance.Entry nullStateReplacement =
+                CompanionCanonicalProvenance.diskBackedReplacement(
+                        provenance, owner, "character-a", replacement, newerDiskState);
+        require(nullStateReplacement.source()
+                        == CompanionCanonicalProvenance.Source.DISK_FALLBACK_UNVERIFIED
+                        && baseline.equals(nullStateReplacement.baselineMutationState())
+                        && !newerDiskState.equals(nullStateReplacement.baselineMutationState()),
+                "an unresolved disk-backed replacement must retain the original fallback baseline");
+        CompanionIdentityReconciliationPolicy.Decision postNullStateReplacementConflict =
+                CompanionIdentityReconciliationPolicy.decide(
+                        replacement,
+                        true,
+                        false,
+                        List.of(replacement, richOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        newerDiskState.equals(nullStateReplacement.baselineMutationState()),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.LEGACY_UNKNOWN);
+        require(postNullStateReplacementConflict.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT
+                        && postNullStateReplacementConflict.discardAfterSuccess().isEmpty(),
+                "a newer disk reload must not reset authority and discard its state for a late predecessor");
+
+        CompanionIdentityReconciliationPolicy.Decision unverifiedDeath =
+                CompanionIdentityReconciliationPolicy.decideAfterDeath(
+                        fallback,
+                        fallback,
+                        true,
+                        false,
+                        false,
+                        List.of(richOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        false,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.LEGACY_UNKNOWN);
+        require(unverifiedDeath.action() == CompanionIdentityReconciliationPolicy.Action.SPAWN_FRESH
+                        && unverifiedDeath.discardAfterSuccess().isEmpty(),
+                "death of an unverified fallback must not retire a predecessor body");
+        CompanionIdentityReconciliationPolicy.Decision unverifiedDeathMultiple =
+                CompanionIdentityReconciliationPolicy.decideAfterDeath(
+                        fallback,
+                        fallback,
+                        true,
+                        false,
+                        false,
+                        List.of(richOld, secondOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        false,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.LEGACY_UNKNOWN);
+        require(unverifiedDeathMultiple.discardAfterSuccess().isEmpty(),
+                "death of an unverified fallback must preserve every predecessor receipt");
+        require(!CompanionIdentityReconciliationPolicy.authoritativeSnapshotMayOverrideDyingState(
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.AUTHORITATIVE_RECEIPT,
+                        false),
+                "an older authoritative snapshot must not override a mutated fallback's death state");
+        require(CompanionIdentityReconciliationPolicy.authoritativeSnapshotMayOverrideDyingState(
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.AUTHORITATIVE_RECEIPT,
+                        true),
+                "an unchanged provisional fallback may yield death recovery to a stronger snapshot");
+
+        CompanionIdentityReconciliationPolicy.Decision unverifiedSnapshotConflict =
+                CompanionIdentityReconciliationPolicy.decide(
+                        null,
+                        false,
+                        true,
+                        List.of(richOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.LEGACY_UNKNOWN,
+                        false,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.DISK_FALLBACK_UNVERIFIED);
+        require(unverifiedSnapshotConflict.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT
+                        && unverifiedSnapshotConflict.discardAfterSuccess().isEmpty(),
+                "a clean-quit snapshot from an unverified lineage must preserve a late predecessor");
+        CompanionIdentityReconciliationPolicy.Decision maplessDeathSnapshotRetry =
+                CompanionIdentityReconciliationPolicy.decide(
+                        null,
+                        false,
+                        true,
+                        List.of(),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.LEGACY_UNKNOWN,
+                        false,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.LEGACY_UNKNOWN);
+        require(maplessDeathSnapshotRetry.action()
+                        == CompanionIdentityReconciliationPolicy.Action.SPAWN_FRESH
+                        && maplessDeathSnapshotRetry.consumeExactSnapshot()
+                        && maplessDeathSnapshotRetry.discardAfterSuccess().isEmpty(),
+                "a known-dead map transitioned to its exact snapshot must remain automatically retryable");
+
+        CompanionCanonicalProvenance.Entry legacyRestored =
+                CompanionCanonicalProvenance.fromStateOrLegacy(
+                        new CompoundTag(), owner, "character-a", replacement);
+        require(legacyRestored.source() == CompanionCanonicalProvenance.Source.LEGACY_UNKNOWN,
+                "missing pre-upgrade lineage must remain unknown rather than gain destructive authority");
+        CompanionCanonicalProvenance.Entry legacyDiskReplacement =
+                CompanionCanonicalProvenance.diskBackedReplacement(
+                        CompanionCanonicalProvenance.legacyUnknown(
+                                owner, "character-a", fallback),
+                        owner,
+                        "character-a",
+                        replacement,
+                        newerDiskState);
+        require(legacyDiskReplacement.source()
+                        == CompanionCanonicalProvenance.Source.LEGACY_UNKNOWN
+                        && legacyDiskReplacement.baselineMutationState() == null,
+                "a pre-upgrade unresolved mapping must not gain a fresh destructive disk baseline");
+        CompanionIdentityReconciliationPolicy.Decision legacyConflict =
+                CompanionIdentityReconciliationPolicy.decide(
+                        fallback,
+                        true,
+                        false,
+                        List.of(fallback, richOld),
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.LEGACY_UNKNOWN,
+                        false,
+                        CompanionIdentityReconciliationPolicy.MappedAuthority.LEGACY_UNKNOWN);
+        require(legacyConflict.action()
+                        == CompanionIdentityReconciliationPolicy.Action.DEFER_CONFLICT
+                        && legacyConflict.discardAfterSuccess().isEmpty(),
+                "pre-upgrade mappings without provenance must preserve late exact bodies");
+    }
+
+    private static CompanionIdentityReconciliationPolicy.Decision ordinaryFreshDecision() {
+        return CompanionIdentityReconciliationPolicy.decide(null, false, false, List.of());
     }
 
     private static CompanionIdentityReconciliationPolicy.Candidate candidate(

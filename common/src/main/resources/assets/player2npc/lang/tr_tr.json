@@ -259,6 +259,12 @@
 
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "Başlangıç",
+  "screen.player2npc.ui.tab.search": "Ara",
+  "screen.player2npc.ui.search.title": "Ayarları Ara",
+  "screen.player2npc.ui.search.body": "Herhangi bir yapılandırma seçeneğini bulup doğrudan ona gidin.",
+  "screen.player2npc.ui.search.placeholder": "Yapılandırma seçeneklerinde ara...",
+  "screen.player2npc.ui.search.no_results": "Eşleşen yapılandırma seçeneği yok.",
+  "screen.player2npc.ui.search.result_count": "Sonuçlar: %s",
   "screen.player2npc.ui.tab.companions": "Yoldaşlar",
   "screen.player2npc.ui.tab.behavior": "Davranış",
   "screen.player2npc.ui.tab.budget": "Bütçe ve Joules",
@@ -697,6 +703,8 @@
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.description": "Yol bulmada iyileşme olmadan bu süre geçtikten sonra kurtarma gezinmesini durdur. Bu erken durdurmayı kapatmak için 0 ayarlayın.",
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.unit": "saniye",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.title": "EllieGPS",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.title": "Karaktere özel EllieGPS depolaması",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.description": "Her sahip ve karakter için ayrı bir EllieGPS veri kümesi tutun. Paylaşılan eski küresel veri kümesini kullanmak için bunu kapatın. Değiştirmek veri kümelerini eşzamanlamaz.",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.description": "Envanter ve çiftlik yol noktalarının oluşturulmasını, aranmasını, denetlenmesini ve bellekte tutulmasını etkinleştirin.",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.title": "Envanter anlık görüntüsü yuva sınırı",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.description": "Kullanılan yuvalar bu sınırı aştığında bir kabın tam öğe anlık görüntüsünü atla; EllieGPS anahtar sözcükleri yine kaydeder.",
@@ -823,5 +831,17 @@
   "message.player2npc.companion.lifecycle_message_degraded": "%s is active with restored state, but its lifecycle message could not be delivered.",
   "message.player2npc.companion.despawned_with_task": "%s was despawned while working; that task was cancelled.",
   "message.player2npc.companion.duplicate_task_cancelled": "A duplicate %s was removed during recovery; its unfinished task was cancelled.",
-  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried."
+  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried.",
+  "message.player2npc.companion.restore_deferred_unresolved": "%s için önceki gövdenin durumu hâlâ çözümleniyor. Kayıtlı envantere dokunulmadı; kurtarma otomatik olarak yeniden denenecek.",
+  "message.player2npc.companion.restore_unresolved_disk_fallback": "Önceki gövdesinin durumu çözülemediği için %s kayıtlı envanterden geri yüklendi. Kayıtlı envanter eski olabilir; daha sonra bulunan her gövde korunacak.",
+  "message.player2npc.companion.restore_identity_conflict": "%s için kurtarılabilir birden fazla gövde var ve hangisinin geçerli envantere sahip olduğu belirsiz. Envanterin eski bir hâle dönmesi riskine karşı hepsi korundu.",
+  "message.player2npc.companion.owner_handoff_degraded": "Yeniden doğmanızın ardından refakatçi kurtarma işlemi gecikti. Durum korundu; kurtarma otomatik olarak yeniden denenecek.",
+  "message.player2npc.companion.noncanonical_death_quarantined": "Envanter çakışması sırasında %s için alternatif bir gövde öldü. Durumu silinmek yerine karantinaya alındı.",
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "Envanter çakışması sırasında %s için alternatif bir gövde öldü, ancak karantina kaydı kaydedilemedi. Asıl durumun üzerine yazılmadı."
+  ,
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "Yoldaşları bağlantılarının kesildiği konuma geri döndür",
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "Manuel bağlantı kesmeyi, sahibin çıkış yapmasını ve sunucunun düzgün kapanmasını açıklar; devre dışı bırakıldığında normal olarak sahibinin yanına dönme davranışı kullanılır.",
+  "message.player2npc.companion.disconnect_return.capture_failed": "%s'nin bağlantısı kesildi, ancak tam dönüş konumu kaydedilemedi.",
+  "message.player2npc.companion.disconnect_return.deferred_capture_failed": "%s'nin önceki bağlantı kesme konumu kullanılamadığından normal dönüş davranışı kullanıldı.",
+"message.player2npc.companion.disconnect_return.fallback": "%s için kaydedilen konum kullanılamadı veya güvenli değildi; bu nedenle refakatçi sahibinin yakınına döndü."
 }

@@ -4,34 +4,65 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.goodbird.player2npc.client.util.SkinManager;
 import com.player2.playerengine.player2api.Character;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 
 public class Player2NpcCharacterCardWidget extends AbstractWidget {
-    private static final ResourceLocation GUI_ICONS_LOCATION = new ResourceLocation("textures/gui/icons.png");
-    private static final int HEART_CONTAINER_U = 16;
-    private static final int HEART_FULL_U = 52;
-    private static final int HEART_HALF_U = 61;
-    private static final int HEART_V = 0;
-    private static final int FOOD_EMPTY_U = 16;
-    private static final int FOOD_FULL_U = 52;
-    private static final int FOOD_HALF_U = 61;
-    private static final int FOOD_V = 27;
+    // 1.20.1 has no GuiGraphics.blitSprite; use the legacy HUD icon sheet coordinates.
+    private static final ResourceLocation GUI_ICONS = new ResourceLocation("textures/gui/icons.png");
 
     private final Character character;
     private final boolean connected;
+    private final boolean extraActionEnabled;
     private final Player2NpcHubScreen.CompanionVitals vitals;
+    private final Component defaultStateStatus;
+    private final Component actionResult;
     private UiLayoutRect clip;
 
     public Player2NpcCharacterCardWidget(int x, int y, int width, int height, Character character, boolean connected,
                                          Player2NpcHubScreen.CompanionVitals vitals) {
+        this(x, y, width, height, character, connected, vitals, Component.empty(), Component.empty(), false);
+    }
+
+    public Player2NpcCharacterCardWidget(
+            int x,
+            int y,
+            int width,
+            int height,
+            Character character,
+            boolean connected,
+            Player2NpcHubScreen.CompanionVitals vitals,
+            Component defaultStateStatus,
+            Component actionResult) {
+        this(x, y, width, height, character, connected, vitals, defaultStateStatus, actionResult, false);
+    }
+
+    public Player2NpcCharacterCardWidget(
+            int x,
+            int y,
+            int width,
+            int height,
+            Character character,
+            boolean connected,
+            Player2NpcHubScreen.CompanionVitals vitals,
+            Component defaultStateStatus,
+            Component actionResult,
+            boolean extraActionEnabled) {
         super(x, y, width, height, Component.nullToEmpty(character.shortName()));
         this.character = character;
         this.connected = connected;
+        this.extraActionEnabled = extraActionEnabled;
         this.vitals = vitals;
+        this.defaultStateStatus = defaultStateStatus == null ? Component.empty() : defaultStateStatus;
+        this.actionResult = actionResult == null ? Component.empty() : actionResult;
         this.active = false;
     }
 
@@ -46,15 +77,31 @@ public class Player2NpcCharacterCardWidget extends AbstractWidget {
             graphics.enableScissor(clip.x(), clip.y(), clip.right(), clip.bottom());
         }
         UiRenderCompat.fillPanel(graphics, getX(), getY(), getWidth(), getHeight(), 0xAA22313D);
+        CompanionCardActionLayout.Layout layout = CompanionCardActionLayout.compute(
+                getX(), getY(), getWidth(), extraActionEnabled);
         ResourceLocation skinId = SkinManager.getSkinIdentifier(character.skinURL());
-        SkinManager.renderSkinHead(graphics, getX() + 6, getY() + 6, 28, skinId);
+        SkinManager.renderSkinHead(graphics, layout.headBounds().x(), layout.headBounds().y(),
+                layout.headBounds().width(), skinId);
         Minecraft client = Minecraft.getInstance();
-        graphics.drawString(client.font, Component.nullToEmpty(clamp(character.shortName(), 22)), getX() + 40, getY() + 5, Player2NpcUiTheme.TEXT, false);
-        graphics.drawString(client.font, Component.nullToEmpty(clamp(character.name(), 28)), getX() + 40, getY() + 17, Player2NpcUiTheme.TEXT_MUTED, false);
-        graphics.drawString(client.font, Player2NpcHubScreen.companionStatus(connected), getX() + 40, getY() + 29,
-                connected ? Player2NpcUiTheme.GOOD : Player2NpcUiTheme.BAD, false);
+        UiLayoutRect text = layout.textBounds();
+        drawClamped(graphics, client.font, Component.nullToEmpty(character.shortName()),
+                text.x(), text.y(), text.width(), Player2NpcUiTheme.TEXT);
+        drawClamped(graphics, client.font, Component.nullToEmpty(character.name()),
+                text.x(), text.y() + 12, text.width(), Player2NpcUiTheme.TEXT_MUTED);
+        drawClamped(graphics, client.font, Player2NpcHubScreen.companionStatus(connected),
+                text.x(), text.y() + 24, text.width(),
+                connected ? Player2NpcUiTheme.GOOD : Player2NpcUiTheme.BAD);
+        if (!defaultStateStatus.getString().isBlank()) {
+            drawClamped(graphics, client.font, defaultStateStatus,
+                    text.x(), text.y() + 36, text.width(), Player2NpcUiTheme.ACCENT);
+        }
+        if (!actionResult.getString().isBlank() && layout.resultBounds().width() > 0) {
+            drawClamped(graphics, client.font, actionResult,
+                    layout.resultBounds().x(), layout.resultBounds().y(), layout.resultBounds().width(),
+                    Player2NpcUiTheme.WARN);
+        }
         if (connected) {
-            renderVitals(graphics, getX() + getWidth() - 6, getY() + getHeight() - 1, vitals);
+            renderVitals(graphics, layout.vitalsBounds().right(), layout.vitalsBounds().bottom(), vitals);
         }
         if (clip != null) {
             graphics.disableScissor();
@@ -73,21 +120,21 @@ public class Player2NpcCharacterCardWidget extends AbstractWidget {
         for (int i = 0; i < hearts; i++) {
             int x = heartStartX + i * 8;
             int y = bottom - 20;
-            graphics.blit(GUI_ICONS_LOCATION, x, y, HEART_CONTAINER_U, HEART_V, 9, 9);
+            graphics.blit(GUI_ICONS, x, y, 16, 0, 9, 9);
             if (i * 2 + 1 < health) {
-                graphics.blit(GUI_ICONS_LOCATION, x, y, HEART_FULL_U, HEART_V, 9, 9);
+                graphics.blit(GUI_ICONS, x, y, 52, 0, 9, 9);
             } else if (i * 2 + 1 == health) {
-                graphics.blit(GUI_ICONS_LOCATION, x, y, HEART_HALF_U, HEART_V, 9, 9);
+                graphics.blit(GUI_ICONS, x, y, 61, 0, 9, 9);
             }
         }
         for (int i = 0; i < 10; i++) {
             int x = right - i * 8 - 9;
             int y = bottom - 10;
-            graphics.blit(GUI_ICONS_LOCATION, x, y, FOOD_EMPTY_U, FOOD_V, 9, 9);
+            graphics.blit(GUI_ICONS, x, y, 16, 27, 9, 9);
             if (i * 2 + 1 < food) {
-                graphics.blit(GUI_ICONS_LOCATION, x, y, FOOD_FULL_U, FOOD_V, 9, 9);
+                graphics.blit(GUI_ICONS, x, y, 52, 27, 9, 9);
             } else if (i * 2 + 1 == food) {
-                graphics.blit(GUI_ICONS_LOCATION, x, y, FOOD_HALF_U, FOOD_V, 9, 9);
+                graphics.blit(GUI_ICONS, x, y, 61, 27, 9, 9);
             }
         }
         RenderSystem.disableBlend();
@@ -97,10 +144,26 @@ public class Player2NpcCharacterCardWidget extends AbstractWidget {
     protected void updateWidgetNarration(NarrationElementOutput builder) {
     }
 
-    private String clamp(String raw, int max) {
-        if (raw == null) {
-            return "";
+    private static void drawClamped(
+            GuiGraphics graphics,
+            Font font,
+            Component value,
+            int x,
+            int y,
+            int width,
+            int color) {
+        if (width <= 0) {
+            return;
         }
-        return raw.length() <= max ? raw : raw.substring(0, max - 1) + "...";
+        FormattedCharSequence visual;
+        if (font.width(value) <= width) {
+            visual = value.getVisualOrderText();
+        } else {
+            int bodyWidth = Math.max(1, width - font.width(CommonComponents.ELLIPSIS));
+            FormattedText body = font.substrByWidth(value, bodyWidth);
+            visual = Language.getInstance().getVisualOrder(
+                    FormattedText.composite(body, CommonComponents.ELLIPSIS));
+        }
+        graphics.drawString(font, visual, x, y, color, false);
     }
 }

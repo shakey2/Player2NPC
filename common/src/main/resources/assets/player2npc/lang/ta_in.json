@@ -259,6 +259,12 @@
 
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "தொடங்குதல்",
+  "screen.player2npc.ui.tab.search": "தேடல்",
+  "screen.player2npc.ui.search.title": "அமைப்புத் தேடல்",
+  "screen.player2npc.ui.search.body": "எந்த அமைப்பையும் தேடி, அதற்கு நேரடியாகச் செல்லுங்கள்.",
+  "screen.player2npc.ui.search.placeholder": "அமைப்பு விருப்பங்களைத் தேடு...",
+  "screen.player2npc.ui.search.no_results": "பொருந்தும் அமைப்பு விருப்பங்கள் எதுவும் இல்லை.",
+  "screen.player2npc.ui.search.result_count": "முடிவுகள்: %s",
   "screen.player2npc.ui.tab.companions": "துணையாளர்கள்",
   "screen.player2npc.ui.tab.behavior": "நடத்தை",
   "screen.player2npc.ui.tab.budget": "பட்ஜெட் மற்றும் Joules",
@@ -697,6 +703,8 @@
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.description": "பாதை அமைப்பில் முன்னேற்றமில்லாமல் இந்த நேரத்திற்குப் பிறகு மீட்பு அலைச்சலை நிறுத்தவும். இந்த ஆரம்ப நிறுத்தத்தை நிறுத்த 0 என அமைக்கவும்.",
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.unit": "வினாடிகள்",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.title": "EllieGPS",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.title": "கதாபாத்திரத்திற்கான EllieGPS சேமிப்பு",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.description": "ஒவ்வொரு உரிமையாளர் மற்றும் கதாபாத்திரத்திற்கும் தனி EllieGPS தரவுத்தொகுப்பை வைத்திருங்கள். பகிரப்பட்ட மரபு உலகளாவிய தரவுத்தொகுப்பைப் பயன்படுத்த இதை முடக்கவும். மாற்றுவது தரவுத்தொகுப்புகளை ஒத்திசைக்காது.",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.description": "சரக்கு மற்றும் பண்ணை வழிப்புள்ளிகளை உருவாக்குதல், தேடுதல், தணிக்கை செய்தல் மற்றும் நினைவில் வைத்தல் ஆகியவற்றை இயக்கவும்.",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.title": "சரக்கு ஸ்னாப்ஷாட் இட வரம்பு",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.description": "பயன்படுத்திய இடங்கள் இந்த வரம்பை மீறும்போது கொள்கலனின் முழுப் பொருள் ஸ்னாப்ஷாட்டைத் தவிர்க்கவும்; EllieGPS முக்கியச் சொற்களைச் சேமிக்கும்.",
@@ -823,5 +831,17 @@
   "message.player2npc.companion.lifecycle_message_degraded": "%s is active with restored state, but its lifecycle message could not be delivered.",
   "message.player2npc.companion.despawned_with_task": "%s was despawned while working; that task was cancelled.",
   "message.player2npc.companion.duplicate_task_cancelled": "A duplicate %s was removed during recovery; its unfinished task was cancelled.",
-  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried."
+  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried.",
+  "message.player2npc.companion.restore_deferred_unresolved": "%s-இன் முந்தைய உடல் இன்னும் சரிபார்க்கப்படுகிறது. அதன் சேமிக்கப்பட்ட சரக்கு மாற்றப்படாமல் விடப்பட்டது; மீட்பு தானாகவே மீண்டும் முயற்சிக்கப்படும்.",
+  "message.player2npc.companion.restore_unresolved_disk_fallback": "முந்தைய உடலைக் கண்டறிய முடியாததால், சேமிக்கப்பட்ட சரக்கிலிருந்து %s மீட்டெடுக்கப்பட்டது. சேமிக்கப்பட்ட சரக்கு பழையதாக இருக்கலாம்; பின்னர் கிடைக்கும் எந்த உடலும் பாதுகாக்கப்படும்.",
+  "message.player2npc.companion.restore_identity_conflict": "%s-க்கு மீட்டெடுக்கக்கூடிய பல உடல்கள் உள்ளன; ஆனால் அவற்றில் எது சரியான சரக்கைக் கொண்டுள்ளது என்பது உறுதியாகத் தெரியவில்லை. சரக்கு பழைய நிலைக்குத் திரும்பும் அபாயத்தைத் தவிர்க்க அவை அனைத்தும் பாதுகாக்கப்பட்டன.",
+  "message.player2npc.companion.owner_handoff_degraded": "நீங்கள் மறுபிறப்பு பெற்ற பிறகு துணையாளரின் மீட்பு தாமதமானது. நிலை பாதுகாக்கப்பட்டது; மீட்பு தானாகவே மீண்டும் முயற்சிக்கப்படும்.",
+  "message.player2npc.companion.noncanonical_death_quarantined": "சரக்கு முரண்பாட்டின்போது %s-இன் மாற்று உடல் ஒன்று இறந்தது. அதன் நிலை நீக்கப்படாமல் தனிமைப்படுத்திப் பாதுகாக்கப்பட்டது.",
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "சரக்கு முரண்பாட்டின்போது %s-இன் மாற்று உடல் ஒன்று இறந்தது; ஆனால் அதன் தனிமைப்படுத்தல் பதிவைச் சேமிக்க முடியவில்லை. முதன்மை நிலை மேலெழுதப்படவில்லை."
+  ,
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "துணையாளர்களை அவர்கள் துண்டிக்கப்பட்ட இடத்திற்குத் திருப்பி அனுப்பு",
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "கைமுறையாகத் துண்டித்தல், உரிமையாளர் வெளியேறுதல் மற்றும் சேவையகத்தின் சீரான நிறுத்தம் ஆகியவற்றை விளக்குகிறது; முடக்கப்பட்டால், உரிமையாளரின் அருகிலான வழக்கமான திரும்புதல் பயன்படுத்தப்படும்.",
+  "message.player2npc.companion.disconnect_return.capture_failed": "%s துண்டிக்கப்பட்டது, ஆனால் அதன் துல்லியமான திரும்பும் இடத்தைச் சேமிக்க முடியவில்லை.",
+  "message.player2npc.companion.disconnect_return.deferred_capture_failed": "%s-ன் முந்தைய துண்டிப்பு இடம் கிடைக்கவில்லை; எனவே வழக்கமான திரும்பும் நடத்தை பயன்படுத்தப்பட்டது.",
+"message.player2npc.companion.disconnect_return.fallback": "%s-ன் சேமிக்கப்பட்ட இடம் கிடைக்கவில்லை அல்லது பாதுகாப்பாக இல்லை; எனவே துணையாளர் அதன் உரிமையாளரின் அருகில் திரும்பினார்."
 }

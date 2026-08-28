@@ -11,6 +11,7 @@ final class Player2ServerGuiSettings {
     private static final String BUDGET = "budget";
     private static final String AI_MEMORY = "ai_memory";
     private static final String MOD_INTELLIGENCE = "mod_intelligence";
+    private static final String BUILDING = "building";
     private static final GuiSettingEffect LIVE = GuiSettingEffect.LIVE;
 
     static final List<GuiSettingDefinition> ALL = List.of(
@@ -25,11 +26,15 @@ final class Player2ServerGuiSettings {
             integer("chatCompletionMaxOutputTokens", BUDGET, GuiSettingSections.BILLING_ROUTING,
                     1, 100000, true, GuiSettingZeroMeaning.NONE),
             bool("serverOverridesPlayerConfig", BEHAVIOR, GuiSettingSections.GENERAL_LIMITS, LIVE),
+            bool("companionSpawnAtLastDisconnectLocation", BEHAVIOR,
+                    GuiSettingSections.SURVIVAL_COMBAT_TRAVEL, LIVE),
             enumerated("botKeepInventoryOverride", BEHAVIOR, GuiSettingSections.SURVIVAL_COMBAT_TRAVEL,
                     LIVE, "FOLLOW_GAMERULE", "FORCE_KEEP", "FORCE_DROP"),
             bool("botTtsPlaybackAckEnabled", BEHAVIOR, GuiSettingSections.GENERAL_LIMITS, LIVE),
             bool("ragFallbackToFullList", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT, LIVE),
             bool("ragLiveEnabled", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT, LIVE),
+            bool("localizedCommandAliasesEnabled", AI_MEMORY,
+                    GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT, LIVE),
             integer("ragMinGoalChars", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT,
                     1, 16, false, GuiSettingZeroMeaning.NONE),
             integer("deepCheckMaxAttemptsPerTurn", AI_MEMORY,
@@ -80,7 +85,9 @@ final class Player2ServerGuiSettings {
             integer("modIntelligenceQueryTopK", MOD_INTELLIGENCE, GuiSettingSections.MOD_INTELLIGENCE,
                     1, 50, false, GuiSettingZeroMeaning.NONE),
             percent("modIntelligenceMinQueryConfidence", MOD_INTELLIGENCE,
-                    GuiSettingSections.MOD_INTELLIGENCE));
+                    GuiSettingSections.MOD_INTELLIGENCE),
+            bool("freeBuilding", BUILDING, GuiSettingSections.BUILDING_POLICY, LIVE),
+            bool("ignoreBuildReach", BUILDING, GuiSettingSections.BUILDING_POLICY, LIVE));
 
     private Player2ServerGuiSettings() {
     }

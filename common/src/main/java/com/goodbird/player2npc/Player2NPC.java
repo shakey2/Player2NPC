@@ -7,6 +7,9 @@ package com.goodbird.player2npc;
 
 import com.goodbird.player2npc.companion.AutomatoneEntity;
 import com.goodbird.player2npc.companion.CompanionManager;
+import com.goodbird.player2npc.companion.CompanionExperienceRegistry;
+import com.goodbird.player2npc.companion.gui.Player2NpcGuiStateService;
+import com.goodbird.player2npc.extension.StagingExtensions;
 import com.goodbird.player2npc.network.AutomatoneDespawnRequestPacket;
 import com.goodbird.player2npc.network.AutomatoneSpawnRequestPacket;
 import com.goodbird.player2npc.network.GuiSnapshotRequestPacket;
@@ -15,6 +18,7 @@ import com.player2.playerengine.player2api.auth.AuthenticationManager;
 import com.goodbird.player2npc.companion.CharacterStorageCommands;
 import com.goodbird.player2npc.companion.ServerUsernameUuidCache;
 import dev.architectury.event.events.common.CommandRegistrationEvent;
+import dev.architectury.event.events.common.LifecycleEvent;
 import dev.architectury.event.events.common.PlayerEvent;
 import dev.architectury.event.events.common.TickEvent;
 import dev.architectury.networking.NetworkManager;
@@ -65,6 +69,8 @@ public class Player2NPC {
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, DESPAWN_REQUEST_PACKET_ID, AutomatoneDespawnRequestPacket::handle);
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, GUI_SNAPSHOT_REQUEST_PACKET_ID, GuiSnapshotRequestPacket::handle);
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, GUI_UPDATE_PACKET_ID, GuiUpdatePacket::handle);
+        // Staging builds only: their extra packets and listeners register here, before this class's own listeners.
+        StagingExtensions.initialize();
 
         CommandRegistrationEvent.EVENT.register((dispatcher, registry, environment) -> {
             CharacterStorageCommands.register(dispatcher);
@@ -73,6 +79,7 @@ public class Player2NPC {
         PlayerEvent.PLAYER_JOIN.register((ServerPlayer player) -> {
             if (player.getServer() != null) {
                 ServerUsernameUuidCache.recordConnectedPlayer(player.getServer(), player);
+                CompanionExperienceRegistry.ownerJoin(player);
             }
             CompanionManager manager = CompanionManager.get(player);
             manager.summonAllCompanionsAsync();
@@ -84,10 +91,33 @@ public class Player2NPC {
                     });
         });
 
+        PlayerEvent.PLAYER_CLONE.register(CompanionManager::copyOwnerDataForClone);
+        PlayerEvent.PLAYER_RESPAWN.register((player, conqueredEnd) ->
+                CompanionManager.onPlayerRespawn(player));
+
         PlayerEvent.PLAYER_QUIT.register((player) -> {
-            CompanionManager.get(player).dismissAllCompanions();
-            CompanionManager.remove(player);
+            // Close this owner's intake, recover any durable enchanting WAL against its exact loaded
+            // body, then capture/detach and flush. A blocked unload keeps the manager cached.
+            CompanionExperienceRegistry.beginOwnerQuit(player);
+            CompanionExperienceRegistry.recoverPendingTransactions(player.getServer(), player.getUUID());
+            CompanionManager.dismissAndRemove(player);
+            CompanionExperienceRegistry.ownerQuit(player);
+            Player2NpcGuiStateService.clearOwnerSession(player);
         });
+
+        LifecycleEvent.SERVER_STOPPING.register(server -> {
+            // Architectury invokes SERVER_STOPPING on the server thread. Close intake, retry all WALs,
+            // then capture/detach bodies and flush XP; no futures can outlive shutdown.
+            CompanionExperienceRegistry.beginServerStopping(server);
+            CompanionExperienceRegistry.recoverPendingTransactions(server, null);
+            CompanionManager.captureAllCompanionsForServerStop(server);
+            CompanionExperienceRegistry.serverStopping(server);
+            Player2NpcGuiStateService.clearServerSessions(server);
+        });
+
+        LifecycleEvent.SERVER_STOPPED.register(CompanionExperienceRegistry::serverStopped);
+
+        TickEvent.SERVER_POST.register(CompanionExperienceRegistry::serverPost);
         
         TickEvent.PLAYER_POST.register((player) -> {
             if (player instanceof ServerPlayer serverPlayer)

@@ -165,7 +165,7 @@ public final class UserSettingsCommands {
         MinecraftServer server = ctx.getSource().getServer();
         OwnerUserSettingsStorage.Snapshot cur = OwnerUserSettingsStorage.load(server, self.getUUID());
         OwnerUserSettingsStorage.Snapshot next = new OwnerUserSettingsStorage.Snapshot(
-                cur.userListMode(), cur.botListMode(), enabled, cur.autoRespawn(), cur.botPermadeath());
+                cur.userListMode(), cur.botListMode(), enabled, cur.autoRespawn(), cur.botPermadeath(), cur.commandLanguage());
         try {
             OwnerUserSettingsStorage.saveSnapshot(server, self.getUUID(), next);
             ctx.getSource().sendSuccess(() -> Component.translatable("command.player2npc.user_settings.auto_equip_set", enabled).withStyle(ChatFormatting.GREEN), false);
@@ -180,7 +180,7 @@ public final class UserSettingsCommands {
         ServerPlayer self = requirePlayer(ctx);
         MinecraftServer server = ctx.getSource().getServer();
         OwnerUserSettingsStorage.Snapshot cur = OwnerUserSettingsStorage.load(server, self.getUUID());
-        OwnerUserSettingsStorage.Snapshot next = new OwnerUserSettingsStorage.Snapshot(mode, cur.botListMode(), cur.autoEquipArmor(), cur.autoRespawn(), cur.botPermadeath());
+        OwnerUserSettingsStorage.Snapshot next = new OwnerUserSettingsStorage.Snapshot(mode, cur.botListMode(), cur.autoEquipArmor(), cur.autoRespawn(), cur.botPermadeath(), cur.commandLanguage());
         try {
             OwnerUserSettingsStorage.saveSnapshot(server, self.getUUID(), next);
             ctx.getSource().sendSuccess(() -> Component.translatable("command.player2npc.user_settings.user_list_mode_set", mode.toJson()).withStyle(ChatFormatting.GREEN), false);
@@ -195,7 +195,7 @@ public final class UserSettingsCommands {
         ServerPlayer self = requirePlayer(ctx);
         MinecraftServer server = ctx.getSource().getServer();
         OwnerUserSettingsStorage.Snapshot cur = OwnerUserSettingsStorage.load(server, self.getUUID());
-        OwnerUserSettingsStorage.Snapshot next = new OwnerUserSettingsStorage.Snapshot(cur.userListMode(), mode, cur.autoEquipArmor(), cur.autoRespawn(), cur.botPermadeath());
+        OwnerUserSettingsStorage.Snapshot next = new OwnerUserSettingsStorage.Snapshot(cur.userListMode(), mode, cur.autoEquipArmor(), cur.autoRespawn(), cur.botPermadeath(), cur.commandLanguage());
         try {
             OwnerUserSettingsStorage.saveSnapshot(server, self.getUUID(), next);
             ctx.getSource().sendSuccess(() -> Component.translatable("command.player2npc.user_settings.bot_list_mode_set", mode.toJson()).withStyle(ChatFormatting.GREEN), false);
@@ -233,7 +233,7 @@ public final class UserSettingsCommands {
         }
         OwnerUserSettingsStorage.Snapshot cur = OwnerUserSettingsStorage.load(server, self.getUUID());
         OwnerUserSettingsStorage.Snapshot next = new OwnerUserSettingsStorage.Snapshot(
-                cur.userListMode(), cur.botListMode(), cur.autoEquipArmor(), enabled, cur.botPermadeath());
+                cur.userListMode(), cur.botListMode(), cur.autoEquipArmor(), enabled, cur.botPermadeath(), cur.commandLanguage());
         try {
             OwnerUserSettingsStorage.saveSnapshot(server, self.getUUID(), next);
             boolean overrideOn = Player2ServerConfigHolder.get().isServerOverridesPlayerConfig();
@@ -278,7 +278,7 @@ public final class UserSettingsCommands {
         }
         OwnerUserSettingsStorage.Snapshot cur = OwnerUserSettingsStorage.load(server, self.getUUID());
         OwnerUserSettingsStorage.Snapshot next = new OwnerUserSettingsStorage.Snapshot(
-                cur.userListMode(), cur.botListMode(), cur.autoEquipArmor(), cur.autoRespawn(), value);
+                cur.userListMode(), cur.botListMode(), cur.autoEquipArmor(), cur.autoRespawn(), value, cur.commandLanguage());
         try {
             OwnerUserSettingsStorage.saveSnapshot(server, self.getUUID(), next);
             boolean overrideOn = Player2ServerConfigHolder.get().isServerOverridesPlayerConfig();

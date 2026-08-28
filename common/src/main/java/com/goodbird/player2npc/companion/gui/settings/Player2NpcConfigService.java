@@ -31,8 +31,11 @@ public final class Player2NpcConfigService {
         fields.put("settingsSupported", "true");
         fields.put("settingsSchemaVersion", SETTINGS_SCHEMA_VERSION);
         fields.put("canManageGlobal", String.valueOf(canManageGlobal(server, player)));
+        fields.put("canManageOwner", String.valueOf(player != null && player.getUUID() != null));
         fields.put("dedicatedClientProxy",
                 String.valueOf(Player2ServerConfigHolder.get().isDedicatedClientProxy()));
+        fields.put("localizedCommandAliasesEnabled",
+                String.valueOf(Player2ServerConfigHolder.get().isLocalizedCommandAliasesEnabled()));
 
         if (tab == null) {
             return;
@@ -40,6 +43,7 @@ public final class Player2NpcConfigService {
         List<GuiSettingDefinition> definitions = GuiSettingsCatalog.forTab(tab.wireName());
         PlayerEngineSettingsAdminService.SnapshotResult playerEngineSnapshot = null;
         Player2ServerConfigAdminService.SnapshotResult player2ServerSnapshot = null;
+        OwnerUserGuiSettings.SnapshotResult ownerUserSnapshot = null;
         for (GuiSettingDefinition definition : definitions) {
             Map<String, String> sourceSnapshot;
             switch (definition.source()) {
@@ -60,6 +64,15 @@ public final class Player2NpcConfigService {
                     }
                     sourceSnapshot = player2ServerSnapshot.values();
                 }
+                case OWNER_USER -> {
+                    if (ownerUserSnapshot == null) {
+                        ownerUserSnapshot = OwnerUserGuiSettings.snapshot(server, player.getUUID());
+                        fields.put("settingsLoadFailed.owner", String.valueOf(ownerUserSnapshot.loadFailed()));
+                        fields.put("ownerCommandLanguageInvalid",
+                                String.valueOf(ownerUserSnapshot.commandLanguageInvalid()));
+                    }
+                    sourceSnapshot = ownerUserSnapshot.values();
+                }
                 default -> throw new IllegalStateException("Unsupported GUI setting source");
             }
             String value = sourceSnapshot.get(definition.configKey());
@@ -71,16 +84,29 @@ public final class Player2NpcConfigService {
 
     public static GuiActionResult applyUpdate(MinecraftServer server, ServerPlayer player, Player2NpcTab tab,
                                               String action, String text) {
+        GuiSettingDefinition definition = findByAction(action);
+        if (definition == null || tab == null || !definition.tabWireName().equals(tab.wireName())) {
+            return GuiActionResult.rejected("unsupported_action");
+        }
+        if (definition.source() == GuiSettingSource.OWNER_USER) {
+            if (server == null || player == null) {
+                return GuiActionResult.rejected("no_server");
+            }
+            return OwnerUserGuiSettings.update(
+                    server, player == null ? null : player.getUUID(),
+                    player == null ? null : player.getUUID(), definition.configKey(), text);
+        }
         if (!canManageGlobal(server, player)) {
             return GuiActionResult.rejected("op_required");
         }
-        return resolveAction(tab, action, definition -> switch (definition.source()) {
+        return resolveAction(tab, action, resolvedDefinition -> switch (resolvedDefinition.source()) {
             case PLAYER_ENGINE -> mapResult(PlayerEngineSettingsAdminService.update(
-                    definition.configKey(),
-                    definition.type() == GuiSettingType.BLOCK_POS ? "" : text,
+                    resolvedDefinition.configKey(),
+                    resolvedDefinition.type() == GuiSettingType.BLOCK_POS ? "" : text,
                     player.blockPosition()));
             case PLAYER2_SERVER -> mapResult(Player2ServerConfigAdminService.update(
-                    server, definition.configKey(), text));
+                    server, resolvedDefinition.configKey(), text));
+            case OWNER_USER -> GuiActionResult.rejected("owner_required");
         });
     }
 

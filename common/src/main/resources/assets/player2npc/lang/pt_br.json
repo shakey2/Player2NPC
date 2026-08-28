@@ -259,6 +259,12 @@
 
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "Primeiros passos",
+  "screen.player2npc.ui.tab.search": "Pesquisar",
+  "screen.player2npc.ui.search.title": "Pesquisar configurações",
+  "screen.player2npc.ui.search.body": "Encontre qualquer opção de configuração e vá diretamente até ela.",
+  "screen.player2npc.ui.search.placeholder": "Pesquisar opções de configuração...",
+  "screen.player2npc.ui.search.no_results": "Nenhuma opção de configuração correspondente.",
+  "screen.player2npc.ui.search.result_count": "Resultados: %s",
   "screen.player2npc.ui.tab.companions": "Companheiros",
   "screen.player2npc.ui.tab.behavior": "Comportamento",
   "screen.player2npc.ui.tab.budget": "Orçamento e Joules",
@@ -697,6 +703,8 @@
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.description": "Interromper a perambulação de recuperação após este tempo sem melhorar a busca de caminhos. Defina 0 para desativar essa parada antecipada.",
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.unit": "segundos",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.title": "EllieGPS",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.title": "Armazenamento EllieGPS específico por personagem",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.description": "Mantenha um conjunto de dados EllieGPS separado para cada proprietário e personagem. Desative para usar o conjunto de dados global legado compartilhado. Alternar não sincroniza os conjuntos de dados.",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.description": "Ativar a criação, consulta, auditoria e memorização de pontos de rota de inventário e de fazendas.",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.title": "Limite de espaços do instantâneo do inventário",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.description": "Omitir o instantâneo completo de itens de um contêiner quando seus espaços usados excederem este limite; o EllieGPS ainda salvará palavras-chave.",
@@ -823,5 +831,17 @@
   "message.player2npc.companion.lifecycle_message_degraded": "%s is active with restored state, but its lifecycle message could not be delivered.",
   "message.player2npc.companion.despawned_with_task": "%s was despawned while working; that task was cancelled.",
   "message.player2npc.companion.duplicate_task_cancelled": "A duplicate %s was removed during recovery; its unfinished task was cancelled.",
-  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried."
+  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried.",
+  "message.player2npc.companion.restore_deferred_unresolved": "O corpo anterior de %s ainda está sendo verificado. O inventário salvo não foi alterado, e uma nova tentativa de recuperação será feita automaticamente.",
+  "message.player2npc.companion.restore_unresolved_disk_fallback": "%s foi restaurado usando o inventário salvo porque não foi possível localizar o corpo anterior. O inventário salvo pode estar desatualizado; qualquer corpo que aparecer depois será preservado.",
+  "message.player2npc.companion.restore_identity_conflict": "%s tem vários corpos recuperáveis, mas não é possível determinar qual inventário é o válido. Todos foram preservados para evitar que o inventário voltasse a uma versão anterior.",
+  "message.player2npc.companion.owner_handoff_degraded": "A recuperação do companheiro após o seu reaparecimento foi adiada. O estado foi preservado, e uma nova tentativa de recuperação será feita automaticamente.",
+  "message.player2npc.companion.noncanonical_death_quarantined": "Um corpo alternativo de %s morreu durante um conflito de inventário. O estado dele foi colocado em quarentena em vez de ser descartado.",
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "Um corpo alternativo de %s morreu durante um conflito de inventário, mas não foi possível salvar o registro da quarentena. O estado canônico não foi substituído."
+  ,
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "Retornar companheiros ao local de desconexão",
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "Explica a desconexão manual, o logout do proprietário e o desligamento normal do servidor; quando desativado, usa o retorno normal perto do proprietário.",
+  "message.player2npc.companion.disconnect_return.capture_failed": "%s foi desconectado, mas não foi possível salvar seu local exato de retorno.",
+  "message.player2npc.companion.disconnect_return.deferred_capture_failed": "O local da desconexão anterior de %s não estava disponível, então foi usado o comportamento normal de retorno.",
+"message.player2npc.companion.disconnect_return.fallback": "O local salvo de %s não estava disponível ou não era seguro, então o companheiro retornou para perto do proprietário."
 }
