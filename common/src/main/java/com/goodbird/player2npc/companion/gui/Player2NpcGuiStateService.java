@@ -8,9 +8,11 @@ import com.goodbird.player2npc.companion.BotWhitelistStorage;
 import com.goodbird.player2npc.companion.CharacterStorageOperations;
 import com.goodbird.player2npc.companion.CompanionManager;
 import com.goodbird.player2npc.companion.OwnerUserSettingsStorage;
+import com.goodbird.player2npc.companion.PermadeathBanStorage;
 import com.goodbird.player2npc.companion.UserBlacklistStorage;
 import com.goodbird.player2npc.companion.UserWhitelistStorage;
 import com.player2.playerengine.PlayerEngineController;
+import com.player2.playerengine.PlayerEngineSettingsAdminService;
 import com.player2.playerengine.agentic.AgenticRunRegistry;
 import com.player2.playerengine.agentic.AgenticRunSnapshot;
 import com.player2.playerengine.automaton.api.entity.LivingEntityInventory;
@@ -39,21 +41,34 @@ import com.player2.playerengine.player2api.config.BudgetThresholds;
 import com.player2.playerengine.player2api.config.Player2ServerConfigHolder;
 import com.player2.playerengine.player2api.config.Player2ServerRuntimeConfig;
 import com.player2.playerengine.player2api.config.PlayerBudgetConfig;
+import com.player2.playerengine.state.CompanionCharacterId;
+import com.player2.playerengine.state.CompanionDefaultExecutionStatus;
+import com.player2.playerengine.state.CompanionDefaultState;
+import com.player2.playerengine.state.CompanionDefaultStateService;
+import com.player2.playerengine.state.CompanionDefaultStateServiceRegistry;
+import com.player2.playerengine.state.CompanionDefaultStateTransitionRequest;
+import com.player2.playerengine.state.CompanionDefaultStateTransitionResult;
+import com.player2.playerengine.state.CompanionDefaultStateView;
+import com.player2.playerengine.state.DefaultStateRuntimeEvent;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.Set;
 import java.util.UUID;
 
 public final class Player2NpcGuiStateService {
@@ -71,11 +86,68 @@ public final class Player2NpcGuiStateService {
     private static final int BUDGET_REFRESH_SECONDS_MAX = 86_400;
     private static final int AI_MEMORY_CALLS_MAX = 1_000;
     private static final int PROFILE_NAME_MAX_LENGTH = 80;
+    private static final Object GUI_SESSION_LOCK = new Object();
+    private static final Map<MinecraftServer, Map<UUID, GuiSessionState>> GUI_SESSIONS =
+            new IdentityHashMap<>();
+    private static final UUID INVALID_ACTION_ID = new UUID(0L, 0L);
+    private static final String GUI_STATE_SOURCE = "player2npc.gui";
 
     private Player2NpcGuiStateService() {
     }
 
+    public static void clearOwnerSession(ServerPlayer player) {
+        if (player == null) {
+            return;
+        }
+        synchronized (GUI_SESSION_LOCK) {
+            MinecraftServer server = player.getServer();
+            if (server != null) {
+                Map<UUID, GuiSessionState> sessions = GUI_SESSIONS.get(server);
+                if (sessions != null) {
+                    sessions.remove(player.getUUID());
+                    if (sessions.isEmpty()) {
+                        GUI_SESSIONS.remove(server);
+                    }
+                }
+            } else {
+                GUI_SESSIONS.values().forEach(sessions -> sessions.remove(player.getUUID()));
+                GUI_SESSIONS.entrySet().removeIf(entry -> entry.getValue().isEmpty());
+            }
+        }
+    }
+
+    public static void clearServerSessions(MinecraftServer server) {
+        if (server == null) {
+            return;
+        }
+        synchronized (GUI_SESSION_LOCK) {
+            GUI_SESSIONS.remove(server);
+        }
+    }
+
+    private static GuiSessionState sessionFor(MinecraftServer server, UUID ownerUuid) {
+        synchronized (GUI_SESSION_LOCK) {
+            return GUI_SESSIONS.computeIfAbsent(server, ignored -> new LinkedHashMap<>())
+                    .computeIfAbsent(ownerUuid, ignored -> new GuiSessionState());
+        }
+    }
+
     public static Player2NpcGuiSnapshot snapshot(ServerPlayer player, Player2NpcTab tab) {
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            LinkedHashMap<String, String> fields = new LinkedHashMap<>();
+            fields.put("state", "no_server");
+            return new Player2NpcGuiSnapshot(tab, fields);
+        }
+        long generation = sessionFor(server, player.getUUID()).nextGeneration();
+        return snapshot(player, tab, generation, null);
+    }
+
+    private static Player2NpcGuiSnapshot snapshot(
+            ServerPlayer player,
+            Player2NpcTab tab,
+            long generation,
+            Player2NpcGuiSnapshot.DefaultStateActionResult stateActionResult) {
         LinkedHashMap<String, String> fields = new LinkedHashMap<>();
         LinkedHashMap<String, CompoundTag> itemFields = new LinkedHashMap<>();
         MinecraftServer server = player.getServer();
@@ -93,16 +165,282 @@ public final class Player2NpcGuiStateService {
             case PROFILES_MODELS -> profileSnapshot(server, player, fields);
             case GETTING_STARTED -> gettingStartedSnapshot(fields);
             case AUTOMATION_ITEMS -> fields.put("state", "ready");
+            case BUILDING -> fields.put("state", "ready");
+            case SEARCH, UNKNOWN -> fields.put("state", "unsupported_tab");
         }
         Player2NpcConfigService.appendSnapshot(server, player, tab, fields);
-        return new Player2NpcGuiSnapshot(tab, fields, itemFields);
+        // Experience is appended after all tab/config fields so its row budget sees the actual
+        // remaining GuiProtocol.MAX_FIELDS capacity; the constructor will not silently truncate it.
+        if (tab == Player2NpcTab.COMPANIONS) {
+            CompanionManager manager = CompanionManager.get(player);
+            List<CharacterStorageOperations.StoredCharacterRow> stored =
+                    CharacterStorageOperations.listStoredCharacters(server, player.getUUID());
+            CompanionExperienceSnapshotProjection.append(
+                    server, player.getUUID(), stored, manager.getActiveCompanions(), fields);
+        }
+        Player2NpcGuiSnapshot.DefaultStateActionResult result = stateActionResult == null
+                ? null : stateActionResult.atGeneration(generation);
+        return new Player2NpcGuiSnapshot(tab, fields, itemFields, generation, result);
+    }
+
+    static final class GuiSessionState {
+        private long generation;
+        private final LinkedHashMap<UUID, CachedDefaultStateAction> recentActions =
+                new LinkedHashMap<>();
+
+        synchronized long nextGeneration() {
+            generation = Math.incrementExact(generation);
+            return generation;
+        }
+
+        synchronized CachedActionLookup find(DefaultStateActionRequest request) {
+            CachedDefaultStateAction cached = recentActions.get(request.actionId());
+            if (cached == null) {
+                return new CachedActionLookup(CachedActionKind.MISS, null);
+            }
+            return cached.request().equals(request)
+                    ? new CachedActionLookup(CachedActionKind.DUPLICATE, cached.result())
+                    : new CachedActionLookup(CachedActionKind.IDENTITY_CONFLICT, null);
+        }
+
+        synchronized void remember(
+                DefaultStateActionRequest request,
+                Player2NpcGuiSnapshot.DefaultStateActionResult result) {
+            if (recentActions.containsKey(request.actionId())) {
+                return;
+            }
+            recentActions.put(request.actionId(), new CachedDefaultStateAction(request, result));
+            while (recentActions.size() > GuiProtocol.RECENT_STATE_ACTION_LIMIT) {
+                recentActions.remove(recentActions.keySet().iterator().next());
+            }
+        }
+
+        synchronized int recentActionCount() {
+            return recentActions.size();
+        }
+    }
+
+    record DefaultStateActionRequest(
+            UUID actionId, String characterId, String desiredState, long expectedBehaviorRevision) {
+    }
+
+    private record CachedDefaultStateAction(
+            DefaultStateActionRequest request,
+            Player2NpcGuiSnapshot.DefaultStateActionResult result) {
+    }
+
+    enum CachedActionKind {
+        MISS,
+        DUPLICATE,
+        IDENTITY_CONFLICT
+    }
+
+    record CachedActionLookup(
+            CachedActionKind kind,
+            Player2NpcGuiSnapshot.DefaultStateActionResult result) {
     }
 
     public static GuiActionResult applyUpdate(ServerPlayer player, Player2NpcTab tab, String action, int value) {
         return applyUpdate(player, tab, action, value, "");
     }
 
+    public static Player2NpcGuiSnapshot setDefaultState(
+            ServerPlayer player,
+            UUID actionId,
+            String rawCharacterId,
+            String rawDesiredState,
+            long expectedBehaviorRevision) {
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            Player2NpcGuiSnapshot.DefaultStateActionResult result = rejectedStateResult(
+                    actionId, "IDLE", 0L, "STOPPED", "NO_SERVER");
+            return new Player2NpcGuiSnapshot(
+                    Player2NpcTab.COMPANIONS,
+                    Map.of("state", "no_server"),
+                    Map.of(),
+                    0L,
+                    result);
+        }
+
+        GuiSessionState session = sessionFor(server, player.getUUID());
+        String safeRawId = rawCharacterId == null
+                || rawCharacterId.length() > GuiProtocol.MAX_CHARACTER_ID_LENGTH
+                ? "" : rawCharacterId;
+        String safeRawState = rawDesiredState == null
+                || rawDesiredState.length() > GuiProtocol.MAX_ENUM_TOKEN_LENGTH
+                ? "" : rawDesiredState;
+        DefaultStateActionRequest cacheRequest = actionId == null ? null : new DefaultStateActionRequest(
+                actionId, safeRawId, safeRawState, expectedBehaviorRevision);
+        if (cacheRequest != null) {
+            CachedActionLookup cached = session.find(cacheRequest);
+            if (cached.kind() == CachedActionKind.DUPLICATE) {
+                long generation = session.nextGeneration();
+                return snapshot(
+                        player, Player2NpcTab.COMPANIONS, generation, cached.result());
+            }
+            if (cached.kind() == CachedActionKind.IDENTITY_CONFLICT) {
+                long generation = session.nextGeneration();
+                return snapshot(
+                        player,
+                        Player2NpcTab.COMPANIONS,
+                        generation,
+                        rejectedStateResult(
+                                actionId, "IDLE", 0L, "IDENTITY_CONFLICT", "ACTION_ID_CONFLICT"));
+            }
+        }
+
+        Optional<CompanionCharacterId> parsedId = CompanionCharacterId.tryParse(safeRawId);
+        Optional<CompanionDefaultState> parsedState = parseDefaultState(safeRawState);
+        Player2NpcGuiSnapshot.DefaultStateActionResult result;
+        if (actionId == null) {
+            result = rejectedStateResult(
+                    null, "IDLE", 0L, "STOPPED", "INVALID_ACTION_ID");
+        } else if (parsedId.isEmpty()) {
+            result = rejectedStateResult(
+                    actionId, "IDLE", 0L, "STOPPED", "INVALID_CHARACTER_ID");
+        } else if (parsedState.isEmpty()) {
+            result = rejectedStateResult(
+                    actionId, "IDLE", 0L, "STOPPED", "INVALID_DEFAULT_STATE");
+        } else if (expectedBehaviorRevision < 0L) {
+            result = rejectedStateResult(
+                    actionId,
+                    parsedState.get().name(),
+                    0L,
+                    "STOPPED",
+                    "INVALID_REVISION");
+        } else if (CharacterStorageOperations.findStoredCharacter(
+                server, player.getUUID(), parsedId.get()).isEmpty()) {
+            result = rejectedStateResult(
+                    actionId,
+                    parsedState.get().name(),
+                    0L,
+                    "UNLOADED",
+                    "CHARACTER_NOT_FOUND");
+        } else {
+            try {
+                CompanionManager.DefaultStateBody body =
+                        CompanionManager.get(player).resolveDefaultStateBody(parsedId.get().value());
+                if (body.status() == CompanionManager.DefaultStateBodyStatus.IDENTITY_CONFLICT) {
+                    CompanionDefaultStateView current = CompanionDefaultStateServiceRegistry.forServer(server)
+                            .view(player.getUUID(), parsedId.get());
+                    result = rejectedStateResult(
+                            actionId,
+                            current.desiredState().name(),
+                            current.persistenceRevision(),
+                            CompanionDefaultExecutionStatus.IDENTITY_CONFLICT.name(),
+                            "IDENTITY_CONFLICT");
+                } else {
+                    CompanionDefaultStateTransitionRequest request =
+                            new CompanionDefaultStateTransitionRequest(
+                                    player.getUUID(),
+                                    parsedId.get(),
+                                    parsedState.get(),
+                                    OptionalLong.of(expectedBehaviorRevision),
+                                    GUI_STATE_SOURCE,
+                                    // GUI actionId idempotency ends at this session's 64-entry cache.
+                                    // A replay after eviction must reach revision CAS, not a wider service cache.
+                                    UUID.randomUUID());
+                    CompanionDefaultStateService service =
+                            CompanionDefaultStateServiceRegistry.forServer(server);
+                    CompanionDefaultStateTransitionResult transition;
+                    if (body.status() == CompanionManager.DefaultStateBodyStatus.CANONICAL
+                            && body.entity().controller != null) {
+                        transition = service.transition(request, body.entity().controller);
+                    } else {
+                        transition = service.transitionExpectingNoBinding(request);
+                    }
+                    result = stateActionResult(actionId, transition);
+                }
+            } catch (RuntimeException containedFailure) {
+                CompanionDefaultStateView fallback;
+                try {
+                    fallback = CompanionDefaultStateServiceRegistry.forServer(server)
+                            .view(player.getUUID(), parsedId.get());
+                } catch (RuntimeException viewFailure) {
+                    fallback = new CompanionDefaultStateView(
+                            CompanionDefaultState.IDLE,
+                            CompanionDefaultExecutionStatus.APPLY_FAILED,
+                            0L,
+                            Optional.of("STATE_SERVICE_FAILED"));
+                }
+                result = rejectedStateResult(
+                        actionId,
+                        fallback.desiredState().name(),
+                        fallback.persistenceRevision(),
+                        fallback.executionStatus().name(),
+                        "STATE_SERVICE_FAILED");
+            }
+        }
+
+        if (cacheRequest != null) {
+            session.remember(cacheRequest, result);
+        }
+        long generation = session.nextGeneration();
+        return snapshot(player, Player2NpcTab.COMPANIONS, generation, result);
+    }
+
+    private static Optional<CompanionDefaultState> parseDefaultState(String token) {
+        try {
+            return Optional.of(CompanionDefaultState.valueOf(token));
+        } catch (IllegalArgumentException | NullPointerException invalid) {
+            return Optional.empty();
+        }
+    }
+
+    private static Player2NpcGuiSnapshot.DefaultStateActionResult stateActionResult(
+            UUID clientActionId,
+            CompanionDefaultStateTransitionResult transition) {
+        boolean accepted = switch (transition.outcome()) {
+            case UNCHANGED, SAVED_ACTIVE, SAVED_DEFERRED, SAVED_APPLY_PENDING -> true;
+            case REJECTED, STALE_REVISION -> false;
+        };
+        String reasonToken = transition.controlledReasonToken().orElseGet(() -> switch (transition.outcome()) {
+            case REJECTED -> "REJECTED";
+            case UNCHANGED -> "UNCHANGED";
+            case STALE_REVISION -> "STALE_REVISION";
+            case SAVED_ACTIVE, SAVED_DEFERRED -> "OK";
+            case SAVED_APPLY_PENDING -> "APPLY_PENDING";
+        });
+        CompanionDefaultStateView current = transition.currentView();
+        String executionStatus = current.executionStatus().name();
+        if ("BINDING_MISMATCH".equals(reasonToken)
+                || "BINDING_PRESENT".equals(reasonToken)) {
+            executionStatus = CompanionDefaultExecutionStatus.IDENTITY_CONFLICT.name();
+            reasonToken = "IDENTITY_CONFLICT";
+        }
+        return new Player2NpcGuiSnapshot.DefaultStateActionResult(
+                clientActionId,
+                accepted,
+                current.desiredState().name(),
+                current.persistenceRevision(),
+                executionStatus,
+                reasonToken,
+                0L);
+    }
+
+    private static Player2NpcGuiSnapshot.DefaultStateActionResult rejectedStateResult(
+            UUID actionId,
+            String desiredState,
+            long revision,
+            String executionStatus,
+            String reasonToken) {
+        return new Player2NpcGuiSnapshot.DefaultStateActionResult(
+                actionId == null ? INVALID_ACTION_ID : actionId,
+                false,
+                desiredState,
+                revision,
+                executionStatus,
+                reasonToken,
+                0L);
+    }
+
     public static GuiActionResult applyUpdate(ServerPlayer player, Player2NpcTab tab, String action, int value, String text) {
+        return applyUpdate(player, tab, action, value, text, null, "");
+    }
+
+    /** As above, with the packet's optional request correlation, passed on to registered companion actions. */
+    public static GuiActionResult applyUpdate(ServerPlayer player, Player2NpcTab tab, String action, int value, String text,
+                                              UUID correlationId, String correlationCharacterId) {
         MinecraftServer server = player.getServer();
         if (server == null) {
             return GuiActionResult.rejected("no_server");
@@ -116,12 +454,14 @@ public final class Player2NpcGuiStateService {
         return switch (tab) {
             case BEHAVIOR -> updateBehavior(server, player, action);
             case BUDGET -> updateBudget(server, player, action, value);
-            case COMPANIONS -> updateCompanion(server, player, action, text);
+            case COMPANIONS -> updateCompanion(server, player, action,
+                    new CompanionActionRegistry.Request(value, text, correlationId, correlationCharacterId));
             case ACCESS_LISTS -> updateAccessLists(server, player, action, text);
             case MOD_INTELLIGENCE -> updateModIntelligence(server, player, action, value, text);
             case AI_MEMORY -> updateAiMemory(player, action, value);
             case PROFILES_MODELS -> updateProfileSettings(player, action, text);
             case AUTOMATION_ITEMS -> GuiActionResult.rejected("unsupported_action");
+            case BUILDING -> GuiActionResult.rejected("unsupported_action");
             default -> GuiActionResult.rejected("unsupported_action");
         };
     }
@@ -135,7 +475,9 @@ public final class Player2NpcGuiStateService {
         List<CharacterStorageOperations.StoredCharacterRow> stored = CharacterStorageOperations.listStoredCharacters(server, player.getUUID());
         fields.put("storedCount", String.valueOf(stored.size()));
         appendStoredAdditionalPrompts(server, player, stored, fields);
+        appendStoredDefaultStates(server, player, manager, stored, fields);
         fields.put("liveCount", String.valueOf(manager.getLiveCompanionCount()));
+        fields.put("canManageGlobal", String.valueOf(Player2NpcConfigService.canManageGlobal(server, player)));
         Map<String, CompanionStats> activeStats = activeCompanionStats(manager);
         fields.put("activeCount", String.valueOf(activeStats.size()));
         int index = 0;
@@ -172,11 +514,146 @@ public final class Player2NpcGuiStateService {
                 continue;
             }
             fields.put("storedCharacterId." + i, row.characterId());
+            if (!row.exactDisplayIdentity()) {
+                continue;
+            }
             String prompt = AIPersistantData.readAdditionalPrompt(server, player.getUUID(), row.characterId());
             if (!prompt.isBlank()) {
                 fields.put("storedAdditionalPrompt." + i, prompt);
             }
         }
+    }
+
+    private static void appendStoredDefaultStates(
+            MinecraftServer server,
+            ServerPlayer player,
+            CompanionManager manager,
+            List<CharacterStorageOperations.StoredCharacterRow> stored,
+            Map<String, String> fields) {
+        CompanionDefaultStateService service = CompanionDefaultStateServiceRegistry.forServer(server);
+        PlayerEngineSettingsAdminService.SnapshotResult legacySettings;
+        try {
+            legacySettings = PlayerEngineSettingsAdminService.snapshotResult();
+        } catch (RuntimeException settingsFailure) {
+            legacySettings = null;
+        }
+        Set<String> bannedCharacterIds = PermadeathBanStorage.load(server, player.getUUID());
+        int limit = Math.min(stored.size(), 40);
+        for (int i = 0; i < limit; i++) {
+            CharacterStorageOperations.StoredCharacterRow row = stored.get(i);
+            if (!row.exactDisplayIdentity()) {
+                fields.put("storedDefaultStateAllowed." + i, "false");
+                fields.put("storedDefaultStateReason." + i, "CHARACTER_ID_MISMATCH");
+                continue;
+            }
+            Optional<CompanionCharacterId> parsed = CompanionCharacterId.tryParse(row.characterId());
+            if (parsed.isEmpty()) {
+                fields.put("storedDefaultStateAllowed." + i, "false");
+                fields.put("storedDefaultStateReason." + i, "INVALID_CHARACTER_ID");
+                continue;
+            }
+            try {
+                CompanionManager.DefaultStateBody body = manager.resolveDefaultStateBody(row.characterId());
+                String legacyIdleCommand = null;
+                if (body.status() == CompanionManager.DefaultStateBodyStatus.CANONICAL
+                        && body.entity().controller != null) {
+                    legacyIdleCommand = body.entity().controller.getModSettings().getIdleCommand();
+                } else if (legacySettings != null && !legacySettings.loadFailed()) {
+                    legacyIdleCommand = legacySettings.values().getOrDefault("idleCommand", "");
+                }
+                CompanionDefaultStateView view = legacyIdleCommand == null
+                        ? service.view(player.getUUID(), parsed.get())
+                        : service.loadOrMigrate(
+                                player.getUUID(),
+                                parsed.get(),
+                                legacyIdleCommand,
+                                player.getGameProfile().getName());
+                boolean offlineMigration = body.status()
+                        == CompanionManager.DefaultStateBodyStatus.UNLOADED
+                        || (body.status() == CompanionManager.DefaultStateBodyStatus.CANONICAL
+                                && body.entity().controller == null);
+                if (legacyIdleCommand != null && offlineMigration) {
+                    String migrationReason = view.controlledReasonToken().orElse("");
+                    Optional<DefaultStateRuntimeEvent> migrationEvent =
+                            DefaultStateRuntimeEvent.fromMigrationReasonToken(migrationReason);
+                    if (migrationEvent.isPresent()
+                            && row.fullName() != null
+                            && !row.fullName().isBlank()
+                            && !"(unknown)".equals(row.fullName())
+                            && service.claimMigrationNotice(
+                                    player.getUUID(), parsed.get(), migrationReason)) {
+                        manager.queueDefaultStateMigrationNotice(
+                                row.fullName(), parsed.get(), migrationReason);
+                        player.sendSystemMessage(Component.translatable(
+                                migrationEvent.get().playerTranslationKey()));
+                    }
+                }
+                boolean bindingConflict = body.status()
+                        == CompanionManager.DefaultStateBodyStatus.IDENTITY_CONFLICT;
+                if (!bindingConflict
+                        && body.status() == CompanionManager.DefaultStateBodyStatus.CANONICAL
+                        && body.entity().controller != null) {
+                    bindingConflict = !service.isBoundController(
+                            player.getUUID(), parsed.get(), body.entity().controller);
+                } else if (!bindingConflict
+                        && (body.status() == CompanionManager.DefaultStateBodyStatus.UNLOADED
+                                || body.entity().controller == null)) {
+                    bindingConflict = view.executionStatus() != CompanionDefaultExecutionStatus.UNLOADED
+                            && view.executionStatus() != CompanionDefaultExecutionStatus.BANNED
+                            && view.executionStatus() != CompanionDefaultExecutionStatus.APPLY_PENDING
+                            && view.executionStatus() != CompanionDefaultExecutionStatus.APPLY_FAILED
+                            && view.executionStatus() != CompanionDefaultExecutionStatus.STOPPED;
+                }
+                StoredDefaultStateProjection projection = projectStoredDefaultState(
+                        bindingConflict,
+                        bannedCharacterIds.contains(parsed.get().value()),
+                        view.executionStatus(),
+                        view.controlledReasonToken().orElse(""));
+                fields.put("storedDesiredDefaultState." + i, view.desiredState().name());
+                fields.put("storedDefaultStateRevision." + i, String.valueOf(view.persistenceRevision()));
+                fields.put("storedDefaultExecutionStatus." + i,
+                        projection.executionStatus().name());
+                fields.put("storedDefaultStateAllowed." + i,
+                        String.valueOf(projection.actionAllowed()));
+                if (!projection.reasonToken().isBlank()) {
+                    fields.put("storedDefaultStateReason." + i,
+                            GuiProtocol.enumToken(
+                                    projection.reasonToken(), "STATE_UNAVAILABLE"));
+                }
+            } catch (RuntimeException containedFailure) {
+                fields.put("storedDesiredDefaultState." + i, CompanionDefaultState.IDLE.name());
+                fields.put("storedDefaultStateRevision." + i, "0");
+                fields.put("storedDefaultExecutionStatus." + i,
+                        CompanionDefaultExecutionStatus.APPLY_FAILED.name());
+                fields.put("storedDefaultStateAllowed." + i, "false");
+                fields.put("storedDefaultStateReason." + i, "STATE_UNAVAILABLE");
+            }
+        }
+    }
+
+    record StoredDefaultStateProjection(
+            CompanionDefaultExecutionStatus executionStatus,
+            String reasonToken,
+            boolean actionAllowed) {
+    }
+
+    static StoredDefaultStateProjection projectStoredDefaultState(
+            boolean identityConflict,
+            boolean permadeathBanned,
+            CompanionDefaultExecutionStatus serviceStatus,
+            String serviceReasonToken) {
+        CompanionDefaultExecutionStatus projectedStatus = identityConflict
+                ? CompanionDefaultExecutionStatus.IDENTITY_CONFLICT
+                : permadeathBanned
+                        ? CompanionDefaultExecutionStatus.BANNED
+                        : serviceStatus;
+        String projectedReason = identityConflict
+                ? "IDENTITY_CONFLICT"
+                : serviceReasonToken == null ? "" : serviceReasonToken;
+        boolean actionAllowed = !identityConflict
+                && !"NEWER_SCHEMA".equals(projectedReason);
+        return new StoredDefaultStateProjection(
+                projectedStatus, projectedReason, actionAllowed);
     }
 
     private static String activeAdditionalPrompt(AutomatoneEntity companion) {
@@ -429,9 +906,14 @@ public final class Player2NpcGuiStateService {
     private record CompanionStats(AutomatoneEntity companion, int health, int maxHealth, int foodLevel, String taskChainStatus) {
     }
 
-    private static GuiActionResult updateCompanion(MinecraftServer server, ServerPlayer player, String action, String text) {
+    private static GuiActionResult updateCompanion(
+            MinecraftServer server, ServerPlayer player, String action, CompanionActionRegistry.Request request) {
         if ("additional_prompt".equals(action)) {
-            return updateAdditionalPrompt(server, player, text);
+            return updateAdditionalPrompt(server, player, request.text());
+        }
+        CompanionActionRegistry.Handler handler = CompanionActionRegistry.find(action);
+        if (handler != null) {
+            return handler.apply(server, player, request);
         }
         return GuiActionResult.rejected("unsupported_action");
     }
@@ -442,10 +924,12 @@ public final class Player2NpcGuiStateService {
         if (split < 0) {
             return GuiActionResult.rejected("missing_character");
         }
-        String characterId = payload.substring(0, split).trim();
-        if (!isSafeCharacterId(characterId)) {
+        Optional<CompanionCharacterId> parsedCharacterId =
+                CompanionCharacterId.tryParse(payload.substring(0, split));
+        if (parsedCharacterId.isEmpty()) {
             return GuiActionResult.rejected("bad_character");
         }
+        String characterId = parsedCharacterId.get().value();
         String prompt = AIPersistantData.cleanAdditionalPrompt(payload.substring(split + 1));
         try {
             AIPersistantData.saveAdditionalPrompt(server, player.getUUID(), characterId, prompt);
@@ -454,14 +938,6 @@ public final class Player2NpcGuiStateService {
         } catch (IOException e) {
             return GuiActionResult.rejected("save_failed");
         }
-    }
-
-    private static boolean isSafeCharacterId(String characterId) {
-        return characterId != null
-                && !characterId.isBlank()
-                && !characterId.contains("..")
-                && characterId.indexOf('/') < 0
-                && characterId.indexOf('\\') < 0;
     }
 
     private static void updateLiveAdditionalPrompt(ServerPlayer player, String characterId, String prompt) {
@@ -570,7 +1046,8 @@ public final class Player2NpcGuiStateService {
         try {
             switch (action) {
                 case "auto_equip" -> OwnerUserSettingsStorage.saveSnapshot(server, player.getUUID(), new OwnerUserSettingsStorage.Snapshot(
-                        cur.userListMode(), cur.botListMode(), !cur.autoEquipArmor(), cur.autoRespawn(), cur.botPermadeath()));
+                        cur.userListMode(), cur.botListMode(), !cur.autoEquipArmor(), cur.autoRespawn(), cur.botPermadeath(),
+                        cur.commandLanguage()));
                 case "user_list_mode", "bot_list_mode" -> {
                     return updateListMode(server, player, action);
                 }
@@ -599,9 +1076,11 @@ public final class Player2NpcGuiStateService {
         try {
             switch (action) {
                 case "user_list_mode" -> OwnerUserSettingsStorage.saveSnapshot(server, player.getUUID(), new OwnerUserSettingsStorage.Snapshot(
-                        toggle(cur.userListMode()), cur.botListMode(), cur.autoEquipArmor(), cur.autoRespawn(), cur.botPermadeath()));
+                        toggle(cur.userListMode()), cur.botListMode(), cur.autoEquipArmor(), cur.autoRespawn(), cur.botPermadeath(),
+                        cur.commandLanguage()));
                 case "bot_list_mode" -> OwnerUserSettingsStorage.saveSnapshot(server, player.getUUID(), new OwnerUserSettingsStorage.Snapshot(
-                        cur.userListMode(), toggle(cur.botListMode()), cur.autoEquipArmor(), cur.autoRespawn(), cur.botPermadeath()));
+                        cur.userListMode(), toggle(cur.botListMode()), cur.autoEquipArmor(), cur.autoRespawn(), cur.botPermadeath(),
+                        cur.commandLanguage()));
                 default -> {
                     return GuiActionResult.rejected("unsupported_action");
                 }
@@ -632,7 +1111,8 @@ public final class Player2NpcGuiStateService {
             return;
         }
         OwnerUserSettingsStorage.saveSnapshot(server, player.getUUID(), new OwnerUserSettingsStorage.Snapshot(
-                cur.userListMode(), cur.botListMode(), cur.autoEquipArmor(), next, cur.botPermadeath()));
+                cur.userListMode(), cur.botListMode(), cur.autoEquipArmor(), next, cur.botPermadeath(),
+                cur.commandLanguage()));
     }
 
     private static void updateBotPermadeath(MinecraftServer server, ServerPlayer player, OwnerUserSettingsStorage.Snapshot cur) throws IOException {
@@ -655,7 +1135,8 @@ public final class Player2NpcGuiStateService {
             return;
         }
         OwnerUserSettingsStorage.saveSnapshot(server, player.getUUID(), new OwnerUserSettingsStorage.Snapshot(
-                cur.userListMode(), cur.botListMode(), cur.autoEquipArmor(), cur.autoRespawn(), next));
+                cur.userListMode(), cur.botListMode(), cur.autoEquipArmor(), cur.autoRespawn(), next,
+                cur.commandLanguage()));
     }
 
     private static void requireLifecyclePermission(MinecraftServer server, ServerPlayer player) throws IOException {

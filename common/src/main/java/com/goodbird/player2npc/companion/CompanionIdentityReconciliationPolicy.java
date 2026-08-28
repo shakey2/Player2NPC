@@ -11,7 +11,15 @@ final class CompanionIdentityReconciliationPolicy {
     enum Action {
         KEEP_MAPPED,
         ADOPT_LOADED,
-        SPAWN_FRESH
+        SPAWN_FRESH,
+        DEFER_UNRESOLVED,
+        DEFER_CONFLICT
+    }
+
+    enum MappedAuthority {
+        AUTHORITATIVE_RECEIPT,
+        DISK_FALLBACK_UNVERIFIED,
+        LEGACY_UNKNOWN
     }
 
     /**
@@ -115,28 +123,141 @@ final class CompanionIdentityReconciliationPolicy {
             boolean mappedLoadedExact,
             boolean exactSnapshot,
             List<UUID> sortedExactMatches) {
+        return decide(
+                mappedUuid,
+                mappedLoadedExact,
+                exactSnapshot,
+                sortedExactMatches,
+                MappedAuthority.AUTHORITATIVE_RECEIPT,
+                true,
+                MappedAuthority.AUTHORITATIVE_RECEIPT);
+    }
+
+    static Decision decide(
+            UUID mappedUuid,
+            boolean mappedLoadedExact,
+            boolean exactSnapshot,
+            List<UUID> sortedExactMatches,
+            MappedAuthority mappedAuthority,
+            boolean unverifiedMappedStateUnchanged) {
+        return decide(
+                mappedUuid,
+                mappedLoadedExact,
+                exactSnapshot,
+                sortedExactMatches,
+                mappedAuthority,
+                unverifiedMappedStateUnchanged,
+                MappedAuthority.AUTHORITATIVE_RECEIPT);
+    }
+
+    static Decision decide(
+            UUID mappedUuid,
+            boolean mappedLoadedExact,
+            boolean exactSnapshot,
+            List<UUID> sortedExactMatches,
+            MappedAuthority mappedAuthority,
+            boolean unverifiedMappedStateUnchanged,
+            MappedAuthority snapshotAuthority) {
         List<UUID> exact = sortedExactMatches == null
                 ? List.of()
                 : List.copyOf(new LinkedHashSet<>(sortedExactMatches));
+        boolean unverifiedMapped = mappedUuid != null
+                && mappedAuthority != MappedAuthority.AUTHORITATIVE_RECEIPT;
+        boolean authoritativeSnapshot = exactSnapshot
+                && snapshotAuthority == MappedAuthority.AUTHORITATIVE_RECEIPT;
         if (mappedLoadedExact && mappedUuid != null && exact.contains(mappedUuid)) {
+            if (unverifiedMapped) {
+                List<UUID> predecessors = exact.stream()
+                        .filter(uuid -> !mappedUuid.equals(uuid))
+                        .toList();
+                if (authoritativeSnapshot) {
+                    return unverifiedMappedStateUnchanged
+                            ? new Decision(Action.SPAWN_FRESH, null, exact, true)
+                            : new Decision(Action.DEFER_CONFLICT, mappedUuid, List.of(), false);
+                }
+                if (exactSnapshot) {
+                    return new Decision(Action.DEFER_CONFLICT, mappedUuid, List.of(), false);
+                }
+                if (predecessors.isEmpty()) {
+                    return new Decision(Action.KEEP_MAPPED, mappedUuid, List.of(), false);
+                }
+                // Provenance retains the fallback baseline, but not the exact displaced body UUID.
+                // A sole alternate can still be an older historical clone, so count/order cannot
+                // authorize adopting it or deleting the fallback.
+                return new Decision(Action.DEFER_CONFLICT, mappedUuid, List.of(), false);
+            }
             return new Decision(
                     Action.KEEP_MAPPED,
                     mappedUuid,
                     exact.stream().filter(uuid -> !mappedUuid.equals(uuid)).toList(),
                     exactSnapshot);
         }
-        if (exactSnapshot) {
+        if (mappedUuid != null) {
+            if (!exact.isEmpty()) {
+                // The mapped body is unresolved, not absent. Loaded alternates cannot supersede that
+                // receipt merely because they are observable, regardless of map provenance.
+                return new Decision(Action.DEFER_CONFLICT, mappedUuid, List.of(), false);
+            }
+            // A retained state snapshot must not respawn over an unloaded mapped body. Wait for the
+            // mapping to resolve; model-feedback retries live in a separate durable note slot.
+            return new Decision(Action.DEFER_UNRESOLVED, mappedUuid, List.of(), false);
+        }
+        if (authoritativeSnapshot) {
             return new Decision(Action.SPAWN_FRESH, null, exact, true);
         }
-        if (!exact.isEmpty()) {
+        if (exactSnapshot && !exact.isEmpty()) {
+            return new Decision(Action.DEFER_CONFLICT, mappedUuid, List.of(), false);
+        }
+        if (exactSnapshot) {
+            return new Decision(Action.SPAWN_FRESH, null, List.of(), true);
+        }
+        if (exact.size() > 1) {
+            // Stable identity proves these bodies belong to the same logical character, not which
+            // inventory is newest. Proximity/UUID ordering is never destructive freshness authority.
+            return new Decision(Action.DEFER_CONFLICT, null, List.of(), false);
+        }
+        if (exact.size() == 1) {
             UUID adopted = exact.get(0);
             return new Decision(
                     Action.ADOPT_LOADED,
                     adopted,
-                    exact.stream().filter(uuid -> !adopted.equals(uuid)).toList(),
+                    List.of(),
                     false);
         }
         return new Decision(Action.SPAWN_FRESH, null, List.of(), false);
+    }
+
+    /**
+     * Explicit terminal saved-target fallback. This is intentionally narrower than ordinary
+     * absence: the mapped UUID must still be unresolved, with no loaded exact identity or exact
+     * snapshot competing for authority, and the caller must have independently installed the
+     * matching receipt/attempt fence. The unresolved mapped UUID remains an input to this decision
+     * so a later identity observation can reconcile it as an extra rather than treating it as absent.
+     */
+    static Decision decideTerminalReturnFallback(
+            UUID mappedUuid,
+            boolean mappedLoadedExact,
+            boolean exactSnapshot,
+            List<UUID> sortedExactMatches,
+            boolean authorized) {
+        List<UUID> exact = sortedExactMatches == null
+                ? List.of()
+                : List.copyOf(new LinkedHashSet<>(sortedExactMatches));
+        if (authorized
+                && mappedUuid != null
+                && !mappedLoadedExact
+                && !exactSnapshot
+                && exact.isEmpty()) {
+            return new Decision(Action.SPAWN_FRESH, null, List.of(), false);
+        }
+        return decide(
+                mappedUuid,
+                mappedLoadedExact,
+                exactSnapshot,
+                exact,
+                MappedAuthority.AUTHORITATIVE_RECEIPT,
+                true,
+                MappedAuthority.AUTHORITATIVE_RECEIPT);
     }
 
     /**
@@ -152,13 +273,65 @@ final class CompanionIdentityReconciliationPolicy {
             boolean mappedLoadedExact,
             boolean exactSnapshot,
             List<UUID> sortedExactMatches) {
+        return decideAfterDeath(
+                mappedUuid,
+                dyingUuid,
+                dyingIdentityExact,
+                mappedLoadedExact,
+                exactSnapshot,
+                sortedExactMatches,
+                MappedAuthority.AUTHORITATIVE_RECEIPT,
+                true,
+                MappedAuthority.AUTHORITATIVE_RECEIPT);
+    }
+
+    static Decision decideAfterDeath(
+            UUID mappedUuid,
+            UUID dyingUuid,
+            boolean dyingIdentityExact,
+            boolean mappedLoadedExact,
+            boolean exactSnapshot,
+            List<UUID> sortedExactMatches,
+            MappedAuthority mappedAuthority,
+            boolean unverifiedMappedStateUnchanged) {
+        return decideAfterDeath(
+                mappedUuid,
+                dyingUuid,
+                dyingIdentityExact,
+                mappedLoadedExact,
+                exactSnapshot,
+                sortedExactMatches,
+                mappedAuthority,
+                unverifiedMappedStateUnchanged,
+                MappedAuthority.AUTHORITATIVE_RECEIPT);
+    }
+
+    static Decision decideAfterDeath(
+            UUID mappedUuid,
+            UUID dyingUuid,
+            boolean dyingIdentityExact,
+            boolean mappedLoadedExact,
+            boolean exactSnapshot,
+            List<UUID> sortedExactMatches,
+            MappedAuthority mappedAuthority,
+            boolean unverifiedMappedStateUnchanged,
+            MappedAuthority snapshotAuthority) {
         List<UUID> exact = sortedExactMatches == null
                 ? List.of()
                 : List.copyOf(new LinkedHashSet<>(sortedExactMatches));
         if (dyingIdentityExact && mappedUuid != null && mappedUuid.equals(dyingUuid)) {
-            return new Decision(Action.SPAWN_FRESH, null, exact, exactSnapshot);
+            List<UUID> safeDiscards = mappedAuthority == MappedAuthority.AUTHORITATIVE_RECEIPT
+                    ? exact : List.of();
+            return new Decision(Action.SPAWN_FRESH, null, safeDiscards, exactSnapshot);
         }
-        return decide(mappedUuid, mappedLoadedExact, exactSnapshot, exact);
+        return decide(
+                mappedUuid,
+                mappedLoadedExact,
+                exactSnapshot,
+                exact,
+                mappedAuthority,
+                unverifiedMappedStateUnchanged,
+                snapshotAuthority);
     }
 
     static boolean mayUseDyingState(
@@ -178,6 +351,15 @@ final class CompanionIdentityReconciliationPolicy {
                 && (decision.action() != Action.SPAWN_FRESH || authoritativeStateReady);
     }
 
+    static boolean authoritativeSnapshotMayOverrideDyingState(
+            MappedAuthority mappedAuthority,
+            MappedAuthority snapshotAuthority,
+            boolean unverifiedMappedStateUnchanged) {
+        return mappedAuthority != MappedAuthority.AUTHORITATIVE_RECEIPT
+                && snapshotAuthority == MappedAuthority.AUTHORITATIVE_RECEIPT
+                && unverifiedMappedStateUnchanged;
+    }
+
     static Completion complete(Decision decision, CanonicalReceipt receipt) {
         Objects.requireNonNull(decision, "decision");
         if (receipt == null || !receipt.ready()) {
@@ -187,6 +369,13 @@ final class CompanionIdentityReconciliationPolicy {
                 true,
                 decision.consumeExactSnapshot(),
                 decision.discardAfterSuccess());
+    }
+
+    /** Successful canonicals always get a bounded observation pass; policy still gates every discard. */
+    static boolean mayScheduleIdentityObservation(Decision decision) {
+        return decision != null
+                && decision.action() != Action.DEFER_UNRESOLVED
+                && decision.action() != Action.DEFER_CONFLICT;
     }
 
     static boolean snapshotIdentityMatches(
@@ -221,6 +410,22 @@ final class CompanionIdentityReconciliationPolicy {
 
     static boolean shouldPersistInventoryForRemoval(boolean killed, boolean discarded) {
         return !killed && !discarded;
+    }
+
+    static boolean shouldPersistCanonicalInventoryForRemoval(
+            boolean killed, boolean discarded, boolean exactMappedAuthority) {
+        return shouldPersistInventoryForRemoval(killed, discarded)
+                && exactMappedAuthority;
+    }
+
+    static boolean shouldQuarantineNoncanonicalDeath(
+            boolean exactIdentity, boolean mappedAuthority, boolean stateReady) {
+        return exactIdentity && !mappedAuthority && stateReady;
+    }
+
+    static boolean terminalCleanupAuthorized(
+            boolean preserveForManualSummon, boolean snapshotReady) {
+        return !preserveForManualSummon || snapshotReady;
     }
 
     private static double finiteDistance(double value) {

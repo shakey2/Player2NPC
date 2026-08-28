@@ -1,0 +1,104 @@
+package com.goodbird.player2npc.companion.gui.settings;
+
+import com.goodbird.player2npc.companion.OwnerUserSettingsStorage;
+import com.goodbird.player2npc.companion.gui.GuiActionResult;
+import com.google.gson.JsonParser;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+/** Declarative owner-setting, authorization, and ordinary update-route checks. */
+public final class OwnerUserGuiSettingsSelfTest {
+    private OwnerUserGuiSettingsSelfTest() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        runAll();
+        System.out.println("OwnerUserGuiSettingsSelfTest: all checks passed");
+    }
+
+    public static void runAll() throws Exception {
+        definitionContract();
+        permissionAndUpdateContract();
+    }
+
+    private static void definitionContract() {
+        check(OwnerUserGuiSettings.ALL.size() == 1, "one owner setting is declared");
+        GuiSettingDefinition definition = OwnerUserGuiSettings.ALL.get(0);
+        check(definition.source() == GuiSettingSource.OWNER_USER, "owner source is explicit");
+        check("commandLanguage".equals(definition.configKey()), "command-language key is stable");
+        check("owner.commandLanguage".equals(definition.id()), "owner setting id is stable");
+        check("ai_memory".equals(definition.tabWireName()), "setting is under AI & Memory");
+        check(definition.section() == GuiSettingSections.COMMAND_INPUT, "setting uses Command Input section");
+        check(definition.type() == GuiSettingType.ENUM, "command language is an enum");
+        check(definition.effect() == GuiSettingEffect.NEXT_TASK, "setting applies to the next task");
+        check(definition.options().stream().map(GuiSettingOption::token).toList().equals(List.of(
+                        "follow_minecraft", "en_us", "fr_fr", "es_es", "de_de", "ru_ru", "zh_cn", "ar_sa")),
+                "enum token allowlist is exact");
+        check(definition.options().get(0).translationKey().equals(
+                        "screen.player2npc.ui.settings.option.owner.commandLanguage.follow_minecraft"),
+                "option translation key is stable");
+
+        GuiSettingDefinition catalogDefinition = GuiSettingsCatalog
+                .find(GuiSettingSource.OWNER_USER, "commandLanguage")
+                .orElseThrow(() -> new AssertionError("owner setting missing from catalog"));
+        check(catalogDefinition == definition, "catalog reuses canonical owner definition");
+    }
+
+    private static void permissionAndUpdateContract() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        check(OwnerUserGuiSettings.canEdit(owner, owner), "owner may edit own setting");
+        check(!OwnerUserGuiSettings.canEdit(owner, other), "other player cannot edit owner setting");
+        check(!OwnerUserGuiSettings.canEdit(owner, null), "missing actor cannot edit owner setting");
+
+        Path root = Files.createTempDirectory("player2npc-owner-gui-");
+        Path path = root.resolve("user-settings.json");
+        try {
+            Files.writeString(path, "{\"futureSetting\":17}", StandardCharsets.UTF_8);
+            OwnerUserGuiSettings.SnapshotResult initial = OwnerUserGuiSettings.snapshot(path);
+            check(OwnerUserSettingsStorage.DEFAULT_COMMAND_LANGUAGE.equals(
+                            initial.values().get("commandLanguage")),
+                    "snapshot serves the follow-minecraft default");
+            check(!initial.commandLanguageInvalid(), "default command language is valid");
+
+            GuiActionResult rejected = OwnerUserGuiSettings.update(
+                    path, owner, other, "commandLanguage", "fr_fr");
+            check(!rejected.success() && "owner_required".equals(rejected.reasonCode()),
+                    "nonowner update is rejected");
+
+            GuiActionResult invalid = OwnerUserGuiSettings.update(
+                    path, owner, owner, "commandLanguage", "FR_fr");
+            check(!invalid.success() && "invalid_value".equals(invalid.reasonCode()),
+                    "unsupported update token is rejected");
+
+            GuiActionResult accepted = OwnerUserGuiSettings.update(
+                    path, owner, owner, "commandLanguage", "fr_fr");
+            check(accepted.success(), "owner update uses ordinary save route");
+            var saved = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+            check("fr_fr".equals(saved.get("commandLanguage").getAsString()),
+                    "accepted update persists the exact token");
+            check(saved.get("futureSetting").getAsInt() == 17,
+                    "accepted update preserves unknown keys");
+        } finally {
+            try (var paths = Files.walk(root)) {
+                paths.sorted(Comparator.reverseOrder()).forEach(candidate -> {
+                    try {
+                        Files.deleteIfExists(candidate);
+                    } catch (Exception error) {
+                        throw new AssertionError("failed to clean self-test path " + candidate, error);
+                    }
+                });
+            }
+        }
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError("OwnerUserGuiSettingsSelfTest failed: " + message);
+        }
+    }
+}

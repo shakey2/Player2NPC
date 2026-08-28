@@ -29,6 +29,10 @@ public class GuiSnapshotRequestPacket {
         this.tab = tab;
     }
 
+    public static RegistryFriendlyByteBuf create(Player2NpcTab tab) {
+        return create(RegistryAccess.EMPTY, tab);
+    }
+
     public static RegistryFriendlyByteBuf create(RegistryAccess access, Player2NpcTab tab) {
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), access);
         new GuiSnapshotRequestPacket(tab).write(buf);
@@ -54,7 +58,7 @@ public class GuiSnapshotRequestPacket {
             } else {
                 snapshot = Player2NpcGuiStateService.snapshot(player, packet.tab);
             }
-            NetworkManager.sendToPlayer(player, Player2NPC.GUI_SNAPSHOT_PACKET_ID, GuiSnapshotPacket.create(player.level().registryAccess(), snapshot));
+            NetworkManager.sendToPlayer(player, Player2NPC.GUI_SNAPSHOT_PACKET_ID, GuiSnapshotPacket.create(snapshot));
         });
     }
 }

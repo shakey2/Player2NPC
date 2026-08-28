@@ -1,6 +1,7 @@
 package com.goodbird.player2npc.companion;
 
 import com.player2.playerengine.player2api.Character;
+import com.player2.playerengine.state.CompanionCharacterId;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -42,6 +43,12 @@ public final class OwnerCharacterStoragePaths {
     /** Per-owner permadeath ban list (banned characterIds for this owner on this world). */
     public static final String PERMADEATH_BANS_FILE_NAME = "permadeath_bans.json";
 
+    /** Per-owner/character absolute companion experience state. */
+    public static final String EXPERIENCE_FILE_NAME = "experience.dat";
+
+    /** Per-owner/character enchanting write-ahead transaction journal. */
+    public static final String ENCHANT_TRANSACTION_FILE_NAME = "enchant-transaction.dat";
+
     /** Server-wide username index; not under {@code owners/}. */
     public static final String SERVER_USERNAME_UUID_CACHE_FILE_NAME = "server_username_uuid_cache.json";
 
@@ -74,20 +81,56 @@ public final class OwnerCharacterStoragePaths {
     }
 
     public static Path ownerCharacterDir(Path worldRoot, UUID ownerUuid, String characterId) {
-        return ownersRoot(worldRoot).resolve(ownerUuid.toString()).resolve(characterId);
+        return ownersRoot(worldRoot).resolve(ownerUuid.toString())
+                .resolve(CompanionCharacterId.of(characterId).value());
+    }
+
+    /** Validates every existing directory from the trusted world root through this owner. */
+    public static Path ownerDirectory(Path worldRoot, UUID ownerUuid) throws IOException {
+        Path ownerDirectory = ownersRoot(worldRoot).resolve(ownerUuid.toString());
+        return CompanionCharacterId.requireContainedDirectory(worldRoot, ownerDirectory);
+    }
+
+    /** Checked state/purge path; callers must validate containment before any per-character disk access. */
+    public static Path ownerCharacterDir(
+            Path worldRoot, UUID ownerUuid, CompanionCharacterId characterId) throws IOException {
+        Path ownerDirectory = ownerDirectory(worldRoot, ownerUuid);
+        return characterId.resolveContainedChild(worldRoot, ownerDirectory);
     }
 
     public static Path inventoryFile(Path worldRoot, UUID ownerUuid, String characterId) {
         return ownerCharacterDir(worldRoot, ownerUuid, characterId).resolve("inventory.dat");
     }
 
+    public static Path experienceFile(Path worldRoot, UUID ownerUuid, String characterId) {
+        return ownerCharacterDir(worldRoot, ownerUuid, characterId).resolve(EXPERIENCE_FILE_NAME);
+    }
+
+    public static Path experienceFile(
+            Path worldRoot, UUID ownerUuid, CompanionCharacterId characterId) throws IOException {
+        return ownerCharacterDir(worldRoot, ownerUuid, characterId).resolve(EXPERIENCE_FILE_NAME);
+    }
+
+    public static Path enchantTransactionFile(Path worldRoot, UUID ownerUuid, String characterId) {
+        return ownerCharacterDir(worldRoot, ownerUuid, characterId).resolve(ENCHANT_TRANSACTION_FILE_NAME);
+    }
+
+    public static Path enchantTransactionFile(
+            Path worldRoot, UUID ownerUuid, CompanionCharacterId characterId) throws IOException {
+        return ownerCharacterDir(worldRoot, ownerUuid, characterId).resolve(ENCHANT_TRANSACTION_FILE_NAME);
+    }
+
     /** Entity-scoped path used before owner-based layout. */
     public static Path legacyEntityInventoryFile(Path worldRoot, UUID entityUuid, String characterId) {
-        return persistentDataRoot(worldRoot).resolve(entityUuid.toString()).resolve(characterId).resolve("inventory.dat");
+        return persistentDataRoot(worldRoot).resolve(entityUuid.toString())
+                .resolve(CompanionCharacterId.of(characterId).value())
+                .resolve("inventory.dat");
     }
 
     public static Path legacyCharacterOnlyInventoryFile(Path worldRoot, String characterId) {
-        return persistentDataRoot(worldRoot).resolve(characterId).resolve("inventory.dat");
+        return persistentDataRoot(worldRoot)
+                .resolve(CompanionCharacterId.of(characterId).value())
+                .resolve("inventory.dat");
     }
 
     public static UUID ownerUuidOrNull(AutomatoneEntity entity) {

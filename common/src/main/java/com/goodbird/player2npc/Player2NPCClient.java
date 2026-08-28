@@ -4,6 +4,7 @@ import com.goodbird.player2npc.client.gui.Player2NpcHubScreen;
 import com.goodbird.player2npc.client.gui.SttConsentScreen;
 import com.goodbird.player2npc.client.render.RenderAutomaton;
 import com.goodbird.player2npc.client.util.ClientPersistence;
+import com.goodbird.player2npc.extension.StagingExtensions;
 import com.goodbird.player2npc.network.AutomatonEquipmentSyncPacket;
 import com.goodbird.player2npc.network.AutomatonSpawnPacket;
 import com.goodbird.player2npc.network.GuiSnapshotPacket;
@@ -79,6 +80,8 @@ public class Player2NPCClient {
             GuiSnapshotPacket packet = new GuiSnapshotPacket(buf);
             context.queue(() -> Player2NpcHubScreen.acceptSnapshot(packet));
         });
+        // Staging builds only: their client receivers, HUD and hub additions register here.
+        StagingExtensions.initializeClient();
         ClientPlayerEvent.CLIENT_PLAYER_JOIN.register((player) -> {
             if (!ClientPersistence.getTTStatus()) {
                 player.sendSystemMessage(Component.translatable("message.player2npc.welcome.greeting"));

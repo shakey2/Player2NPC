@@ -2,6 +2,8 @@ package com.goodbird.player2npc.client.gui;
 
 import com.google.gson.JsonElement;
 import com.goodbird.player2npc.Player2NPC;
+import com.goodbird.player2npc.client.gui.search.GuiSearchEntry;
+import com.goodbird.player2npc.client.gui.search.Player2NpcSearchPanel;
 import com.goodbird.player2npc.client.gui.settings.Player2NpcSettingsPanel;
 import com.goodbird.player2npc.client.util.SkinManager;
 import com.goodbird.player2npc.companion.gui.settings.GuiSettingsCatalog;
@@ -14,12 +16,20 @@ import com.player2.playerengine.player2api.Character;
 import com.player2.playerengine.player2api.auth.AuthenticationManager;
 import com.player2.playerengine.player2api.utils.CharacterUtils;
 import com.player2.playerengine.player2api.utils.Player2HTTPUtils;
+import com.player2.playerengine.state.CompanionCharacterId;
+import com.player2.playerengine.state.CompanionDefaultState;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -38,6 +48,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 public class Player2NpcHubScreen extends Screen {
@@ -52,6 +63,9 @@ public class Player2NpcHubScreen extends Screen {
     private static final ResourceLocation ICON_PLUG_RED = Player2NPC.id("textures/gui/sprites/icon/plug_red.png");
     private static final ResourceLocation ICON_WHISTLE = Player2NPC.id("textures/gui/sprites/icon/whistle.png");
     private static final ResourceLocation ICON_WHISTLE_DISABLED = Player2NPC.id("textures/gui/sprites/icon/whistle_disabled.png");
+    private static final ResourceLocation ICON_DEFAULT_STATE_IDLE = Player2NPC.id("textures/gui/sprites/icon/default_state_idle.png");
+    private static final ResourceLocation ICON_DEFAULT_STATE_HERO = Player2NPC.id("textures/gui/sprites/icon/default_state_hero.png");
+    private static final ResourceLocation ICON_DEFAULT_STATE_FOLLOW_OWNER = Player2NPC.id("textures/gui/sprites/icon/default_state_follow_owner.png");
     private static final int NAV_BUTTON_HEIGHT = 20;
     private static final int NAV_BUTTON_GAP = 8;
     private static final int NAV_SCROLL_WHEEL_STEP = 3;
@@ -82,10 +96,8 @@ public class Player2NpcHubScreen extends Screen {
     private static final int BUDGET_NUMERIC_CONTROL_MAX_WIDTH = 200;
     private static final int COMPANION_CARD_TARGET_WIDTH = 260;
     private static final int COMPANION_CARD_MIN_WIDTH = 220;
-    private static final int COMPANION_CARD_HEIGHT = 62;
+    private static final int COMPANION_CARD_HEIGHT = CompanionCardActionLayout.CARD_HEIGHT;
     private static final int COMPANION_CARD_GAP = 8;
-    private static final int COMPANION_CARD_BUTTON_SIZE = 18;
-    private static final int COMPANION_CARD_BUTTON_GAP = 4;
     private static final int COMPANION_SCROLL_WHEEL_STEP = 22;
     private static final int COMPANION_SCROLLBAR_WIDTH = 6;
     private static final int COMPANION_DETAIL_SCROLL_WHEEL_STEP = 22;
@@ -179,15 +191,15 @@ public class Player2NpcHubScreen extends Screen {
     private static final int COMPANION_TASK_HISTORY_MAX_ENTRIES = 8;
     private static final int COMPANION_DETAIL_REFRESH_TICKS = 20;
 
-    private Character[] characters = new Character[0];
-    private boolean loadingCharacters;
+    Character[] characters = new Character[0];
+    boolean loadingCharacters;
     private String characterStateKey = "screen.player2npc.ui.companions.loading";
-    private Character selectedCharacter;
-    private Player2NpcTab selectedTab = Player2NpcTab.GETTING_STARTED;
+    Character selectedCharacter;
+    Player2NpcTab selectedTab = Player2NpcTab.GETTING_STARTED;
     private int companionScroll;
     private boolean draggingCompanionScrollbar;
     private int companionScrollbarGrabOffset;
-    private int companionDetailScroll;
+    int companionDetailScroll;
     private boolean draggingCompanionDetailScrollbar;
     private int companionDetailScrollbarGrabOffset;
     private int gettingStartedScroll;
@@ -224,6 +236,7 @@ public class Player2NpcHubScreen extends Screen {
     private Map<String, String> globalSnapshotState = Map.of();
     private final Map<Player2NpcTab, Map<String, String>> snapshots = new LinkedHashMap<>();
     private final Map<Player2NpcTab, Map<String, CompoundTag>> snapshotItemFields = new LinkedHashMap<>();
+    private final CompanionDefaultStateUiReducer defaultStateUi = new CompanionDefaultStateUiReducer();
     private final Map<String, Deque<String>> companionTaskHistory = new LinkedHashMap<>();
     private final Map<String, String> companionLastTaskStatus = new LinkedHashMap<>();
     private final Map<String, String> additionalPromptDrafts = new LinkedHashMap<>();
@@ -248,8 +261,16 @@ public class Player2NpcHubScreen extends Screen {
     private final Map<String, Player2NpcSliderWidget> numericSliders = new LinkedHashMap<>();
     private final Set<Player2NpcTab> settingsSubviewTabs = EnumSet.noneOf(Player2NpcTab.class);
     private Player2NpcSettingsPanel settingsPanel;
+    private Player2NpcSearchPanel searchPanel;
+    private GuiSearchEntry pendingSearchTarget;
     private Player2NpcSliderWidget aiMemoryToolTopKSlider;
     private Player2NpcSliderWidget aiMemoryCallsSlider;
+    /** Creates each hub's {@link HubExtension}; the default adds nothing. */
+    private static HubExtension.Factory extensionFactory = hub -> HubExtension.NONE;
+    /** This screen's optional additions (no-op unless an extension factory is installed). */
+    final HubExtension extension;
+    /** Changes whenever widget children are rebuilt, including extension-route fail-close recovery. */
+    private long widgetGeneration;
 
     private enum AuthButtonState {
         CHECKING,
@@ -269,6 +290,14 @@ public class Player2NpcHubScreen extends Screen {
     private record ProfileDiscovery(boolean connected, String patronTier, List<String> profileNames) {
     }
 
+    private record DefaultStateCardProjection(
+            String desiredState,
+            long behaviorRevision,
+            String observedExecutionStatus,
+            boolean actionAllowed,
+            String reasonToken) {
+    }
+
     private enum GettingStartedAction {
         AUTHORIZE("screen.player2npc.ui.action.authorize_mod", GETTING_STARTED_ACTION_BUTTON_WIDTH),
         DISCORD("screen.player2npc.ui.action.player2_discord", 104),
@@ -286,17 +315,52 @@ public class Player2NpcHubScreen extends Screen {
 
     public Player2NpcHubScreen() {
         super(Component.translatable("screen.player2npc.ui.title"));
+        this.extension = extensionFactory.create(this);
+    }
+
+    /** Installs the factory that gives each new hub screen its {@link HubExtension}. */
+    static void installExtension(HubExtension.Factory factory) {
+        extensionFactory = factory == null ? hub -> HubExtension.NONE : factory;
+    }
+
+    // Same-package access to protected Screen members for the hub extension.
+
+    <T extends GuiEventListener & Renderable & NarratableEntry> T addHubWidget(T widget) {
+        return addRenderableWidget(widget);
+    }
+
+    Font hubFont() {
+        return font;
+    }
+
+    Minecraft hubMinecraft() {
+        return minecraft;
     }
 
     public static void acceptSnapshot(GuiSnapshotPacket packet) {
         Minecraft client = Minecraft.getInstance();
         client.execute(() -> {
             if (client.screen instanceof Player2NpcHubScreen screen) {
+                var packetResult = packet.defaultStateActionResult();
+                CompanionDefaultStateUiReducer.ActionResult stateActionResult = packetResult == null
+                        ? null
+                        : new CompanionDefaultStateUiReducer.ActionResult(
+                                packetResult.actionId(),
+                                packetResult.accepted(),
+                                packetResult.desiredState(),
+                                packetResult.observedExecutionStatus(),
+                                packetResult.reasonToken(),
+                                packetResult.snapshotGeneration());
+                if (!screen.defaultStateUi.acceptSnapshot(packet.snapshotGeneration(), stateActionResult)) {
+                    return;
+                }
                 boolean keepTextFocus = screen.isAdditionalPromptInputFocused()
                         || screen.isAccessListInputFocused()
                         || screen.isModIntelligenceQueryInputFocused()
                         || screen.isNumericInputFocused()
-                        || screen.isSettingsInputFocused();
+                        || screen.isSettingsInputFocused()
+                        || screen.isSearchInputFocused();
+                boolean keepExtensionInteraction = screen.extension.holdsInteraction();
                 if (packet.tab() == Player2NpcTab.UNKNOWN) {
                     screen.globalSnapshotState = packet.fields();
                 } else {
@@ -311,7 +375,9 @@ public class Player2NpcHubScreen extends Screen {
                     }
                     if (packet.tab() == Player2NpcTab.COMPANIONS) {
                         screen.ingestCompanionTaskStatuses(snapshotFields);
-                        screen.captureCompanionActionResult(snapshotFields);
+                        if (!screen.extension.onCompanionSnapshot(snapshotFields)) {
+                            screen.captureCompanionActionResult(snapshotFields);
+                        }
                     } else if (packet.tab() == Player2NpcTab.ACCESS_LISTS && !keepTextFocus) {
                         screen.syncAccessListDrafts(snapshotFields);
                     } else if (packet.tab() == Player2NpcTab.MOD_INTELLIGENCE && !keepTextFocus) {
@@ -321,8 +387,12 @@ public class Player2NpcHubScreen extends Screen {
                             && screen.isModIntelligenceQueryInputFocused()) {
                         screen.refreshModIntelligenceControlStates(snapshotFields);
                     }
+                    if (screen.pendingSearchTarget != null
+                            && packet.tab().wireName().equals(screen.pendingSearchTarget.tabWireName())) {
+                        screen.applyPendingSearchTarget(true);
+                    }
                 }
-                if (!keepTextFocus) {
+                if (!keepTextFocus && !keepExtensionInteraction) {
                     screen.rebuildHubWidgets();
                 }
             }
@@ -336,7 +406,12 @@ public class Player2NpcHubScreen extends Screen {
             settingsPanel = new Player2NpcSettingsPanel(
                     font, this::sendSettingsUpdate, this::rebuildHubWidgets);
         }
+        if (searchPanel == null) {
+            searchPanel = new Player2NpcSearchPanel(
+                    font, this::openSearchResult, this::rebuildHubWidgets);
+        }
         refreshAuthorizeModState();
+        extension.onInit();
         rebuildHubWidgets();
         if (selectedTab == Player2NpcTab.COMPANIONS && characters.length == 0 && !loadingCharacters) {
             fetchCharacters();
@@ -353,12 +428,23 @@ public class Player2NpcHubScreen extends Screen {
         for (Player2NpcNumberInputWidget input : new ArrayList<>(numericInputs.values())) {
             input.commit();
         }
+        extension.onRemoved();
         super.removed();
     }
 
     @Override
     public void tick() {
         super.tick();
+        extension.tick();
+        long stateUiVersion = defaultStateUi.changeVersion();
+        for (CompanionDefaultStateUiReducer.PendingAction retry : defaultStateUi.tick()) {
+            sendDefaultStateAction(retry);
+        }
+        if (stateUiVersion != defaultStateUi.changeVersion()
+                && selectedTab == Player2NpcTab.COMPANIONS
+                && selectedCharacter == null) {
+            rebuildHubWidgets();
+        }
         if (additionalPromptActionResultTicks > 0) {
             additionalPromptActionResultTicks--;
             if (additionalPromptActionResultTicks == 0) {
@@ -389,119 +475,346 @@ public class Player2NpcHubScreen extends Screen {
         }
     }
 
-    private void rebuildHubWidgets() {
+    void rebuildHubWidgets() {
+        widgetGeneration++;
         boolean restoreAdditionalPromptFocus = isAdditionalPromptInputFocused();
         boolean restoreModIntelligenceFocus = isModIntelligenceQueryInputFocused();
         String restoreAccessListFocus = focusedAccessListKey();
         String restoreNumericFocus = focusedNumericInputKey();
-        if (settingsPanel != null) {
-            settingsPanel.clearWidgetReferences();
-        }
-        setFocused(null);
-        clearWidgets();
-        additionalPromptInput = null;
-        additionalPromptSaveButton = null;
-        additionalPromptInputCharacterId = "";
-        accessListInputs.clear();
-        accessListSaveButton = null;
-        modIntelligenceQueryInput = null;
-        modIntelligenceEnrichButton = null;
-        modIntelligenceRebuildButton = null;
-        modIntelligenceSearchButton = null;
-        numericInputs.clear();
-        numericSliders.clear();
-        aiMemoryToolTopKSlider = null;
-        aiMemoryCallsSlider = null;
-        UiLayoutRect frame = frame();
-        UiLayoutRect nav = navPane(frame);
-        UiLayoutRect navViewport = navViewport(nav);
-        Player2NpcTab[] tabs = Player2NpcTab.visibleTabs();
-        navScroll = Math.min(navScroll, navScrollMax(navViewport, tabs.length));
-        int navButtonWidth = Math.max(72, navViewport.width() - NAV_SCROLLBAR_WIDTH - 8);
-        int navX = navViewport.x() + (navViewport.width() - navButtonWidth) / 2;
-        for (int i = 0; i < tabs.length; i++) {
-            Player2NpcTab tab = tabs[i];
-            int tabY = navButtonY(navViewport, i) - navScroll;
-            addRenderableWidget(new Player2NpcButtonWidget(navX, tabY, navButtonWidth, NAV_BUTTON_HEIGHT,
-                    Component.translatable(tab.translationKey()), tab == selectedTab, () -> {
-                selectedTab = tab;
+        for (int rebuildAttempt = 0; rebuildAttempt < 2; rebuildAttempt++) {
+            if (settingsPanel != null) {
+                settingsPanel.clearWidgetReferences();
+            }
+            if (searchPanel != null) {
+                searchPanel.clearWidgetReferences();
+            }
+            setFocused(null);
+            clearWidgets();
+            additionalPromptInput = null;
+            additionalPromptSaveButton = null;
+            additionalPromptInputCharacterId = "";
+            accessListInputs.clear();
+            accessListSaveButton = null;
+            modIntelligenceQueryInput = null;
+            modIntelligenceEnrichButton = null;
+            modIntelligenceRebuildButton = null;
+            modIntelligenceSearchButton = null;
+            numericInputs.clear();
+            numericSliders.clear();
+            aiMemoryToolTopKSlider = null;
+            aiMemoryCallsSlider = null;
+            extension.clearWidgetReferences();
+
+            UiLayoutRect frame = frame();
+            UiLayoutRect nav = navPane(frame);
+            UiLayoutRect navViewport = navViewport(nav);
+            Player2NpcTab[] tabs = Player2NpcTab.visibleTabs();
+            navScroll = Math.min(navScroll, navScrollMax(navViewport, navItemCount()));
+            int navButtonWidth = Math.max(72, navViewport.width() - NAV_SCROLLBAR_WIDTH - 8);
+            int navX = navViewport.x() + (navViewport.width() - navButtonWidth) / 2;
+            for (int i = 0; i < tabs.length; i++) {
+                Player2NpcTab tab = tabs[i];
+                int tabY = navButtonY(navViewport, i) - navScroll;
+                addRenderableWidget(new Player2NpcButtonWidget(navX, tabY, navButtonWidth, NAV_BUTTON_HEIGHT,
+                        Component.translatable(tab.translationKey()),
+                        !extension.routeActive() && tab == selectedTab,
+                        () -> selectTab(tab, null)).withClip(navViewport));
+            }
+            extension.addNavItems(navX, navButtonY(navViewport, tabs.length) - navScroll, navButtonWidth,
+                    NAV_BUTTON_HEIGHT, NAV_BUTTON_HEIGHT + NAV_BUTTON_GAP, navViewport);
+
+            int topRight = frame.right() - 82;
+            if (hasAlternateSettingsView()) {
+                addRenderableWidget(new Player2NpcButtonWidget(
+                        frame.right() - 176,
+                        frame.y() + 7,
+                        86,
+                        18,
+                        Component.translatable(isSettingsView()
+                                ? "screen.player2npc.ui.settings.action.overview"
+                                : "screen.player2npc.ui.settings.action.show"),
+                        false,
+                        this::toggleSettingsView));
+            }
+            if (selectedTab != Player2NpcTab.SEARCH) {
+                addRenderableWidget(new Player2NpcButtonWidget(topRight, frame.y() + 7, 72, 18,
+                        Component.translatable("screen.player2npc.ui.action.refresh"), true, () -> {
+                    if (selectedTab == Player2NpcTab.COMPANIONS) {
+                        fetchCharacters();
+                    }
+                    if (selectedTab == Player2NpcTab.GETTING_STARTED) {
+                        refreshAuthorizeModState();
+                    }
+                    if (selectedTab == Player2NpcTab.PROFILES_MODELS) {
+                        profilesScroll = 0;
+                        refreshProfilesAndModels();
+                        rebuildHubWidgets();
+                    }
+                    requestSnapshot(selectedTab);
+                    requestHeaderSnapshot();
+                }));
+            }
+
+            extension.addOverlayWidgets(frame);
+
+            boolean extensionRoute = extension.routeActive();
+            try {
+                if (!extension.addRouteWidgets()) {
+                    addTabControls();
+                    if (selectedTab == Player2NpcTab.COMPANIONS) {
+                        addCompanionButtons();
+                    }
+                }
+            } catch (RuntimeException constructionFailure) {
+                setFocused(null);
+                clearWidgets();
+                extension.clearWidgetReferences();
+                if (!extensionRoute || rebuildAttempt == 1) {
+                    throw constructionFailure;
+                }
+                // A failing extension route returns to the ordinary companions list once.
+                extension.failClosedConstruction();
+                selectedTab = Player2NpcTab.COMPANIONS;
                 selectedCharacter = null;
-                companionScroll = 0;
                 companionDetailScroll = 0;
-                accessListScroll = 0;
-                modIntelligenceScroll = 0;
-                aiMemoryScroll = 0;
-                profilesScroll = 0;
-                modIntelligenceRefreshTicks = 0;
                 clearAdditionalPromptFeedback();
-                if (tab == Player2NpcTab.GETTING_STARTED) {
-                    refreshAuthorizeModState();
-                }
-                if (tab == Player2NpcTab.COMPANIONS && characters.length == 0 && !loadingCharacters) {
-                    fetchCharacters();
-                }
-                if (tab == Player2NpcTab.PROFILES_MODELS) {
-                    refreshProfilesAndModels();
-                }
-                requestSnapshot(tab);
-                requestHeaderSnapshot();
-                rebuildHubWidgets();
-            }).withClip(navViewport));
-        }
+                continue;
+            }
 
-        int topRight = frame.right() - 82;
-        if (hasAlternateSettingsView()) {
-            addRenderableWidget(new Player2NpcButtonWidget(
-                    frame.right() - 176,
-                    frame.y() + 7,
-                    86,
-                    18,
-                    Component.translatable(isSettingsView()
-                            ? "screen.player2npc.ui.settings.action.overview"
-                            : "screen.player2npc.ui.settings.action.show"),
-                    false,
-                    this::toggleSettingsView));
-        }
-        addRenderableWidget(new Player2NpcButtonWidget(topRight, frame.y() + 7, 72, 18,
-                Component.translatable("screen.player2npc.ui.action.refresh"), true, () -> {
-            if (selectedTab == Player2NpcTab.COMPANIONS) {
-                fetchCharacters();
+            if (restoreAdditionalPromptFocus && additionalPromptInput != null) {
+                setFocused(additionalPromptInput);
+            } else if (restoreModIntelligenceFocus && modIntelligenceQueryInput != null) {
+                setFocused(modIntelligenceQueryInput);
+            } else if (restoreAccessListFocus != null) {
+                Player2NpcPromptBoxWidget input = accessListInputs.get(restoreAccessListFocus);
+                if (input != null) {
+                    setFocused(input);
+                }
+            } else if (restoreNumericFocus != null) {
+                Player2NpcNumberInputWidget input = numericInputs.get(restoreNumericFocus);
+                if (input != null) {
+                    setFocused(input);
+                }
+            } else {
+                extension.restoreFocus();
             }
-            if (selectedTab == Player2NpcTab.GETTING_STARTED) {
-                refreshAuthorizeModState();
-            }
-            if (selectedTab == Player2NpcTab.PROFILES_MODELS) {
-                profilesScroll = 0;
-                refreshProfilesAndModels();
-                rebuildHubWidgets();
-            }
-            requestSnapshot(selectedTab);
-            requestHeaderSnapshot();
-        }));
-
-        addTabControls();
-
-        if (selectedTab == Player2NpcTab.COMPANIONS) {
-            addCompanionButtons();
-        }
-        if (restoreAdditionalPromptFocus && additionalPromptInput != null) {
-            setFocused(additionalPromptInput);
-        } else if (restoreModIntelligenceFocus && modIntelligenceQueryInput != null) {
-            setFocused(modIntelligenceQueryInput);
-        } else if (restoreAccessListFocus != null) {
-            Player2NpcPromptBoxWidget input = accessListInputs.get(restoreAccessListFocus);
-            if (input != null) {
-                setFocused(input);
-            }
-        } else if (restoreNumericFocus != null) {
-            Player2NpcNumberInputWidget input = numericInputs.get(restoreNumericFocus);
-            if (input != null) {
-                setFocused(input);
-            }
+            return;
         }
     }
 
+    private void selectTab(Player2NpcTab tab, GuiSearchEntry searchTarget) {
+        if (tab == null || tab == Player2NpcTab.UNKNOWN) {
+            return;
+        }
+        if (extension.routeActive()) {
+            extension.leaveRoute();
+        }
+        pendingSearchTarget = searchTarget;
+        selectedTab = tab;
+        selectedCharacter = null;
+        companionScroll = 0;
+        companionDetailScroll = 0;
+        accessListScroll = 0;
+        modIntelligenceScroll = 0;
+        aiMemoryScroll = 0;
+        profilesScroll = 0;
+        modIntelligenceRefreshTicks = 0;
+        clearAdditionalPromptFeedback();
+        if (!tab.isServerBacked()) {
+            globalSnapshotState = Map.of();
+        }
+        if (searchTarget != null) {
+            applyPendingSearchTarget(false);
+        }
+        ensureSelectedTabVisible(tab);
+        if (tab == Player2NpcTab.GETTING_STARTED) {
+            refreshAuthorizeModState();
+        }
+        if (tab == Player2NpcTab.COMPANIONS && characters.length == 0 && !loadingCharacters) {
+            fetchCharacters();
+        }
+        if (tab == Player2NpcTab.PROFILES_MODELS) {
+            refreshProfilesAndModels();
+        }
+        requestSnapshot(tab);
+        requestHeaderSnapshot();
+        rebuildHubWidgets();
+    }
+
+    private void openSearchResult(GuiSearchEntry entry) {
+        if (entry == null) {
+            return;
+        }
+        Player2NpcTab tab = Player2NpcTab.fromWireName(entry.tabWireName());
+        if (tab == Player2NpcTab.UNKNOWN || tab == Player2NpcTab.SEARCH
+                || tab == Player2NpcTab.GETTING_STARTED || tab == Player2NpcTab.COMPANIONS) {
+            return;
+        }
+        selectTab(tab, entry);
+    }
+
+    private void applyPendingSearchTarget(boolean consume) {
+        GuiSearchEntry entry = pendingSearchTarget;
+        if (entry == null || !entry.tabWireName().equals(selectedTab.wireName())) {
+            return;
+        }
+        boolean applied;
+        if (entry.view() == GuiSearchEntry.View.SETTINGS) {
+            settingsSubviewTabs.add(selectedTab);
+            applied = settingsPanel != null && settingsPanel.revealSetting(entry.targetId());
+        } else {
+            settingsSubviewTabs.remove(selectedTab);
+            applied = revealOverviewTarget(entry.targetId());
+        }
+        if (consume && applied) {
+            pendingSearchTarget = null;
+        }
+    }
+
+    private void ensureSelectedTabVisible(Player2NpcTab tab) {
+        Player2NpcTab[] tabs = Player2NpcTab.visibleTabs();
+        int index = -1;
+        for (int i = 0; i < tabs.length; i++) {
+            if (tabs[i] == tab) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) {
+            return;
+        }
+        UiLayoutRect viewport = navViewport(navPane(frame()));
+        int top = index * (NAV_BUTTON_HEIGHT + NAV_BUTTON_GAP);
+        int bottom = top + NAV_BUTTON_HEIGHT;
+        if (top < navScroll) {
+            navScroll = top;
+        } else if (bottom > navScroll + viewport.height()) {
+            navScroll = bottom - viewport.height();
+        }
+        navScroll = clampInt(navScroll, 0, navScrollMax(viewport, tabs.length));
+    }
+
+    private boolean revealOverviewTarget(String targetId) {
+        UiLayoutRect content = content().inset(14);
+        if (selectedTab == Player2NpcTab.BEHAVIOR) {
+            return "autoEquip".equals(targetId)
+                    || "autoRespawn".equals(targetId)
+                    || "botPermadeath".equals(targetId);
+        }
+        if (selectedTab == Player2NpcTab.BUDGET) {
+            int row = switch (targetId) {
+                case "softCalls" -> 1;
+                case "hardCalls" -> 2;
+                case "windowMinutes" -> 3;
+                case "softJoules" -> 5;
+                case "hardJoules" -> 6;
+                case "joulesRefreshSeconds" -> 7;
+                default -> -1;
+            };
+            if (row >= 0) {
+                UiLayoutRect viewport = budgetViewport(content);
+                UiLayoutRect table = budgetTable(content);
+                UiLayoutRect target = new UiLayoutRect(
+                        table.x(), budgetRowY(table, row), table.width(), BUDGET_ROW_HEIGHT);
+                budgetScroll = revealScroll(budgetScroll, viewport, target, budgetScrollMax(viewport));
+            }
+            return row >= 0;
+        }
+        if (selectedTab == Player2NpcTab.ACCESS_LISTS) {
+            if ("userListMode".equals(targetId) || "botListMode".equals(targetId)) {
+                return true;
+            }
+            int index = switch (targetId) {
+                case "userWhitelist" -> 0;
+                case "userBlacklist" -> 1;
+                case "botWhitelist" -> 2;
+                case "botBlacklist" -> 3;
+                default -> -1;
+            };
+            if (index >= 0) {
+                UiLayoutRect viewport = accessListViewport(content);
+                UiLayoutRect box = accessListBox(content, index, viewport);
+                UiLayoutRect target = new UiLayoutRect(
+                        box.x(), box.y() - 12, box.width(), box.height() + 12);
+                accessListScroll = revealScroll(
+                        accessListScroll, viewport, target, accessListScrollMax(viewport));
+            }
+            return index >= 0;
+        }
+        if (selectedTab == Player2NpcTab.MOD_INTELLIGENCE) {
+            int row = switch (targetId) {
+                case "enabled" -> 0;
+                case "enrichmentEnabled" -> 1;
+                case "maxEnrichmentCalls" -> 2;
+                case "bypassBudgetGate" -> 3;
+                default -> -1;
+            };
+            if (row >= 0) {
+                UiLayoutRect viewport = modIntelligenceViewport(content);
+                Map<String, String> fields = snapshots.getOrDefault(selectedTab, Map.of());
+                UiLayoutRect target = modIntelligenceSettingRect(viewport, fields, row);
+                modIntelligenceScroll = revealScroll(modIntelligenceScroll, viewport, target,
+                        modIntelligenceScrollMax(viewport, fields));
+            }
+            return row >= 0;
+        }
+        if (selectedTab == Player2NpcTab.AI_MEMORY) {
+            int row = switch (targetId) {
+                case "deepsearchRetry" -> 0;
+                case "aliasLearning" -> 1;
+                case "deepsearchChatNotice" -> 2;
+                case "toolRetrievalTopK" -> 3;
+                case "graphMemory" -> 4;
+                case "companionMood" -> 5;
+                case "memoryCallsPerWindow" -> 6;
+                default -> -1;
+            };
+            if (row >= 0) {
+                UiLayoutRect viewport = aiMemoryViewport(content);
+                UiLayoutRect target = aiMemorySettingRect(viewport, row);
+                aiMemoryScroll = revealScroll(
+                        aiMemoryScroll, viewport, target, aiMemoryScrollMax(viewport));
+            }
+            return row >= 0;
+        }
+        if (selectedTab == Player2NpcTab.PROFILES_MODELS) {
+            if (!"fallbackBehavior".equals(targetId) && !"fallbackProfile".equals(targetId)) {
+                return false;
+            }
+            if (profileDiscoveryState == ProfileDiscoveryState.IDLE
+                    || profileDiscoveryState == ProfileDiscoveryState.LOADING) {
+                return false;
+            }
+            UiLayoutRect viewport = profilesViewport(content);
+            UiLayoutRect target = profilesFeatureEligible()
+                    ? ("fallbackProfile".equals(targetId)
+                    ? profilesFallbackRect(viewport) : profilesBehaviorRect(viewport))
+                    : profilesStatusRect(viewport);
+            profilesScroll = revealScroll(
+                    profilesScroll, viewport, target, profilesScrollMax(viewport));
+            return true;
+        }
+        return false;
+    }
+
+    private int revealScroll(int current, UiLayoutRect viewport, UiLayoutRect target, int maxScroll) {
+        int next = current;
+        if (target.height() > viewport.height() || target.y() < viewport.y()) {
+            next -= viewport.y() - target.y();
+        } else if (target.bottom() > viewport.bottom()) {
+            next += target.bottom() - viewport.bottom();
+        }
+        return clampInt(next, 0, maxScroll);
+    }
+
     private void addTabControls() {
+        if (selectedTab == Player2NpcTab.SEARCH && searchPanel != null) {
+            searchPanel.updateContext(content().inset(14));
+            searchPanel.buildWidgets(
+                    widget -> addRenderableWidget(widget),
+                    widget -> setFocused(widget));
+            return;
+        }
         if (!globalSnapshotState.isEmpty()) {
             return;
         }
@@ -534,6 +847,7 @@ public class Player2NpcHubScreen extends Screen {
 
     private boolean hasAlternateSettingsView() {
         return selectedTab != Player2NpcTab.AUTOMATION_ITEMS
+                && selectedTab != Player2NpcTab.BUILDING
                 && !GuiSettingsCatalog.forTab(selectedTab.wireName()).isEmpty();
     }
 
@@ -542,6 +856,7 @@ public class Player2NpcHubScreen extends Screen {
             return false;
         }
         return selectedTab == Player2NpcTab.AUTOMATION_ITEMS
+                || selectedTab == Player2NpcTab.BUILDING
                 || settingsSubviewTabs.contains(selectedTab);
     }
 
@@ -1813,9 +2128,16 @@ public class Player2NpcHubScreen extends Screen {
                     continue;
                 }
                 boolean active = activeVitals.containsKey(character.name());
+                DefaultStateCardProjection defaultState = defaultStateFor(character);
+                Component actionFeedback = defaultStateUi.feedbackFor(character.id())
+                        .map(this::defaultStateFeedbackMessage)
+                        .orElse(Component.empty());
                 addRenderableWidget(new Player2NpcCharacterCardWidget(bx, by, cardWidth, COMPANION_CARD_HEIGHT,
-                        character, active, activeVitals.get(character.name())).withClip(list));
-                addCompanionCardButtons(list, bx, by, cardWidth, character, active);
+                        character, active, activeVitals.get(character.name()),
+                        defaultStateStatusMessage(defaultState.observedExecutionStatus()),
+                        actionFeedback,
+                        extension.cardExtraActionEnabled()).withClip(list));
+                addCompanionCardButtons(list, bx, by, cardWidth, character, active, defaultState);
             }
         } else {
             int buttonY = content.bottom() - 28;
@@ -1866,20 +2188,31 @@ public class Player2NpcHubScreen extends Screen {
         addRenderableWidget(additionalPromptSaveButton);
     }
 
-    private void addCompanionCardButtons(UiLayoutRect clip, int bx, int by, int cardWidth, Character character, boolean active) {
-        int buttonY = by + 6;
-        int buttonX = bx + cardWidth - COMPANION_CARD_BUTTON_SIZE - 6;
-        addCompanionCardIconButton(clip, buttonX, buttonY,
-                Component.translatable("screen.player2npc.ui.companion_detail.title"), true, ICON_INFO, () -> {
-                    selectedCharacter = character;
-                    companionScroll = 0;
-                    companionDetailScroll = 0;
-                    clearAdditionalPromptFeedback();
-                    rebuildHubWidgets();
-                });
+    private void addCompanionCardButtons(
+            UiLayoutRect clip,
+            int bx,
+            int by,
+            int cardWidth,
+            Character character,
+            boolean active,
+            DefaultStateCardProjection defaultState) {
+        boolean extraAction = extension.cardExtraActionEnabled();
+        CompanionCardActionLayout.Layout layout = CompanionCardActionLayout.compute(
+                bx, by, cardWidth, extraAction);
+        List<UiLayoutRect> actions = layout.actionButtonsInVisualOrder();
 
-        buttonX -= COMPANION_CARD_BUTTON_SIZE + COMPANION_CARD_BUTTON_GAP;
-        addCompanionCardIconButton(clip, buttonX, buttonY,
+        // The extra action lives in its own left-of-toolbar slot. Add it first so
+        // keyboard narration follows the left-to-right visual order.
+        if (extraAction) {
+            extension.addCardExtraAction(clip, layout.extraActionBounds(), character);
+        }
+
+        // Add the ordinary toolbar in its unchanged left-to-right order.
+        addCompanionCardIconButton(clip, actions.get(0),
+                Component.translatable("screen.player2npc.ui.action.whistle"),
+                active, active ? ICON_WHISTLE : ICON_WHISTLE_DISABLED,
+                () -> sendCompanionSpawn(character, false));
+        addCompanionCardIconButton(clip, actions.get(1),
                 Component.translatable(active
                         ? "screen.player2npc.ui.action.disconnect_companion"
                         : "screen.player2npc.ui.action.connect_companion"),
@@ -1890,19 +2223,58 @@ public class Player2NpcHubScreen extends Screen {
                         sendCompanionSpawn(character, false);
                     }
                 });
+        addCompanionCardIconButton(clip, actions.get(2),
+                Component.translatable("screen.player2npc.ui.companion_detail.title"), true, ICON_INFO, () -> {
+                    selectedCharacter = character;
+                    companionScroll = 0;
+                    companionDetailScroll = 0;
+                    clearAdditionalPromptFeedback();
+                    rebuildHubWidgets();
+                 });
 
-        buttonX -= COMPANION_CARD_BUTTON_SIZE + COMPANION_CARD_BUTTON_GAP;
-        addCompanionCardIconButton(clip, buttonX, buttonY,
-                Component.translatable("screen.player2npc.ui.action.whistle"),
-                active, active ? ICON_WHISTLE : ICON_WHISTLE_DISABLED, () -> sendCompanionSpawn(character, false));
+        List<UiLayoutRect> states = layout.stateButtonsInVisualOrder();
+        addDefaultStateButton(clip, states.get(0), character, defaultState,
+                CompanionDefaultState.IDLE, ICON_DEFAULT_STATE_IDLE);
+        addDefaultStateButton(clip, states.get(1), character, defaultState,
+                CompanionDefaultState.HERO, ICON_DEFAULT_STATE_HERO);
+        addDefaultStateButton(clip, states.get(2), character, defaultState,
+                CompanionDefaultState.FOLLOW_OWNER, ICON_DEFAULT_STATE_FOLLOW_OWNER);
     }
 
-    private void addCompanionCardIconButton(UiLayoutRect clip, int x, int y, Component label, boolean active,
-                                            ResourceLocation icon, Runnable onPress) {
+    void addCompanionCardIconButton(UiLayoutRect clip, UiLayoutRect bounds, Component label, boolean active,
+                                             ResourceLocation icon, Runnable onPress) {
         Player2NpcButtonWidget button = new Player2NpcButtonWidget(
-                x, y, COMPANION_CARD_BUTTON_SIZE, COMPANION_CARD_BUTTON_SIZE,
+                bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                 label, false, icon, onPress).withClip(clip);
         button.active = active;
+        addRenderableWidget(button);
+    }
+
+    private void addDefaultStateButton(
+            UiLayoutRect clip,
+            UiLayoutRect bounds,
+            Character character,
+            DefaultStateCardProjection projection,
+            CompanionDefaultState state,
+            ResourceLocation icon) {
+        var pending = defaultStateUi.pendingFor(character.id());
+        boolean selected = state.name().equals(projection.desiredState());
+        boolean requested = pending.map(action -> state.name().equals(action.desiredState())).orElse(false);
+        Component stateName = defaultStateName(state.name());
+        Component narration = requested
+                ? Component.translatable("screen.player2npc.ui.default_state.button.pending", stateName)
+                : selected
+                ? Component.translatable("screen.player2npc.ui.default_state.button.selected", stateName)
+                : Component.translatable("screen.player2npc.ui.default_state.button.set", stateName);
+        Player2NpcButtonWidget button = new Player2NpcButtonWidget(
+                bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+                narration, false, icon,
+                () -> beginDefaultStateChange(character, projection, state))
+                .withClip(clip)
+                .withSelected(selected)
+                .withPending(requested);
+        button.active = projection.actionAllowed() && pending.isEmpty();
+        button.setTooltip(Tooltip.create(defaultStateTooltip(state.name(), projection)));
         addRenderableWidget(button);
     }
 
@@ -1914,6 +2286,9 @@ public class Player2NpcHubScreen extends Screen {
         discoveredProfileNames = List.of();
         if (player == null) {
             profileDiscoveryState = ProfileDiscoveryState.FAILED;
+            if (selectedTab == Player2NpcTab.PROFILES_MODELS) {
+                applyPendingSearchTarget(true);
+            }
             return;
         }
         profileDiscoveryState = ProfileDiscoveryState.LOADING;
@@ -1936,6 +2311,7 @@ public class Player2NpcHubScreen extends Screen {
                         discoveredProfileNames = discovery.profileNames();
                     }
                     if (selectedTab == Player2NpcTab.PROFILES_MODELS && client.screen == this) {
+                        applyPendingSearchTarget(true);
                         profilesScroll = Math.min(profilesScroll,
                                 profilesScrollMax(profilesViewport(content().inset(14))));
                         rebuildHubWidgets();
@@ -2028,7 +2404,7 @@ public class Player2NpcHubScreen extends Screen {
         return clean.toString().trim();
     }
 
-    private void fetchCharacters() {
+    void fetchCharacters() {
         loadingCharacters = true;
         characterStateKey = "screen.player2npc.ui.companions.loading";
         CompletableFuture.supplyAsync(() -> CharacterUtils.requestCharacters(Minecraft.getInstance().player, PLAYER2_GAME_ID))
@@ -2049,8 +2425,8 @@ public class Player2NpcHubScreen extends Screen {
                 }, Minecraft.getInstance());
     }
 
-    private void requestSnapshot(Player2NpcTab tab) {
-        if (minecraft != null && minecraft.level != null) {
+    void requestSnapshot(Player2NpcTab tab) {
+        if (tab != null && tab.isServerBacked() && minecraft != null && minecraft.level != null) {
             NetworkManager.sendToServer(Player2NPC.GUI_SNAPSHOT_REQUEST_PACKET_ID, GuiSnapshotRequestPacket.create(minecraft.level.registryAccess(), tab));
         }
     }
@@ -2071,6 +2447,42 @@ public class Player2NpcHubScreen extends Screen {
         if (minecraft != null && minecraft.level != null) {
             NetworkManager.sendToServer(Player2NPC.GUI_UPDATE_PACKET_ID, GuiUpdatePacket.createText(minecraft.level.registryAccess(), tab, action, text));
         }
+    }
+
+    private void beginDefaultStateChange(
+            Character character,
+            DefaultStateCardProjection projection,
+            CompanionDefaultState desiredState) {
+        if (character == null || character.id() == null || character.id().isBlank()
+                || minecraft == null || minecraft.level == null) {
+            return;
+        }
+        if (CompanionCharacterId.tryParse(character.id()).isEmpty()) {
+            return;
+        }
+        defaultStateUi.begin(
+                        character.id(),
+                        desiredState.name(),
+                        projection.behaviorRevision(),
+                        UUID.randomUUID())
+                .ifPresent(action -> {
+                    sendDefaultStateAction(action);
+                    rebuildHubWidgets();
+                });
+    }
+
+    private void sendDefaultStateAction(CompanionDefaultStateUiReducer.PendingAction action) {
+        if (minecraft == null || minecraft.level == null) {
+            return;
+        }
+        NetworkManager.sendToServer(
+                Player2NPC.GUI_UPDATE_PACKET_ID,
+                GuiUpdatePacket.createDefaultState(
+                        minecraft.level.registryAccess(),
+                        action.actionId(),
+                        CompanionCharacterId.of(action.characterId()),
+                        CompanionDefaultState.valueOf(action.desiredState()),
+                        action.expectedRevision()));
     }
 
     private void sendSettingsUpdate(String action, String value) {
@@ -2144,14 +2556,13 @@ public class Player2NpcHubScreen extends Screen {
         renderContent(graphics);
         graphics.disableScissor();
         super.render(graphics, mouseX, mouseY, delta);
+        extension.renderOverlay(graphics, frame);
         renderAiMemoryTooltip(graphics);
     }
 
     private void renderHeader(GuiGraphics graphics, UiLayoutRect frame) {
-        int logoX = frame.x() + 8;
-        int logoMaxWidth = Math.max(0, Math.min(Player2NpcUiTheme.NAV_WIDTH - 2,
-                frame.right() - 286 - logoX - 12));
-        UiRenderCompat.drawLogo(graphics, logoX, frame.y() + 2, logoMaxWidth, Player2NpcUiTheme.TOP_HEIGHT - 4);
+        UiRenderCompat.LogoBounds logo = headerLogoBounds(frame);
+        UiRenderCompat.drawLogo(graphics, logo.x(), logo.y(), logo.width(), logo.height());
         Map<String, String> budget = snapshots.getOrDefault(Player2NpcTab.BUDGET, Map.of());
         String joules = budget.getOrDefault("joules", "");
         Component joulesText = joules.isBlank()
@@ -2161,16 +2572,32 @@ public class Player2NpcHubScreen extends Screen {
                 Player2NpcUiTheme.ACCENT, false);
     }
 
+    private UiRenderCompat.LogoBounds headerLogoBounds(UiLayoutRect frame) {
+        int logoX = frame.x() + 8;
+        int logoMaxWidth = Math.max(0, Math.min(Player2NpcUiTheme.NAV_WIDTH - 2,
+                frame.right() - 286 - logoX - 12));
+        return UiRenderCompat.logoBounds(logoX, frame.y() + 2,
+                logoMaxWidth, Player2NpcUiTheme.TOP_HEIGHT - 4);
+    }
+
     private void renderNav(GuiGraphics graphics, UiLayoutRect frame) {
         UiLayoutRect nav = navPane(frame);
         UiRenderCompat.fillPanel(graphics, nav.x(), nav.y(), nav.width(), nav.height(), 0x9916202A);
         UiLayoutRect navViewport = navViewport(nav);
         UiLayoutRect track = navScrollbarTrack(navViewport);
         UiRenderCompat.drawScrollbar(graphics, track.x(), track.y(), track.height(),
-                navListContentHeight(Player2NpcTab.visibleTabs().length), navViewport.height(), navScroll);
+                navListContentHeight(navItemCount()), navViewport.height(), navScroll);
     }
 
     private void renderContent(GuiGraphics graphics) {
+        if (extension.renderRouteContent(graphics)) {
+            return;
+        }
+        if (selectedTab == Player2NpcTab.SEARCH && searchPanel != null) {
+            searchPanel.updateContext(content().inset(14));
+            searchPanel.render(graphics, lastMouseX, lastMouseY, 0.0F);
+            return;
+        }
         if (!globalSnapshotState.isEmpty()) {
             renderGlobalSnapshotState(graphics);
             return;
@@ -2182,6 +2609,7 @@ public class Player2NpcHubScreen extends Screen {
         }
         switch (selectedTab) {
             case GETTING_STARTED -> renderGettingStarted(graphics);
+            case SEARCH -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
             case COMPANIONS -> renderCompanions(graphics);
             case BEHAVIOR -> renderBehavior(graphics);
             case BUDGET -> renderBudget(graphics);
@@ -2190,6 +2618,7 @@ public class Player2NpcHubScreen extends Screen {
             case AI_MEMORY -> renderAiMemory(graphics);
             case PROFILES_MODELS -> renderProfiles(graphics);
             case AUTOMATION_ITEMS -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
+            case BUILDING -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
             case UNKNOWN -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
         }
     }
@@ -2234,6 +2663,9 @@ public class Player2NpcHubScreen extends Screen {
 
     private void renderCompanions(GuiGraphics graphics) {
         UiLayoutRect c = content().inset(12);
+        if (extension.routeActive()) {
+            return;
+        }
         if (selectedCharacter == null) {
             drawTitle(graphics, c.x(), c.y(), "screen.player2npc.ui.companions.title");
             Map<String, String> snap = snapshots.getOrDefault(Player2NpcTab.COMPANIONS, Map.of());
@@ -2268,8 +2700,14 @@ public class Player2NpcHubScreen extends Screen {
         boolean active = isCompanionActive(selectedCharacter);
         graphics.drawString(font, companionStatus(active), textX, contentY + 38,
                 active ? Player2NpcUiTheme.GOOD : Player2NpcUiTheme.BAD, false);
+        boolean experienceReady = companionExperienceReady(selectedCharacter);
+        int vitalsRight = textX + 83;
+        int experienceX = active ? vitalsRight + 4 : textX;
+        int experienceY = active ? contentY + 55 : contentY + 53;
+        graphics.drawString(font, companionExperienceLine(selectedCharacter), experienceX, experienceY,
+                experienceReady ? Player2NpcUiTheme.TEXT_MUTED : Player2NpcUiTheme.WARN, false);
         if (active) {
-            Player2NpcCharacterCardWidget.renderVitals(graphics, textX + 83, contentY + 70, companionVitals(selectedCharacter));
+            Player2NpcCharacterCardWidget.renderVitals(graphics, vitalsRight, contentY + 70, companionVitals(selectedCharacter));
         }
         int textY = contentY + COMPANION_DETAIL_DESCRIPTION_Y;
         String description = selectedCharacter.description() == null ? "" : selectedCharacter.description();
@@ -3246,7 +3684,7 @@ public class Player2NpcHubScreen extends Screen {
         graphics.drawString(font, text, left + Math.max(0, right - left - font.width(text)) / 2, y, color, false);
     }
 
-    private void drawTitle(GuiGraphics graphics, int x, int y, String key) {
+    void drawTitle(GuiGraphics graphics, int x, int y, String key) {
         graphics.drawString(font, Component.translatable(key), x, y, Player2NpcUiTheme.TEXT, false);
     }
 
@@ -3254,11 +3692,11 @@ public class Player2NpcHubScreen extends Screen {
         drawParagraph(graphics, key, x, y, width, color, Integer.MAX_VALUE);
     }
 
-    private void drawParagraph(GuiGraphics graphics, String key, int x, int y, int width, int color, int maxHeight) {
+    void drawParagraph(GuiGraphics graphics, String key, int x, int y, int width, int color, int maxHeight) {
         drawFormattedParagraph(graphics, Component.translatable(key), x, y, width, color, maxHeight);
     }
 
-    private int drawFormattedParagraph(GuiGraphics graphics, Component text, int x, int y, int width, int color, int maxHeight) {
+    int drawFormattedParagraph(GuiGraphics graphics, Component text, int x, int y, int width, int color, int maxHeight) {
         int textY = y;
         int bottom = y + maxHeight;
         for (FormattedCharSequence line : font.split(text, width)) {
@@ -3354,7 +3792,7 @@ public class Player2NpcHubScreen extends Screen {
         drawClampedText(graphics, value, x, y, maxWidth, Player2NpcUiTheme.TEXT);
     }
 
-    private void drawClampedText(GuiGraphics graphics, Component value, int x, int y, int maxWidth, int color) {
+    void drawClampedText(GuiGraphics graphics, Component value, int x, int y, int maxWidth, int color) {
         if (maxWidth <= 0) {
             return;
         }
@@ -3367,7 +3805,7 @@ public class Player2NpcHubScreen extends Screen {
         graphics.drawString(font, Component.literal(font.plainSubstrByWidth(value.getString(), bodyWidth) + ellipsis), x, y, color, false);
     }
 
-    private UiLayoutRect frame() {
+    UiLayoutRect frame() {
         int availableWidth = Math.max(1, width - 4);
         int availableHeight = Math.max(1, height - 4);
         int w = Math.min(availableWidth,
@@ -3391,6 +3829,11 @@ public class Player2NpcHubScreen extends Screen {
         return navViewport.y() + index * (NAV_BUTTON_HEIGHT + NAV_BUTTON_GAP);
     }
 
+    private int navItemCount() {
+        return Player2NpcTab.visibleTabs().length
+                + extension.extraNavItemCount();
+    }
+
     private int navListContentHeight(int tabCount) {
         return tabCount * NAV_BUTTON_HEIGHT + Math.max(0, tabCount - 1) * NAV_BUTTON_GAP;
     }
@@ -3405,7 +3848,7 @@ public class Player2NpcHubScreen extends Screen {
 
     private UiLayoutRect navScrollbarThumb(UiLayoutRect navViewport) {
         UiLayoutRect track = navScrollbarTrack(navViewport);
-        int contentHeight = navListContentHeight(Player2NpcTab.visibleTabs().length);
+        int contentHeight = navListContentHeight(navItemCount());
         if (contentHeight <= navViewport.height() || track.height() <= 0) {
             return new UiLayoutRect(track.x(), track.y(), track.width(), 0);
         }
@@ -3506,7 +3949,7 @@ public class Player2NpcHubScreen extends Screen {
         return new UiLayoutRect(track.x(), thumbY, track.width(), thumbHeight);
     }
 
-    private UiLayoutRect content() {
+    UiLayoutRect content() {
         UiLayoutRect frame = frame();
         int x = frame.x() + Player2NpcUiTheme.NAV_WIDTH + Player2NpcUiTheme.PAD;
         int y = frame.y() + Player2NpcUiTheme.TOP_HEIGHT + Player2NpcUiTheme.PAD;
@@ -3668,7 +4111,7 @@ public class Player2NpcHubScreen extends Screen {
         return new UiLayoutRect(track.x(), thumbY, track.width(), thumbHeight);
     }
 
-    private boolean isInside(UiLayoutRect rect, double mouseX, double mouseY) {
+    boolean isInside(UiLayoutRect rect, double mouseX, double mouseY) {
         return mouseX >= rect.x() && mouseX < rect.right() && mouseY >= rect.y() && mouseY < rect.bottom();
     }
 
@@ -3723,7 +4166,7 @@ public class Player2NpcHubScreen extends Screen {
         if (!isInside(navViewport, mouseX, mouseY)) {
             return false;
         }
-        int maxScroll = navScrollMax(navViewport, Player2NpcTab.visibleTabs().length);
+        int maxScroll = navScrollMax(navViewport, navItemCount());
         if (maxScroll <= 0) {
             return false;
         }
@@ -4172,7 +4615,7 @@ public class Player2NpcHubScreen extends Screen {
 
     private boolean beginNavScrollbarDrag(double mouseX, double mouseY) {
         UiLayoutRect navViewport = navViewport(navPane(frame()));
-        int maxScroll = navScrollMax(navViewport, Player2NpcTab.visibleTabs().length);
+        int maxScroll = navScrollMax(navViewport, navItemCount());
         if (maxScroll <= 0) {
             return false;
         }
@@ -4192,7 +4635,7 @@ public class Player2NpcHubScreen extends Screen {
     private void updateNavScrollFromThumb(double mouseY) {
         UiLayoutRect navViewport = navViewport(navPane(frame()));
         UiLayoutRect track = navScrollbarTrack(navViewport);
-        int maxScroll = navScrollMax(navViewport, Player2NpcTab.visibleTabs().length);
+        int maxScroll = navScrollMax(navViewport, navItemCount());
         if (maxScroll <= 0) {
             navScroll = 0;
             return;
@@ -4205,16 +4648,34 @@ public class Player2NpcHubScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (extension.interceptsKey(keyCode)) {
+            return extension.keyPressed(keyCode, scanCode, modifiers);
+        }
+        boolean handled = super.keyPressed(keyCode, scanCode, modifiers);
+        extension.afterWidgetInput();
+        return handled;
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        extension.beforeMouseClick(mouseX, mouseY, button);
         if (button == 0 && beginNavScrollbarDrag(mouseX, mouseY)) {
             return true;
+        }
+        if (selectedTab == Player2NpcTab.SEARCH && searchPanel != null
+                && searchPanel.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (selectedTab == Player2NpcTab.SEARCH) {
+            return mouseClickedThroughWidgetContainer(mouseX, mouseY, button);
         }
         if (isSettingsView() && settingsPanel != null
                 && settingsPanel.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
         if (isSettingsView()) {
-            return super.mouseClicked(mouseX, mouseY, button);
+            return mouseClickedThroughWidgetContainer(mouseX, mouseY, button);
         }
         if (button == 0 && clickGettingStartedActionButton(mouseX, mouseY)) {
             return true;
@@ -4243,7 +4704,26 @@ public class Player2NpcHubScreen extends Screen {
         if (button == 0 && beginCompanionScrollbarDrag(mouseX, mouseY)) {
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return mouseClickedThroughWidgetContainer(mouseX, mouseY, button);
+    }
+
+    /**
+     * AbstractWidget invokes its callback before ContainerEventHandler assigns
+     * focus and dragging to the clicked child.  A callback can rebuild the
+     * widget list synchronously, so clear those post-dispatch assignments when
+     * the generation changed and prevent a removed widget from receiving later
+     * keyboard/release events.
+     */
+    private boolean mouseClickedThroughWidgetContainer(double mouseX, double mouseY, int button) {
+        long generationBeforeDispatch = widgetGeneration;
+        boolean handled = super.mouseClicked(mouseX, mouseY, button);
+        if (widgetGeneration != generationBeforeDispatch) {
+            setFocused(null);
+            setDragging(false);
+        } else {
+            extension.afterWidgetInput();
+        }
+        return handled;
     }
 
     @Override
@@ -4251,6 +4731,13 @@ public class Player2NpcHubScreen extends Screen {
         if (button == 0 && draggingNavScrollbar) {
             updateNavScrollFromThumb(mouseY);
             return true;
+        }
+        if (selectedTab == Player2NpcTab.SEARCH && searchPanel != null
+                && searchPanel.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
+            return true;
+        }
+        if (selectedTab == Player2NpcTab.SEARCH) {
+            return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
         }
         if (isSettingsView() && settingsPanel != null
                 && settingsPanel.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
@@ -4300,6 +4787,13 @@ public class Player2NpcHubScreen extends Screen {
             draggingNavScrollbar = false;
             return true;
         }
+        if (selectedTab == Player2NpcTab.SEARCH && searchPanel != null
+                && searchPanel.mouseReleased(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (selectedTab == Player2NpcTab.SEARCH) {
+            return super.mouseReleased(mouseX, mouseY, button);
+        }
         if (settingsPanel != null && settingsPanel.mouseReleased(mouseX, mouseY, button)) {
             return true;
         }
@@ -4338,13 +4832,25 @@ public class Player2NpcHubScreen extends Screen {
             draggingCompanionScrollbar = false;
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        boolean handled = super.mouseReleased(mouseX, mouseY, button);
+        extension.afterMouseRelease(button);
+        return handled;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (scrollNavList(mouseX, mouseY, scrollY)) {
             return true;
+        }
+        if (extension.mouseScrolled(mouseX, mouseY, scrollY)) {
+            return true;
+        }
+        if (selectedTab == Player2NpcTab.SEARCH && searchPanel != null
+                && searchPanel.mouseScrolled(mouseX, mouseY, scrollY)) {
+            return true;
+        }
+        if (selectedTab == Player2NpcTab.SEARCH) {
+            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
         if (isSettingsView() && settingsPanel != null
                 && settingsPanel.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
@@ -4380,7 +4886,7 @@ public class Player2NpcHubScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    private Component boolValue(String raw) {
+    Component boolValue(String raw) {
         if (raw == null || raw.isBlank()) {
             return Component.translatable("screen.player2npc.ui.value.unavailable");
         }
@@ -4470,14 +4976,19 @@ public class Player2NpcHubScreen extends Screen {
             case "executor_unavailable" -> Component.translatable("screen.player2npc.ui.mod_intelligence.feedback.executor_unavailable");
             case "invalid_query" -> Component.translatable("screen.player2npc.ui.mod_intelligence.feedback.invalid_query");
             case "query_failed" -> Component.translatable("screen.player2npc.ui.mod_intelligence.feedback.query_failed");
-            default -> Component.translatable("screen.player2npc.ui.action.failed");
+            default -> {
+                Component extensionMessage = extension.resultMessage(result);
+                yield extensionMessage != null
+                        ? extensionMessage : Component.translatable("screen.player2npc.ui.action.failed");
+            }
         };
     }
 
-    private int actionResultColor(String result) {
+    int actionResultColor(String result) {
         return switch (result) {
-            case "ok", "enrichment_started", "enrichment_queued", "rebuild_started", "query_ready" -> Player2NpcUiTheme.GOOD;
-            default -> Player2NpcUiTheme.WARN;
+            case "ok", "enrichment_started", "enrichment_queued", "rebuild_started", "query_ready" ->
+                    Player2NpcUiTheme.GOOD;
+            default -> extension.resultPositive(result) ? Player2NpcUiTheme.GOOD : Player2NpcUiTheme.WARN;
         };
     }
 
@@ -4490,7 +5001,7 @@ public class Player2NpcHubScreen extends Screen {
         additionalPromptActionResultTicks = ADDITIONAL_PROMPT_FEEDBACK_TICKS;
     }
 
-    private void clearAdditionalPromptFeedback() {
+    void clearAdditionalPromptFeedback() {
         additionalPromptActionResult = "";
         additionalPromptActionResultTicks = 0;
     }
@@ -4540,6 +5051,11 @@ public class Player2NpcHubScreen extends Screen {
         return isSettingsView() && settingsPanel != null && settingsPanel.isInputFocused();
     }
 
+    private boolean isSearchInputFocused() {
+        return selectedTab == Player2NpcTab.SEARCH
+                && searchPanel != null && searchPanel.isInputFocused();
+    }
+
     private String focusedNumericInputKey() {
         for (Map.Entry<String, Player2NpcNumberInputWidget> entry : numericInputs.entrySet()) {
             if (entry.getValue() != null && entry.getValue().isFocused()) {
@@ -4570,12 +5086,213 @@ public class Player2NpcHubScreen extends Screen {
         return raw == null || raw.isBlank() ? Component.translatable("screen.player2npc.ui.value.unavailable") : Component.literal(raw);
     }
 
-    private Map<String, String> companionSnapshot() {
+    Map<String, String> companionSnapshot() {
         return snapshots.getOrDefault(Player2NpcTab.COMPANIONS, Map.of());
+    }
+
+    private Component companionExperienceLine(Character character) {
+        Map<String, String> snapshot = companionSnapshot();
+        if (character == null || character.id() == null || character.id().isBlank()) {
+            return Component.translatable("screen.player2npc.ui.companion_detail.experience_unavailable");
+        }
+        int count = clampInt(intValue(snapshot.get("experienceCount")), 0, 40);
+        for (int index = 0; index < count; index++) {
+            if (!character.id().equals(snapshot.get("experienceCharacterId." + index))) {
+                continue;
+            }
+            if (!"ready".equals(snapshot.get("experienceAvailability." + index))) {
+                return Component.translatable("screen.player2npc.ui.companion_detail.experience_unavailable");
+            }
+            String progress = progressSnapshotValue(snapshot.get("experienceProgress." + index));
+            String lifetime = decimalSnapshotValue(snapshot.get("experienceLifetime." + index));
+            String level = decimalSnapshotValue(snapshot.get("experienceLevel." + index));
+            if (progress == null || lifetime == null || level == null) {
+                return Component.translatable("screen.player2npc.ui.companion_detail.experience_unavailable");
+            }
+            return Component.translatable(
+                    "screen.player2npc.ui.companion_detail.experience", level, progress, lifetime);
+        }
+        return Component.translatable("screen.player2npc.ui.companion_detail.experience_unavailable");
+    }
+
+    private boolean companionExperienceReady(Character character) {
+        Map<String, String> snapshot = companionSnapshot();
+        if (character == null || character.id() == null || character.id().isBlank()) {
+            return false;
+        }
+        int count = clampInt(intValue(snapshot.get("experienceCount")), 0, 40);
+        for (int index = 0; index < count; index++) {
+            if (character.id().equals(snapshot.get("experienceCharacterId." + index))) {
+                return "ready".equals(snapshot.get("experienceAvailability." + index))
+                        && progressSnapshotValue(snapshot.get("experienceProgress." + index)) != null
+                        && decimalSnapshotValue(snapshot.get("experienceLifetime." + index)) != null
+                        && decimalSnapshotValue(snapshot.get("experienceLevel." + index)) != null;
+            }
+        }
+        return false;
+    }
+
+    private String decimalSnapshotValue(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            long parsed = Long.parseLong(raw);
+            return parsed < 0L ? null : Long.toString(parsed);
+        } catch (NumberFormatException invalid) {
+            return null;
+        }
+    }
+
+    private String progressSnapshotValue(String raw) {
+        if (raw == null || raw.isBlank() || raw.length() > 16
+                || !raw.matches("(?:100|[0-9]{1,2})(?:\\.[0-9])?%")) {
+            return null;
+        }
+        return raw;
     }
 
     private Map<String, CompoundTag> companionItemSnapshot() {
         return snapshotItemFields.getOrDefault(Player2NpcTab.COMPANIONS, Map.of());
+    }
+
+    private DefaultStateCardProjection defaultStateFor(Character character) {
+        if (character == null || character.id() == null || character.id().isBlank()) {
+            return new DefaultStateCardProjection("IDLE", 0L, "UNLOADED", false, "INVALID_CHARACTER_ID");
+        }
+        Map<String, String> snapshot = companionSnapshot();
+        int storedCount = intValue(snapshot.get("storedCount"));
+        for (int index = 0; index < storedCount; index++) {
+            if (!character.id().equals(snapshot.get("storedCharacterId." + index))) {
+                continue;
+            }
+            return new DefaultStateCardProjection(
+                    enumToken(snapshot.get("storedDesiredDefaultState." + index), "IDLE"),
+                    nonnegativeLong(snapshot.get("storedDefaultStateRevision." + index)),
+                    enumToken(snapshot.get("storedDefaultExecutionStatus." + index), "UNLOADED"),
+                    Boolean.parseBoolean(snapshot.getOrDefault("storedDefaultStateAllowed." + index, "false")),
+                    enumToken(snapshot.get("storedDefaultStateReason." + index), "OK"));
+        }
+        return new DefaultStateCardProjection("IDLE", 0L, "UNLOADED", false, "CHARACTER_NOT_FOUND");
+    }
+
+    private Component defaultStateName(String state) {
+        return switch (state) {
+            case "HERO" -> Component.translatable("screen.player2npc.ui.default_state.hero");
+            case "FOLLOW_OWNER" -> Component.translatable("screen.player2npc.ui.default_state.follow_owner");
+            default -> Component.translatable("screen.player2npc.ui.default_state.idle");
+        };
+    }
+
+    private Component defaultStateStatusMessage(String status) {
+        return switch (status) {
+            case "ACTIVE_IDLE" -> Component.translatable("screen.player2npc.ui.default_state.status.active_idle");
+            case "ACTIVE_HERO" -> Component.translatable("screen.player2npc.ui.default_state.status.active_hero");
+            case "ACTIVE_FOLLOW_OWNER" -> Component.translatable("screen.player2npc.ui.default_state.status.active_follow_owner");
+            case "DEFERRED_FOREGROUND" -> Component.translatable("screen.player2npc.ui.default_state.status.deferred_foreground");
+            case "PREEMPTED_SAFETY" -> Component.translatable("screen.player2npc.ui.default_state.status.preempted_safety");
+            case "WAITING_FOR_OWNER" -> Component.translatable("screen.player2npc.ui.default_state.status.waiting_for_owner");
+            case "BANNED" -> Component.translatable("screen.player2npc.ui.default_state.status.banned");
+            case "IDENTITY_CONFLICT" -> Component.translatable("screen.player2npc.ui.default_state.status.identity_conflict");
+            case "APPLY_PENDING" -> Component.translatable("screen.player2npc.ui.default_state.status.apply_pending");
+            case "APPLY_FAILED" -> Component.translatable("screen.player2npc.ui.default_state.status.apply_failed");
+            case "STOPPED" -> Component.translatable("screen.player2npc.ui.default_state.status.stopped");
+            default -> Component.translatable("screen.player2npc.ui.default_state.status.unloaded");
+        };
+    }
+
+    private Component defaultStateTooltip(String state, DefaultStateCardProjection projection) {
+        if (!projection.actionAllowed()) {
+            return Component.translatable(
+                    "screen.player2npc.ui.default_state.tooltip.unavailable",
+                    defaultStateName(state),
+                    defaultStateReasonMessage(projection.reasonToken()));
+        }
+        String key = switch (state) {
+            case "HERO" -> "screen.player2npc.ui.default_state.tooltip.hero";
+            case "FOLLOW_OWNER" -> "screen.player2npc.ui.default_state.tooltip.follow_owner";
+            default -> "screen.player2npc.ui.default_state.tooltip.idle";
+        };
+        return Component.translatable(key, defaultStateStatusMessage(projection.observedExecutionStatus()));
+    }
+
+    private Component defaultStateFeedbackMessage(CompanionDefaultStateUiReducer.Feedback feedback) {
+        return switch (CompanionDefaultStateUiReducer.presentationFor(feedback)) {
+            case SAVED_ACTIVE -> Component.translatable(
+                    "screen.player2npc.ui.default_state.result.saved_active");
+            case SAVED_DEFERRED -> Component.translatable(
+                    "screen.player2npc.ui.default_state.result.saved_deferred");
+            case APPLY_PENDING -> Component.translatable(
+                    "screen.player2npc.ui.default_state.result.apply_pending");
+            case APPLY_FAILED -> Component.translatable(
+                    "screen.player2npc.ui.default_state.result.apply_failed",
+                    defaultStateReasonMessage(feedback.reasonToken()));
+            case UNCHANGED -> Component.translatable(
+                    "screen.player2npc.ui.default_state.result.unchanged");
+            case STALE_REVISION -> Component.translatable(
+                    "screen.player2npc.ui.default_state.result.stale_revision");
+            case TIMEOUT -> Component.translatable(
+                    "screen.player2npc.ui.default_state.result.timeout");
+            case REJECTED -> Component.translatable(
+                    "screen.player2npc.ui.default_state.result.rejected",
+                    defaultStateReasonMessage(feedback.reasonToken()));
+        };
+    }
+
+    private Component defaultStateReasonMessage(String reason) {
+        return switch (reason) {
+            case "INVALID_ACTION_ID", "ACTION_ID_CONFLICT", "DUPLICATE_ACTION_MISMATCH" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.action_conflict");
+            case "INVALID_CHARACTER_ID", "CHARACTER_ID_MISMATCH" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.invalid_character");
+            case "INVALID_DEFAULT_STATE" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.invalid_state");
+            case "INVALID_REVISION", "STALE_REVISION" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.stale_revision");
+            case "CHARACTER_NOT_FOUND" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.character_not_found");
+            case "IDENTITY_CONFLICT" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.identity_conflict");
+            case "NEWER_SCHEMA" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.newer_schema");
+            case "CORRUPT_STATE" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.corrupt_state");
+            case "NO_SERVER" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.no_server");
+            case "SAVE_FAILED", "MIGRATION_SAVE_FAILED" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.save_failed");
+            case "SERVICE_CLOSED" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.service_closed");
+            case "LIVE_APPLY_FAILED" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.live_apply_failed");
+            case "TIMEOUT" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.timeout");
+            default -> Component.translatable("screen.player2npc.ui.default_state.reason.unavailable");
+        };
+    }
+
+    private long nonnegativeLong(String value) {
+        if (value == null || value.isBlank()) {
+            return 0L;
+        }
+        try {
+            return Math.max(0L, Long.parseLong(value));
+        } catch (NumberFormatException invalid) {
+            return 0L;
+        }
+    }
+
+    private String enumToken(String value, String fallback) {
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        for (int index = 0; index < value.length(); index++) {
+            char current = value.charAt(index);
+            if (!(current == '_' || current >= 'A' && current <= 'Z' || current >= '0' && current <= '9')) {
+                return fallback;
+            }
+        }
+        return value;
     }
 
     private String additionalPromptForCharacter(Character character) {
@@ -4771,7 +5488,7 @@ public class Player2NpcHubScreen extends Screen {
     static record CompanionVitals(int health, int maxHealth, int foodLevel) {
     }
 
-    private int intValue(String raw) {
+    int intValue(String raw) {
         try {
             return raw == null || raw.isBlank() ? 0 : Integer.parseInt(raw);
         } catch (NumberFormatException e) {
@@ -4779,7 +5496,7 @@ public class Player2NpcHubScreen extends Screen {
         }
     }
 
-    private String clamp(String raw, int max) {
+    String clamp(String raw, int max) {
         if (raw == null) {
             return "";
         }

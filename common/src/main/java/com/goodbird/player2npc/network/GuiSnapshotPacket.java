@@ -11,12 +11,15 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 public class GuiSnapshotPacket {
     private final int version;
     private final Player2NpcTab tab;
     private final Map<String, String> fields;
     private final Map<String, CompoundTag> itemFields;
+    private final long snapshotGeneration;
+    private final Player2NpcGuiSnapshot.DefaultStateActionResult defaultStateActionResult;
 
     public GuiSnapshotPacket(FriendlyByteBuf buf) {
         this.version = buf.readVarInt();
@@ -24,6 +27,8 @@ public class GuiSnapshotPacket {
             this.tab = Player2NpcTab.UNKNOWN;
             this.fields = Map.of("state", "version_mismatch");
             this.itemFields = Map.of();
+            this.snapshotGeneration = 0L;
+            this.defaultStateActionResult = null;
             return;
         }
         this.tab = Player2NpcTab.fromId(buf.readVarInt());
@@ -47,19 +52,45 @@ public class GuiSnapshotPacket {
             }
         }
         this.itemFields = Map.copyOf(decodedItemFields);
+        this.snapshotGeneration = Math.max(0L, buf.readVarLong());
+        if (buf.readBoolean()) {
+            UUID actionId = buf.readUUID();
+            boolean accepted = buf.readBoolean();
+            String desiredState = buf.readUtf(GuiProtocol.MAX_ENUM_TOKEN_LENGTH);
+            long revision = buf.readVarLong();
+            String observedStatus = buf.readUtf(GuiProtocol.MAX_ENUM_TOKEN_LENGTH);
+            String reasonToken = buf.readUtf(GuiProtocol.MAX_ENUM_TOKEN_LENGTH);
+            long resultGeneration = buf.readVarLong();
+            this.defaultStateActionResult = new Player2NpcGuiSnapshot.DefaultStateActionResult(
+                    actionId,
+                    accepted,
+                    desiredState,
+                    revision,
+                    observedStatus,
+                    reasonToken,
+                    resultGeneration);
+        } else {
+            this.defaultStateActionResult = null;
+        }
     }
 
-    private GuiSnapshotPacket(Player2NpcGuiSnapshot snapshot) {
+    GuiSnapshotPacket(Player2NpcGuiSnapshot snapshot) {
         this.version = GuiProtocol.GUI_PROTOCOL_VERSION;
         this.tab = snapshot.tab();
         this.fields = snapshot.fields();
         this.itemFields = snapshot.itemFields();
+        this.snapshotGeneration = snapshot.snapshotGeneration();
+        this.defaultStateActionResult = snapshot.defaultStateActionResult();
     }
 
     public static RegistryFriendlyByteBuf create(RegistryAccess access, Player2NpcGuiSnapshot snapshot) {
         RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), access);
         new GuiSnapshotPacket(snapshot).write(buf);
         return buf;
+    }
+
+    public static RegistryFriendlyByteBuf create(Player2NpcGuiSnapshot snapshot) {
+        return create(RegistryAccess.EMPTY, snapshot);
     }
 
     public void write(FriendlyByteBuf buf) {
@@ -75,6 +106,17 @@ public class GuiSnapshotPacket {
             buf.writeUtf(entry.getKey(), GuiProtocol.MAX_KEY_LENGTH);
             buf.writeNbt(entry.getValue().copy());
         });
+        buf.writeVarLong(snapshotGeneration);
+        buf.writeBoolean(defaultStateActionResult != null);
+        if (defaultStateActionResult != null) {
+            buf.writeUUID(defaultStateActionResult.actionId());
+            buf.writeBoolean(defaultStateActionResult.accepted());
+            buf.writeUtf(defaultStateActionResult.desiredState(), GuiProtocol.MAX_ENUM_TOKEN_LENGTH);
+            buf.writeVarLong(defaultStateActionResult.revision());
+            buf.writeUtf(defaultStateActionResult.observedExecutionStatus(), GuiProtocol.MAX_ENUM_TOKEN_LENGTH);
+            buf.writeUtf(defaultStateActionResult.reasonToken(), GuiProtocol.MAX_ENUM_TOKEN_LENGTH);
+            buf.writeVarLong(defaultStateActionResult.snapshotGeneration());
+        }
     }
 
     public int version() {
@@ -91,5 +133,13 @@ public class GuiSnapshotPacket {
 
     public Map<String, CompoundTag> itemFields() {
         return itemFields;
+    }
+
+    public long snapshotGeneration() {
+        return snapshotGeneration;
+    }
+
+    public Player2NpcGuiSnapshot.DefaultStateActionResult defaultStateActionResult() {
+        return defaultStateActionResult;
     }
 }

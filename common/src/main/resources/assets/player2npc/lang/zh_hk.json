@@ -259,6 +259,12 @@
 
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "入門",
+  "screen.player2npc.ui.tab.search": "搜尋",
+  "screen.player2npc.ui.search.title": "搜尋設定",
+  "screen.player2npc.ui.search.body": "尋找任何設定選項，並直接跳至該選項。",
+  "screen.player2npc.ui.search.placeholder": "搜尋設定選項...",
+  "screen.player2npc.ui.search.no_results": "找不到相符的設定選項。",
+  "screen.player2npc.ui.search.result_count": "結果：%s",
   "screen.player2npc.ui.tab.companions": "夥伴",
   "screen.player2npc.ui.tab.behavior": "行為",
   "screen.player2npc.ui.tab.budget": "預算与 Joules",
@@ -697,6 +703,8 @@
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.description": "在寻路沒有改善的情况下經過此時间後停止恢復徘徊。設為 0 可關閉提前停止。",
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.unit": "秒",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.title": "EllieGPS",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.title": "角色專屬 EllieGPS 儲存",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.description": "為每個擁有者及角色保留獨立的 EllieGPS 資料集。關閉此項即可使用共用的舊版全域資料集。切換不會同步資料集。",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.description": "啟用物品欄及農場航點的建立、查找、審核和記憶功能。",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.title": "物品欄快照槽位上限",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.description": "使用槽位超過此上限時省略容器的完整物品快照；EllieGPS 仍會保存關键詞。",
@@ -823,5 +831,18 @@
   "message.player2npc.companion.lifecycle_message_degraded": "%s is active with restored state, but its lifecycle message could not be delivered.",
   "message.player2npc.companion.despawned_with_task": "%s was despawned while working; that task was cancelled.",
   "message.player2npc.companion.duplicate_task_cancelled": "A duplicate %s was removed during recovery; its unfinished task was cancelled.",
-  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried."
+  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried.",
+  "message.player2npc.companion.restore_deferred_unresolved": "%s先前的實體仍在確認中。已儲存的物品欄未被改動，系統將自動重試復原。",
+  "message.player2npc.companion.restore_unresolved_disk_fallback": "由於無法確認%s先前的實體，系統已使用儲存的物品欄復原該夥伴。儲存的物品欄可能較舊；其後出現的任何實體都會被保留。",
+  "message.player2npc.companion.restore_identity_conflict": "%s有多個可復原的實體，無法確定應以哪個物品欄為準。為避免物品欄回復至舊狀態，這些實體均已保留。",
+  "message.player2npc.companion.owner_handoff_degraded": "您重生後的夥伴復原出現延遲。狀態已被保留，系統將自動重試復原。",
+  "message.player2npc.companion.noncanonical_death_quarantined": "物品欄衝突期間，%s的另一個實體死亡了。其狀態已被隔離儲存，而非捨棄。",
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "物品欄衝突期間，%s的另一個實體死亡了，但無法儲存其隔離記錄。主要狀態未被覆寫。"
+  ,
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "將夥伴送回斷線位置",
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "說明手動斷線、擁有者登出及伺服器正常關閉；停用後會使用正常的擁有者附近返回方式。",
+  "message.player2npc.companion.disconnect_return.capture_failed": "%s 已斷線，但無法儲存其準確的返回位置。",
+  "message.player2npc.companion.disconnect_return.deferred_capture_failed": "%s 上次斷線的位置無法使用，因此使用了正常的返回行為。",
+  "message.player2npc.companion.disconnect_return.fallback": "%s 的已儲存位置無法使用或不安全，因此夥伴返回到擁有者附近。"
+
 }

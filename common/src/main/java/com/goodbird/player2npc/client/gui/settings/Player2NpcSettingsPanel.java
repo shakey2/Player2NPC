@@ -71,6 +71,7 @@ public final class Player2NpcSettingsPanel {
     private UiLayoutRect bounds = new UiLayoutRect(0, 0, 0, 0);
     private String tabWireName = "";
     private String activeItemEditorId = "";
+    private String pendingRevealId = "";
     private String focusedControlId = "";
     private boolean widgetReferencesPrepared;
     private boolean draggingScrollbar;
@@ -90,7 +91,24 @@ public final class Player2NpcSettingsPanel {
     public void updateContext(String tabWireName, UiLayoutRect bounds) {
         this.tabWireName = tabWireName == null ? "" : tabWireName;
         this.bounds = bounds == null ? new UiLayoutRect(0, 0, 0, 0) : bounds;
+        applyPendingReveal();
         clampCurrentScroll();
+    }
+
+    /** Expands and reveals one declarative setting the next time its destination tab is laid out. */
+    public boolean revealSetting(String settingId) {
+        GuiSettingDefinition definition = GuiSettingsCatalog.find(settingId).orElse(null);
+        if (definition == null) {
+            return false;
+        }
+        activeItemEditorId = "";
+        collapsedSections.put(
+                definition.tabWireName() + ":" + definition.section().key(), false);
+        pendingRevealId = definition.id();
+        if (definition.tabWireName().equals(tabWireName)) {
+            applyPendingReveal();
+        }
+        return true;
     }
 
     /** Stores a defensive copy without replacing any active numeric, text, search, or item-list draft. */
@@ -787,10 +805,16 @@ public final class Player2NpcSettingsPanel {
         } else if ("pending".equals(playerEngineLiveState())) {
             status = Component.translatable("screen.player2npc.ui.settings.status.saved_live_pending");
             color = Player2NpcUiTheme.WARN;
+        } else if (ownerCommandLanguageInvalid()) {
+            status = Component.translatable("screen.player2npc.ui.settings.status.owner_command_language_invalid");
+            color = Player2NpcUiTheme.WARN;
+        } else if (!localizedCommandAliasesEnabled()) {
+            status = Component.translatable("screen.player2npc.ui.settings.status.owner_command_language_disabled");
+            color = Player2NpcUiTheme.WARN;
         } else if (fields.isEmpty()) {
             status = Component.translatable("screen.player2npc.ui.settings.panel.subtitle");
             color = Player2NpcUiTheme.TEXT_DIM;
-        } else if (!canManageGlobal()) {
+        } else if (!canManageGlobal() && !canManageOwner()) {
             status = Component.translatable("screen.player2npc.ui.settings.read_only");
             color = Player2NpcUiTheme.WARN;
         } else {
@@ -811,6 +835,7 @@ public final class Player2NpcSettingsPanel {
         return switch (result) {
             case "ok" -> Component.translatable("screen.player2npc.ui.settings.status.saved");
             case "op_required" -> Component.translatable("screen.player2npc.ui.settings.read_only");
+            case "owner_required" -> Component.translatable("screen.player2npc.ui.settings.read_only");
             case "invalid_value" -> Component.translatable("screen.player2npc.ui.settings.status.invalid");
             case "load_failed" -> Component.translatable("screen.player2npc.ui.settings.status.load_failed");
             case "saved_live_pending" -> Component.translatable(
@@ -1009,6 +1034,33 @@ public final class Player2NpcSettingsPanel {
         return List.copyOf(rows);
     }
 
+    private void applyPendingReveal() {
+        if (pendingRevealId.isBlank() || tabWireName.isBlank()) {
+            return;
+        }
+        GuiSettingDefinition definition = GuiSettingsCatalog.find(pendingRevealId)
+                .filter(candidate -> candidate.tabWireName().equals(tabWireName))
+                .orElse(null);
+        if (definition == null) {
+            return;
+        }
+        for (LayoutRow row : layoutRows()) {
+            if (row.definition() == null || !row.definition().id().equals(definition.id())) {
+                continue;
+            }
+            int viewportHeight = mainViewport().height();
+            int scroll = currentMainScroll();
+            if (row.y() < scroll) {
+                scroll = row.y();
+            } else if (row.y() + row.height() > scroll + viewportHeight) {
+                scroll = row.y() + row.height() - viewportHeight;
+            }
+            tabScroll.put(tabWireName, clamp(scroll, 0, mainMaxScroll()));
+            pendingRevealId = "";
+            return;
+        }
+    }
+
     private int mainContentHeight() {
         List<LayoutRow> rows = layoutRows();
         if (rows.isEmpty()) {
@@ -1166,6 +1218,10 @@ public final class Player2NpcSettingsPanel {
         return Boolean.parseBoolean(currentSnapshot().getOrDefault("canManageGlobal", "false"));
     }
 
+    private boolean canManageOwner() {
+        return Boolean.parseBoolean(currentSnapshot().getOrDefault("canManageOwner", "false"));
+    }
+
     private boolean playerEngineLoadFailed() {
         return Boolean.parseBoolean(currentSnapshot().getOrDefault(
                 "settingsLoadFailed.pe",
@@ -1177,8 +1233,23 @@ public final class Player2NpcSettingsPanel {
                 "settingsLoadFailed.server", "false"));
     }
 
+    private boolean ownerSettingsLoadFailed() {
+        return Boolean.parseBoolean(currentSnapshot().getOrDefault(
+                "settingsLoadFailed.owner", "false"));
+    }
+
     private boolean settingsLoadFailed() {
-        return playerEngineLoadFailed() || serverSettingsLoadFailed();
+        return playerEngineLoadFailed() || serverSettingsLoadFailed() || ownerSettingsLoadFailed();
+    }
+
+    private boolean ownerCommandLanguageInvalid() {
+        return Boolean.parseBoolean(currentSnapshot().getOrDefault(
+                "ownerCommandLanguageInvalid", "false"));
+    }
+
+    private boolean localizedCommandAliasesEnabled() {
+        return Boolean.parseBoolean(currentSnapshot().getOrDefault(
+                "localizedCommandAliasesEnabled", "true"));
     }
 
     private String playerEngineLiveState() {
@@ -1186,12 +1257,11 @@ public final class Player2NpcSettingsPanel {
     }
 
     private boolean canEdit(GuiSettingDefinition definition) {
-        if (!canManageGlobal()) {
-            return false;
-        }
         return switch (definition.source()) {
-            case PLAYER_ENGINE -> !playerEngineLoadFailed();
-            case PLAYER2_SERVER -> !serverSettingsLoadFailed();
+            // An owner must be able to replace a corrupt file with an explicit valid value.
+            case OWNER_USER -> canManageOwner();
+            case PLAYER_ENGINE -> canManageGlobal() && !playerEngineLoadFailed();
+            case PLAYER2_SERVER -> canManageGlobal() && !serverSettingsLoadFailed();
         };
     }
 

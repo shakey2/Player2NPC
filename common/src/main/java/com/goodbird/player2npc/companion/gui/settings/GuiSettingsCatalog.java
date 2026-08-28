@@ -13,9 +13,10 @@ import java.util.regex.Pattern;
 
 /** Immutable, validated catalog of every setting exposed by the companion settings protocol. */
 public final class GuiSettingsCatalog {
-    private static final int EXPECTED_TOTAL = 106;
+    private static final int EXPECTED_TOTAL = 111;
     private static final int EXPECTED_PLAYER_ENGINE = 70;
-    private static final int EXPECTED_PLAYER2_SERVER = 36;
+    private static final int EXPECTED_PLAYER2_SERVER = 40;
+    private static final int EXPECTED_OWNER_USER = 1;
     private static final int COMMON_SNAPSHOT_FIELD_OVERHEAD = 12;
     private static final int MAX_SAFE_SNAPSHOT_FIELDS_PER_TAB = 176;
     private static final int MAX_WIRE_NAME_LENGTH = 64;
@@ -29,19 +30,22 @@ public final class GuiSettingsCatalog {
             "budget",
             "mod_intelligence",
             "ai_memory",
-            "automation_items");
+            "automation_items",
+            "building");
 
     private static final Set<GuiSettingSection> ALLOWED_SECTIONS = Set.of(
             GuiSettingSections.GENERAL_LIMITS,
             GuiSettingSections.SURVIVAL_COMBAT_TRAVEL,
             GuiSettingSections.BILLING_ROUTING,
             GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT,
+            GuiSettingSections.COMMAND_INPUT,
             GuiSettingSections.ELLIE_GPS,
             GuiSettingSections.MOD_INTELLIGENCE,
             GuiSettingSections.TASK_PLANNING_GATHERING,
             GuiSettingSections.CRAFTING_SMELTING_MINING,
             GuiSettingSections.STORAGE_DEPOSIT_LABELS,
-            GuiSettingSections.INVENTORY_FUEL);
+            GuiSettingSections.INVENTORY_FUEL,
+            GuiSettingSections.BUILDING_POLICY);
 
     private static final Set<String> EXPECTED_PLAYER_ENGINE_KEYS = Set.of(
             "commandPrefix",
@@ -65,7 +69,6 @@ public final class GuiSettingsCatalog {
             "autoMLGBucket",
             "overworldToNetherBehaviour",
             "netherFastTravelWalkingRange",
-            "idleCommand",
             "fastCraftMacrosEnabled",
             "craftDelaySeconds",
             "craftTableLookHoldSeconds",
@@ -104,6 +107,7 @@ public final class GuiSettingsCatalog {
             "wanderBoundDefaultSeconds",
             "wanderNoImprovementSeconds",
             "ellieGpsEnabled",
+            "ellieGpsUseCharacterScopedStorage",
             "ellieGpsSnapshotSlotThreshold",
             "ellieGpsUseModelDescription",
             "throwawayItems",
@@ -123,10 +127,12 @@ public final class GuiSettingsCatalog {
             "maxStoredCharacterIdsPerPlayer",
             "chatCompletionMaxOutputTokens",
             "serverOverridesPlayerConfig",
+            "companionSpawnAtLastDisconnectLocation",
             "botKeepInventoryOverride",
             "botTtsPlaybackAckEnabled",
             "ragFallbackToFullList",
             "ragLiveEnabled",
+            "localizedCommandAliasesEnabled",
             "ragMinGoalChars",
             "deepCheckMaxAttemptsPerTurn",
             "deepCheckCallsPerWindow",
@@ -151,7 +157,11 @@ public final class GuiSettingsCatalog {
             "modIntelligenceMaxInspectEntriesPerLaunch",
             "modIntelligenceMaxEnrichmentFailuresPerLaunch",
             "modIntelligenceQueryTopK",
-            "modIntelligenceMinQueryConfidence");
+            "modIntelligenceMinQueryConfidence",
+            "freeBuilding",
+            "ignoreBuildReach");
+
+    private static final Set<String> EXPECTED_OWNER_USER_KEYS = Set.of("commandLanguage");
 
     private static final List<GuiSettingDefinition> ALL = buildAll();
     private static final Map<String, List<GuiSettingDefinition>> BY_TAB = buildByTab();
@@ -188,7 +198,7 @@ public final class GuiSettingsCatalog {
      * class initialization.
      */
     public static void validateCatalog() {
-        require(ALL.size() == EXPECTED_TOTAL, "Catalog must contain exactly 106 settings");
+        require(ALL.size() == EXPECTED_TOTAL, "Catalog must contain exactly 111 settings");
 
         EnumMap<GuiSettingSource, Integer> sourceCounts = new EnumMap<>(GuiSettingSource.class);
         EnumMap<GuiSettingSource, Set<String>> sourceKeys = new EnumMap<>(GuiSettingSource.class);
@@ -212,13 +222,18 @@ public final class GuiSettingsCatalog {
         require(sourceCounts.getOrDefault(GuiSettingSource.PLAYER_ENGINE, 0) == EXPECTED_PLAYER_ENGINE,
                 "PlayerEngine catalog must contain exactly 70 settings");
         require(sourceCounts.getOrDefault(GuiSettingSource.PLAYER2_SERVER, 0) == EXPECTED_PLAYER2_SERVER,
-                "Player2 server catalog must contain exactly 36 settings");
+                "Player2 server catalog must contain exactly 40 settings");
+        require(sourceCounts.getOrDefault(GuiSettingSource.OWNER_USER, 0) == EXPECTED_OWNER_USER,
+                "Owner user catalog must contain exactly 1 setting");
         require(EXPECTED_PLAYER_ENGINE_KEYS.equals(
                         sourceKeys.getOrDefault(GuiSettingSource.PLAYER_ENGINE, Set.of())),
                 "PlayerEngine catalog keys do not match the approved allowlist");
         require(EXPECTED_PLAYER2_SERVER_KEYS.equals(
                         sourceKeys.getOrDefault(GuiSettingSource.PLAYER2_SERVER, Set.of())),
                 "Player2 server catalog keys do not match the approved allowlist");
+        require(EXPECTED_OWNER_USER_KEYS.equals(
+                        sourceKeys.getOrDefault(GuiSettingSource.OWNER_USER, Set.of())),
+                "Owner user catalog keys do not match the approved allowlist");
 
         for (Map.Entry<String, Integer> tab : tabCounts.entrySet()) {
             int projectedFieldCount = tab.getValue() + COMMON_SNAPSHOT_FIELD_OVERHEAD;
@@ -370,6 +385,7 @@ public final class GuiSettingsCatalog {
         ArrayList<GuiSettingDefinition> definitions = new ArrayList<>(EXPECTED_TOTAL);
         definitions.addAll(PlayerEngineGuiSettings.ALL);
         definitions.addAll(Player2ServerGuiSettings.ALL);
+        definitions.addAll(OwnerUserGuiSettings.ALL);
         return List.copyOf(definitions);
     }
 

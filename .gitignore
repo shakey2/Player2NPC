@@ -27,5 +27,12 @@ classes/
 
 # Coding agent artifacts — branches are for build/code only, never agent instructions (see AGENTS.md)
 .claude/
+.codex/
+.cursor/
 # Graphify code-graph output (knowledge graph for agents) — generated locally, never committed
 graphify-out/
+
+# Generated IDE/runtime output stays local.
+.architectury-transformer/
+**/bin/
+**/logs/

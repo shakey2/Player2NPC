@@ -259,6 +259,12 @@
 
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "はじめに",
+  "screen.player2npc.ui.tab.search": "検索",
+  "screen.player2npc.ui.search.title": "設定を検索",
+  "screen.player2npc.ui.search.body": "設定項目を検索して、その項目へ直接移動できます。",
+  "screen.player2npc.ui.search.placeholder": "設定項目を検索...",
+  "screen.player2npc.ui.search.no_results": "一致する設定項目はありません。",
+  "screen.player2npc.ui.search.result_count": "検索結果：%s件",
   "screen.player2npc.ui.tab.companions": "コンパニオン",
   "screen.player2npc.ui.tab.behavior": "動作",
   "screen.player2npc.ui.tab.budget": "予算とJoules",
@@ -697,6 +703,8 @@
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.description": "経路探索が改善しない状態がこの時間続いたら回復徘徊を停止します。早期停止をオフにするには0に設定します。",
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.unit": "秒",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.title": "EllieGPS",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.title": "キャラクター別 EllieGPS ストレージ",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.description": "所有者とキャラクターごとに EllieGPS データセットを分離します。オフにすると共有の旧グローバルデータセットを使用します。切り替えてもデータセットは同期されません。",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.description": "インベントリと農場のウェイポイントの作成、検索、監査、記憶機能を有効にします。",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.title": "インベントリスナップショットスロット上限",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.description": "使用スロットがこの上限を超えた容器の完全なアイテムスナップショットを省略します。EllieGPSはキーワードを保存します。",
@@ -823,5 +831,18 @@
   "message.player2npc.companion.lifecycle_message_degraded": "%s is active with restored state, but its lifecycle message could not be delivered.",
   "message.player2npc.companion.despawned_with_task": "%s was despawned while working; that task was cancelled.",
   "message.player2npc.companion.duplicate_task_cancelled": "A duplicate %s was removed during recovery; its unfinished task was cancelled.",
-  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried."
+  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried.",
+  "message.player2npc.companion.restore_deferred_unresolved": "%sの以前の個体をまだ確認しています。保存済みのインベントリには手を加えず、復旧を自動的に再試行します。",
+  "message.player2npc.companion.restore_unresolved_disk_fallback": "%sは以前の個体を確認できなかったため、保存済みのインベントリから復元されました。保存されたインベントリが古い可能性があります。後から見つかった個体もすべて保護されます。",
+  "message.player2npc.companion.restore_identity_conflict": "%sには復旧可能な個体が複数存在し、どのインベントリを正しいものとすべきか確認できません。インベントリの巻き戻りを避けるため、すべての個体を保持しました。",
+  "message.player2npc.companion.owner_handoff_degraded": "あなたのリスポーン後のコンパニオン復旧に遅れが生じました。状態は保護されており、復旧を自動的に再試行します。",
+  "message.player2npc.companion.noncanonical_death_quarantined": "インベントリの競合中に、%sの別個体が死亡しました。その状態は破棄せず、隔離して保存しました。",
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "インベントリの競合中に%sの別個体が死亡しましたが、隔離記録を保存できませんでした。正規の状態は上書きされていません。"
+  ,
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "コンパニオンを切断時の場所に戻す",
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "手動切断、所有者のログアウト、正常なシャットダウンを説明します。無効にすると、通常どおり所有者の近くへ戻ります。",
+  "message.player2npc.companion.disconnect_return.capture_failed": "%s は切断されましたが、正確な帰還場所を保存できませんでした。",
+  "message.player2npc.companion.disconnect_return.deferred_capture_failed": "%s の前回の切断場所を利用できなかったため、通常の帰還動作を使用しました。",
+  "message.player2npc.companion.disconnect_return.fallback": "%s の保存場所を利用できなかったか安全でなかったため、コンパニオンは所有者の近くへ戻りました。"
+
 }

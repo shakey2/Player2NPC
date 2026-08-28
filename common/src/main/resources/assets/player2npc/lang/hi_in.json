@@ -259,6 +259,12 @@
 
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "शुरुआत",
+  "screen.player2npc.ui.tab.search": "खोज",
+  "screen.player2npc.ui.search.title": "सेटिंग खोजें",
+  "screen.player2npc.ui.search.body": "कोई भी कॉन्फ़िगरेशन विकल्प खोजें और सीधे उस पर जाएँ।",
+  "screen.player2npc.ui.search.placeholder": "कॉन्फ़िगरेशन विकल्प खोजें...",
+  "screen.player2npc.ui.search.no_results": "कोई मिलता-जुलता कॉन्फ़िगरेशन विकल्प नहीं मिला।",
+  "screen.player2npc.ui.search.result_count": "परिणाम: %s",
   "screen.player2npc.ui.tab.companions": "साथी",
   "screen.player2npc.ui.tab.behavior": "व्यवहार",
   "screen.player2npc.ui.tab.budget": "बजट और Joules",
@@ -697,6 +703,8 @@
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.description": "पाथिंग में सुधार के बिना इतने समय बाद रिकवरी भटकना रोकें। इस शुरुआती रोक को बंद करने के लिए 0 करें।",
   "screen.player2npc.ui.settings.pe.wanderNoImprovementSeconds.unit": "सेकंड",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.title": "EllieGPS",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.title": "चरित्र-विशिष्ट EllieGPS संग्रहण",
+  "screen.player2npc.ui.settings.pe.ellieGpsUseCharacterScopedStorage.description": "हर मालिक और चरित्र के लिए अलग EllieGPS डेटासेट रखें। साझा विरासत वैश्विक डेटासेट का उपयोग करने के लिए इसे बंद करें। बदलने से डेटासेट सिंक्रोनाइज़ नहीं होते।",
   "screen.player2npc.ui.settings.pe.ellieGpsEnabled.description": "वस्तुसूची और फ़ार्म वेपॉइंट बनाना, ढूँढना, ऑडिट करना और याद रखना सक्षम करें।",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.title": "इन्वेंटरी स्नैपशॉट स्लॉट सीमा",
   "screen.player2npc.ui.settings.pe.ellieGpsSnapshotSlotThreshold.description": "उपयोग किए गए स्लॉट इस सीमा से अधिक होने पर कंटेनर का पूरा आइटम स्नैपशॉट छोड़ दें; EllieGPS फिर भी कीवर्ड सहेजता है।",
@@ -823,5 +831,18 @@
   "message.player2npc.companion.lifecycle_message_degraded": "%s is active with restored state, but its lifecycle message could not be delivered.",
   "message.player2npc.companion.despawned_with_task": "%s was despawned while working; that task was cancelled.",
   "message.player2npc.companion.duplicate_task_cancelled": "A duplicate %s was removed during recovery; its unfinished task was cancelled.",
-  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried."
+  "message.player2npc.companion.permadeath_persistence_degraded": "%s died permanently. Its ban is active for this server session, but saving it failed and will be retried.",
+  "message.player2npc.companion.restore_deferred_unresolved": "%s के पिछले शरीर की जाँच अभी भी चल रही है। उसकी सहेजी गई इन्वेंटरी को जस का तस रखा गया है और बहाली का प्रयास अपने-आप फिर होगा।",
+  "message.player2npc.companion.restore_unresolved_disk_fallback": "%s को सहेजी गई इन्वेंटरी से बहाल किया गया, क्योंकि उसके पिछले शरीर की स्थिति तय नहीं हो सकी। सहेजी गई इन्वेंटरी पुरानी हो सकती है; बाद में मिलने वाला कोई भी शरीर सुरक्षित रखा जाएगा।",
+  "message.player2npc.companion.restore_identity_conflict": "%s के कई शरीर बहाल किए जा सकते हैं, लेकिन यह तय नहीं है कि सही इन्वेंटरी किसके पास है। इन्वेंटरी के पुराने रूप में लौट जाने का जोखिम लेने के बजाय उन सभी को सुरक्षित रखा गया।",
+  "message.player2npc.companion.owner_handoff_degraded": "आपके पुनः स्पॉन होने के बाद साथी की बहाली में देरी हुई। स्थिति सुरक्षित रखी गई है और बहाली का प्रयास अपने-आप फिर होगा।",
+  "message.player2npc.companion.noncanonical_death_quarantined": "इन्वेंटरी के टकराव के दौरान %s का एक वैकल्पिक शरीर मर गया। उसकी स्थिति मिटाने के बजाय अलग सुरक्षित रखी गई।",
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "इन्वेंटरी के टकराव के दौरान %s का एक वैकल्पिक शरीर मर गया, लेकिन उसे अलग सुरक्षित रखने का रिकॉर्ड सहेजा नहीं जा सका। मुख्य स्थिति पर कुछ नहीं लिखा गया।"
+  ,
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "साथियों को उनके डिस्कनेक्ट स्थान पर लौटाएँ",
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "मैन्युअल डिस्कनेक्ट, मालिक के लॉग आउट और सुव्यवस्थित सर्वर शटडाउन की व्याख्या करता है; अक्षम करने पर साथी सामान्य रूप से मालिक के पास लौटेंगे।",
+  "message.player2npc.companion.disconnect_return.capture_failed": "%s डिस्कनेक्ट हो गया, लेकिन उसका सटीक वापसी स्थान सहेजा नहीं जा सका।",
+  "message.player2npc.companion.disconnect_return.deferred_capture_failed": "%s का पिछला डिस्कनेक्ट स्थान उपलब्ध नहीं था, इसलिए सामान्य वापसी व्यवहार का उपयोग किया गया।",
+  "message.player2npc.companion.disconnect_return.fallback": "%s का सहेजा गया स्थान उपलब्ध नहीं था या असुरक्षित था, इसलिए साथी अपने मालिक के पास लौट आया।"
+
 }

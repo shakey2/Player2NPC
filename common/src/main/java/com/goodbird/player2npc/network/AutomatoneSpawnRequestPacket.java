@@ -38,7 +38,8 @@ public class AutomatoneSpawnRequestPacket {
         AutomatoneSpawnRequestPacket packet = new AutomatoneSpawnRequestPacket(var4);
         LOGGER.info("AutomatoneSpawnReqPacket C2S/ character={}", packet.character);
         if(packet.character != null){
-            var5.queue(() -> CompanionManager.get((ServerPlayer) var5.getPlayer()).ensureCompanionExists(packet.character));
+            var5.queue(() -> CompanionManager.get((ServerPlayer) var5.getPlayer())
+                    .connectCompanionManually(packet.character));
         }
     }
 }
