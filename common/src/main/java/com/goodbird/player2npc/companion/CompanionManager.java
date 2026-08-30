@@ -2221,6 +2221,17 @@ public class CompanionManager {
                                 && resultKind != previousKind);
     }
 
+    static boolean pendingExactBodyShouldReconcile(
+            boolean mappedLoadedExact,
+            boolean exactMatchPresent,
+            boolean exactSnapshot,
+            boolean mappedUuidPresent,
+            CompanionReturnPositionResolver.ResultKind lastReturnTargetKind) {
+        return (mappedLoadedExact || exactMatchPresent || (exactSnapshot && !mappedUuidPresent))
+                && lastReturnTargetKind
+                        != CompanionReturnPositionResolver.ResultKind.RETRYABLE_UNRESOLVED;
+    }
+
     static SpawnAdmissionRetry retryableSpawnAdmissionOutcome(
             boolean deadlineExpired, int fallbackAttemptsLeft) {
         if (!deadlineExpired) {
@@ -2399,8 +2410,12 @@ public class CompanionManager {
                         null, false, CompanionIdentityReconciliationPolicy.Action.DEFER_UNRESOLVED,
                         SpawnAdmissionRetry.NONE);
             }
-            this.queuePendingUnresolved(
+            PendingUnresolved pending = this.queuePendingUnresolved(
                     character, targetPreparation.retryMappedUuid(), targetPreparation.context());
+            if (pending != null) {
+                pending.lastReturnTargetKind =
+                        CompanionReturnPositionResolver.ResultKind.RETRYABLE_UNRESOLVED;
+            }
             return new ReconciliationOutcome(
                     null, false, CompanionIdentityReconciliationPolicy.Action.DEFER_UNRESOLVED,
                     SpawnAdmissionRetry.NONE);
@@ -4663,8 +4678,12 @@ public class CompanionManager {
                 completionStatuses.put(characterName, DisconnectReturnCompletionStatus.ABANDONED);
                 continue;
             }
-            if (mappedLoadedExact || !exactMatches.isEmpty()
-                    || (exactSnapshot && mappedUuid == null)) {
+            if (pendingExactBodyShouldReconcile(
+                    mappedLoadedExact,
+                    !exactMatches.isEmpty(),
+                    exactSnapshot,
+                    mappedUuid != null,
+                    pending.lastReturnTargetKind)) {
                 boolean automatic = pending.restoreContext.automaticJoin();
                 if (pending.restoreContext.canInspectReceipt()
                         && !this.restorationPreflight(pending.character, automatic).allowed()) {

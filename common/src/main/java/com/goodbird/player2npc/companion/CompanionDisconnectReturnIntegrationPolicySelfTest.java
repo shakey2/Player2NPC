@@ -42,6 +42,19 @@ public final class CompanionDisconnectReturnIntegrationPolicySelfTest {
                                 CompanionReturnPositionResolver.ResultKind.RETRYABLE_UNRESOLVED,
                                 CompanionReturnPositionResolver.ResultKind.RETRYABLE_UNRESOLVED, true),
                 "unready saved targets retry each tick until the whole-operation deadline");
+        require(!CompanionManager.pendingExactBodyShouldReconcile(
+                                false, true, false, false,
+                                CompanionReturnPositionResolver.ResultKind.RETRYABLE_UNRESOLVED)
+                        && CompanionManager.pendingExactBodyShouldReconcile(
+                                false, true, false, false,
+                                CompanionReturnPositionResolver.ResultKind.VALID_TARGET)
+                        && CompanionManager.pendingExactBodyShouldReconcile(
+                                false, false, true, false,
+                                CompanionReturnPositionResolver.ResultKind.VALID_TARGET)
+                        && !CompanionManager.pendingExactBodyShouldReconcile(
+                                false, false, true, true,
+                                CompanionReturnPositionResolver.ResultKind.VALID_TARGET),
+                "retryable saved targets own the mapless exact-body deadline without weakening identity gates");
         require(CompanionManager.pendingReturnTargetShouldReconcile(
                         null, CompanionReturnPositionResolver.ResultKind.VALID_TARGET, false)
                         && !CompanionManager.pendingReturnTargetShouldReconcile(
