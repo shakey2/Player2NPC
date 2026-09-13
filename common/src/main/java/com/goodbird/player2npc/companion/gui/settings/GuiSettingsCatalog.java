@@ -13,9 +13,9 @@ import java.util.regex.Pattern;
 
 /** Immutable, validated catalog of every setting exposed by the companion settings protocol. */
 public final class GuiSettingsCatalog {
-    private static final int EXPECTED_TOTAL = 111;
+    private static final int EXPECTED_TOTAL = 108;
     private static final int EXPECTED_PLAYER_ENGINE = 70;
-    private static final int EXPECTED_PLAYER2_SERVER = 40;
+    private static final int EXPECTED_PLAYER2_SERVER = 37;
     private static final int EXPECTED_OWNER_USER = 1;
     private static final int COMMON_SNAPSHOT_FIELD_OVERHEAD = 12;
     private static final int MAX_SAFE_SNAPSHOT_FIELDS_PER_TAB = 176;
@@ -130,15 +130,12 @@ public final class GuiSettingsCatalog {
             "companionSpawnAtLastDisconnectLocation",
             "botKeepInventoryOverride",
             "botTtsPlaybackAckEnabled",
-            "ragFallbackToFullList",
             "ragLiveEnabled",
             "localizedCommandAliasesEnabled",
             "ragMinGoalChars",
             "deepCheckMaxAttemptsPerTurn",
             "deepCheckCallsPerWindow",
             "deepCheckWindowMinutes",
-            "deepCheckWeakBelowScore",
-            "deepCheckWeakGapRatio",
             "deepCheckWeakTokenCoverage",
             "forceDeepCheckOnEmpty",
             "memoryWindowMinutes",
@@ -198,7 +195,7 @@ public final class GuiSettingsCatalog {
      * class initialization.
      */
     public static void validateCatalog() {
-        require(ALL.size() == EXPECTED_TOTAL, "Catalog must contain exactly 111 settings");
+        require(ALL.size() == EXPECTED_TOTAL, "Catalog must contain exactly " + EXPECTED_TOTAL + " settings");
 
         EnumMap<GuiSettingSource, Integer> sourceCounts = new EnumMap<>(GuiSettingSource.class);
         EnumMap<GuiSettingSource, Set<String>> sourceKeys = new EnumMap<>(GuiSettingSource.class);
@@ -222,7 +219,7 @@ public final class GuiSettingsCatalog {
         require(sourceCounts.getOrDefault(GuiSettingSource.PLAYER_ENGINE, 0) == EXPECTED_PLAYER_ENGINE,
                 "PlayerEngine catalog must contain exactly 70 settings");
         require(sourceCounts.getOrDefault(GuiSettingSource.PLAYER2_SERVER, 0) == EXPECTED_PLAYER2_SERVER,
-                "Player2 server catalog must contain exactly 40 settings");
+                "Player2 server catalog must contain exactly " + EXPECTED_PLAYER2_SERVER + " settings");
         require(sourceCounts.getOrDefault(GuiSettingSource.OWNER_USER, 0) == EXPECTED_OWNER_USER,
                 "Owner user catalog must contain exactly 1 setting");
         require(EXPECTED_PLAYER_ENGINE_KEYS.equals(
