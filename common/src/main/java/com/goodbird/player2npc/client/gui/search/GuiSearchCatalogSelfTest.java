@@ -47,9 +47,7 @@ public final class GuiSearchCatalogSelfTest {
             "toolRetrievalTopK",
             "graphMemory",
             "companionMood",
-            "memoryCallsPerWindow",
-            "fallbackBehavior",
-            "fallbackProfile");
+            "memoryCallsPerWindow");
 
     private static final Map<String, String> EXPECTED_OVERVIEW_TABS = Map.ofEntries(
             Map.entry("autoEquip", "behavior"),
@@ -77,9 +75,7 @@ public final class GuiSearchCatalogSelfTest {
             Map.entry("toolRetrievalTopK", "ai_memory"),
             Map.entry("graphMemory", "ai_memory"),
             Map.entry("companionMood", "ai_memory"),
-            Map.entry("memoryCallsPerWindow", "ai_memory"),
-            Map.entry("fallbackBehavior", "profiles_models"),
-            Map.entry("fallbackProfile", "profiles_models"));
+            Map.entry("memoryCallsPerWindow", "ai_memory"));
 
     private static final List<String> NEW_SEARCH_KEYS = List.of(
             "screen.player2npc.ui.tab.search",
@@ -183,8 +179,8 @@ public final class GuiSearchCatalogSelfTest {
     }
 
     private static void overviewCoverageContract() {
-        check(GuiSearchCatalog.overviewEntries().size() == 28,
-                "overview catalog contains exactly 28 controls");
+        check(GuiSearchCatalog.overviewEntries().size() == 26,
+                "overview catalog contains exactly 26 controls");
         Set<String> actualTargets = new HashSet<>();
         for (GuiSearchEntry entry : GuiSearchCatalog.overviewEntries()) {
             check(entry.view() == GuiSearchEntry.View.OVERVIEW,

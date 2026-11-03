@@ -172,15 +172,8 @@ public final class GuiSearchCatalog {
         addDescribedOverview(entries, "ai_memory", "memoryCallsPerWindow",
                 "screen.player2npc.ui.ai_memory.memory_calls", "memory call budget");
 
-        entries.add(overview("profiles_models", "fallbackBehavior",
-                "screen.player2npc.ui.profiles.soft_limit.title",
-                "screen.player2npc.ui.profiles.soft_limit.description", "profile fallback behavior"));
-        entries.add(overview("profiles_models", "fallbackProfile",
-                "screen.player2npc.ui.profiles.fallback.title",
-                "screen.player2npc.ui.profiles.fallback.description", "backup profile"));
-
-        if (entries.size() != 28) {
-            throw new IllegalStateException("Overview search catalog must contain exactly 28 controls");
+        if (entries.size() != 26) {
+            throw new IllegalStateException("Overview search catalog must contain exactly 26 controls");
         }
         return List.copyOf(entries);
     }

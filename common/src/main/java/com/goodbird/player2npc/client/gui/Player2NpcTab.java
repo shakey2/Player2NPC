@@ -12,7 +12,7 @@ public enum Player2NpcTab {
     ACCESS_LISTS(4, "access_lists", "screen.player2npc.ui.tab.access_lists"),
     MOD_INTELLIGENCE(5, "mod_intelligence", "screen.player2npc.ui.tab.mod_intelligence"),
     AI_MEMORY(6, "ai_memory", "screen.player2npc.ui.tab.ai_memory"),
-    PROFILES_MODELS(7, "profiles_models", "screen.player2npc.ui.tab.profiles_models"),
+    PROFILES_MODELS(7, "profiles_models", "screen.player2npc.ui.tab.ai_models"),
     AUTOMATION_ITEMS(8, "automation_items", "screen.player2npc.ui.tab.automation_items"),
     BUILDING(10, "building", "screen.player2npc.ui.tab.building");
 

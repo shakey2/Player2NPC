@@ -24,6 +24,7 @@ public final class OwnerUserSettingsStorageSelfTest {
         try {
             unknownKeysAndCommandLanguageSurviveAtomicSave(root);
             staleCommandLanguageSurvivesUnrelatedSave(root);
+            plainRoutingKeysSurviveSnapshotWriters(root);
             corruptInputIsReadOnlyUntilExplicitSave(root);
             allowlistIsExact();
         } finally {
@@ -37,6 +38,81 @@ public final class OwnerUserSettingsStorageSelfTest {
                 });
             }
         }
+    }
+
+    private static void plainRoutingKeysSurviveSnapshotWriters(Path root) throws Exception {
+        Path path = root.resolve("owners/routing/user-settings.json");
+        Files.createDirectories(path.getParent());
+        OwnerUserSettingsStorage.Snapshot initial = new OwnerUserSettingsStorage.Snapshot(
+                OwnerUserSettingsStorage.ListMode.BLACKLIST, OwnerUserSettingsStorage.ListMode.WHITELIST,
+                true, true, false, "de_de");
+        OwnerUserSettingsStorage.saveSnapshot(path, initial);
+        JsonObject withUnknown = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+        withUnknown.addProperty("futureSetting", "keep");
+        Files.writeString(path, withUnknown.toString(), StandardCharsets.UTF_8);
+        JsonObject snapshotBeforePlainWrite = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+        OwnerUserSettingsStorage.savePlainKey(path, OwnerUserSettingsStorage.KEY_SUGGESTION_PRESET,
+                new com.google.gson.JsonPrimitive("performance-b"));
+        OwnerUserSettingsStorage.savePlainKey(path, OwnerUserSettingsStorage.KEY_SURGE_ROUTING,
+                new com.google.gson.JsonPrimitive(false));
+        JsonObject beforePlainWrite = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+        for (String key : List.of(OwnerUserSettingsStorage.KEY_USER_LIST_MODE,
+                OwnerUserSettingsStorage.KEY_BOT_LIST_MODE, OwnerUserSettingsStorage.KEY_AUTO_EQUIP_ARMOR,
+                OwnerUserSettingsStorage.KEY_AUTO_RESPAWN, OwnerUserSettingsStorage.KEY_BOT_PERMADEATH,
+                OwnerUserSettingsStorage.KEY_COMMAND_LANGUAGE)) {
+            check(snapshotBeforePlainWrite.get(key).equals(beforePlainWrite.get(key)),
+                    "plain-key writes preserve snapshot key " + key);
+        }
+
+        List<OwnerUserSettingsStorage.Snapshot> snapshots = List.of(
+                new OwnerUserSettingsStorage.Snapshot(OwnerUserSettingsStorage.ListMode.BLACKLIST,
+                        OwnerUserSettingsStorage.ListMode.WHITELIST, false, true, false, "de_de"),
+                new OwnerUserSettingsStorage.Snapshot(OwnerUserSettingsStorage.ListMode.WHITELIST,
+                        OwnerUserSettingsStorage.ListMode.WHITELIST, false, true, false, "de_de"),
+                new OwnerUserSettingsStorage.Snapshot(OwnerUserSettingsStorage.ListMode.WHITELIST,
+                        OwnerUserSettingsStorage.ListMode.BLACKLIST, false, true, false, "de_de"),
+                new OwnerUserSettingsStorage.Snapshot(OwnerUserSettingsStorage.ListMode.WHITELIST,
+                        OwnerUserSettingsStorage.ListMode.BLACKLIST, true, true, false, "de_de"),
+                new OwnerUserSettingsStorage.Snapshot(OwnerUserSettingsStorage.ListMode.WHITELIST,
+                        OwnerUserSettingsStorage.ListMode.BLACKLIST, true, false, false, "de_de"),
+                new OwnerUserSettingsStorage.Snapshot(OwnerUserSettingsStorage.ListMode.WHITELIST,
+                        OwnerUserSettingsStorage.ListMode.BLACKLIST, true, false, true, "de_de"),
+                new OwnerUserSettingsStorage.Snapshot(OwnerUserSettingsStorage.ListMode.WHITELIST,
+                        OwnerUserSettingsStorage.ListMode.BLACKLIST, true, false, true, "fr_fr"));
+        for (OwnerUserSettingsStorage.Snapshot snapshot : snapshots) {
+            OwnerUserSettingsStorage.saveSnapshot(path, snapshot);
+            JsonObject saved = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+            check("performance-b".equals(saved.get(OwnerUserSettingsStorage.KEY_SUGGESTION_PRESET).getAsString()),
+                    "snapshot writer preserves suggestionPreset");
+            check(!saved.get(OwnerUserSettingsStorage.KEY_SURGE_ROUTING).getAsBoolean(),
+                    "snapshot writer preserves surgeRouting");
+        }
+        JsonObject saved = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+        check("fr_fr".equals(saved.get("commandLanguage").getAsString()),
+                "plain-key writer leaves the six snapshot keys alone");
+        check("keep".equals(saved.get("futureSetting").getAsString()),
+                "plain-key writer preserves other unknown keys");
+
+        Path nullSet = root.resolve("owners/null-set/user-settings.json");
+        Files.createDirectories(nullSet.getParent());
+        OwnerUserSettingsStorage.saveSnapshot(nullSet, new OwnerUserSettingsStorage.Snapshot(
+                OwnerUserSettingsStorage.ListMode.BLACKLIST, OwnerUserSettingsStorage.ListMode.BLACKLIST,
+                true, true, true, "follow_minecraft"));
+        OwnerUserSettingsStorage.saveSnapshot(nullSet, new OwnerUserSettingsStorage.Snapshot(
+                OwnerUserSettingsStorage.ListMode.BLACKLIST, OwnerUserSettingsStorage.ListMode.BLACKLIST,
+                true, true, null, "follow_minecraft"));
+        JsonObject nullAfterTrue = JsonParser.parseString(Files.readString(nullSet, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+        check(nullAfterTrue.get(OwnerUserSettingsStorage.KEY_BOT_PERMADEATH).getAsBoolean(),
+                "null permadeath keeps a previously saved true value");
+        Path nullAbsent = root.resolve("owners/null-absent/user-settings.json");
+        Files.createDirectories(nullAbsent.getParent());
+        OwnerUserSettingsStorage.saveSnapshot(nullAbsent, OwnerUserSettingsStorage.Snapshot.defaults());
+        check(!JsonParser.parseString(Files.readString(nullAbsent, StandardCharsets.UTF_8)).getAsJsonObject()
+                        .has(OwnerUserSettingsStorage.KEY_BOT_PERMADEATH),
+                "null permadeath stays absent in a fresh file");
     }
 
     private static void staleCommandLanguageSurvivesUnrelatedSave(Path root) throws Exception {

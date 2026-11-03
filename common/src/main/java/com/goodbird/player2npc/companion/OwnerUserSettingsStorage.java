@@ -3,6 +3,7 @@ package com.goodbird.player2npc.companion;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonParser;
 import java.io.Writer;
 import java.io.IOException;
@@ -33,6 +34,9 @@ public final class OwnerUserSettingsStorage {
     public static final String KEY_AUTO_RESPAWN = "autoRespawn";
     public static final String KEY_BOT_PERMADEATH = "botPermadeath";
     public static final String KEY_COMMAND_LANGUAGE = "commandLanguage";
+    public static final String KEY_SUGGESTION_PRESET = "suggestionPreset";
+    public static final String KEY_SURGE_ROUTING = "surgeRouting";
+    public static final String DEFAULT_SUGGESTION_PRESET = "server_default";
     public static final String DEFAULT_COMMAND_LANGUAGE = "follow_minecraft";
     private static final Set<String> SUPPORTED_COMMAND_LANGUAGES = Set.of(
             DEFAULT_COMMAND_LANGUAGE, "en_us", "fr_fr", "es_es", "de_de", "ru_ru", "zh_cn", "ar_sa");
@@ -74,6 +78,9 @@ public final class OwnerUserSettingsStorage {
 
     /** Bounded load outcome used by the owner GUI to distinguish malformed input from a valid default. */
     public record LoadResult(Snapshot snapshot, boolean loadFailed) {
+    }
+
+    public record RoutingSettings(String suggestionPreset, boolean surgeRouting, boolean unreadable) {
     }
 
     private OwnerUserSettingsStorage() {
@@ -122,6 +129,26 @@ public final class OwnerUserSettingsStorage {
         }
     }
 
+    public static RoutingSettings loadRoutingSettings(Path path) {
+        if (!Files.isRegularFile(path)) {
+            return new RoutingSettings(DEFAULT_SUGGESTION_PRESET, true, false);
+        }
+        try {
+            JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+            String suggestionPreset = root.has(KEY_SUGGESTION_PRESET)
+                    && root.get(KEY_SUGGESTION_PRESET).isJsonPrimitive()
+                    && root.getAsJsonPrimitive(KEY_SUGGESTION_PRESET).isString()
+                    ? root.get(KEY_SUGGESTION_PRESET).getAsString() : DEFAULT_SUGGESTION_PRESET;
+            boolean surgeRouting = root.has(KEY_SURGE_ROUTING)
+                    && root.get(KEY_SURGE_ROUTING).isJsonPrimitive()
+                    && root.getAsJsonPrimitive(KEY_SURGE_ROUTING).isBoolean()
+                    ? root.get(KEY_SURGE_ROUTING).getAsBoolean() : true;
+            return new RoutingSettings(suggestionPreset, surgeRouting, false);
+        } catch (Exception ignored) {
+            return new RoutingSettings(DEFAULT_SUGGESTION_PRESET, true, true);
+        }
+    }
+
     /**
      * Reads existing JSON (if any), updates known keys, preserves unknown keys, writes atomically via replace.
      */
@@ -133,43 +160,56 @@ public final class OwnerUserSettingsStorage {
         if (snapshot == null) {
             throw new IOException("invalid_value");
         }
+        updateJson(path, root -> {
+            if (!isSupportedCommandLanguage(snapshot.commandLanguage())) {
+                // An unrelated update may preserve an already-saved stale locale, but cannot introduce one.
+                if (!root.has(KEY_COMMAND_LANGUAGE) || !root.get(KEY_COMMAND_LANGUAGE).isJsonPrimitive()
+                        || !root.getAsJsonPrimitive(KEY_COMMAND_LANGUAGE).isString()
+                        || !snapshot.commandLanguage().equals(root.get(KEY_COMMAND_LANGUAGE).getAsString())) {
+                    throw new InvalidSettingValueException();
+                }
+            }
+            root.addProperty(KEY_USER_LIST_MODE, snapshot.userListMode().toJson());
+            root.addProperty(KEY_BOT_LIST_MODE, snapshot.botListMode().toJson());
+            root.addProperty(KEY_AUTO_EQUIP_ARMOR, snapshot.autoEquipArmor());
+            root.addProperty(KEY_AUTO_RESPAWN, snapshot.autoRespawn());
+            if (snapshot.botPermadeath() != null) {
+                root.addProperty(KEY_BOT_PERMADEATH, snapshot.botPermadeath());
+            }
+            root.addProperty(KEY_COMMAND_LANGUAGE, snapshot.commandLanguage());
+        });
+    }
+
+    public static void savePlainKey(Path path, String key, JsonPrimitive value) throws IOException {
+        if ((!KEY_SUGGESTION_PRESET.equals(key) && !KEY_SURGE_ROUTING.equals(key)) || value == null) {
+            throw new IOException("invalid_value");
+        }
+        if (KEY_SUGGESTION_PRESET.equals(key) && !value.isString()
+                || KEY_SURGE_ROUTING.equals(key) && !value.isBoolean()) {
+            throw new IOException("invalid_value");
+        }
+        updateJson(path, root -> root.add(key, value));
+    }
+
+    private static void updateJson(Path path, JsonObjectMutation mutation) throws IOException {
         Path parent = path.getParent();
         Files.createDirectories(parent);
         JsonObject root = new JsonObject();
         if (Files.isRegularFile(path)) {
             try {
-                String raw = Files.readString(path, StandardCharsets.UTF_8);
-                root = JsonParser.parseString(raw).getAsJsonObject();
+                root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
             } catch (Exception e) {
-                // Keep the malformed bytes available for diagnosis before an explicit valid save replaces them.
                 Path corrupt = path.resolveSibling(path.getFileName() + ".corrupt");
                 Files.copy(path, corrupt, StandardCopyOption.REPLACE_EXISTING);
                 LOGGER.warn("Replacing malformed user settings at {}; preserved {}", path, corrupt, e);
                 root = new JsonObject();
             }
         }
-        if (!isSupportedCommandLanguage(snapshot.commandLanguage())) {
-            // An unrelated owner-setting update may preserve an already-saved stale locale token,
-            // but no caller may introduce or change one. The explicit command-language editor only
-            // supplies allowlisted values, so the invalid state remains visible until that editor saves.
-            if (!root.has(KEY_COMMAND_LANGUAGE)
-                    || !root.get(KEY_COMMAND_LANGUAGE).isJsonPrimitive()
-                    || !root.get(KEY_COMMAND_LANGUAGE).getAsJsonPrimitive().isString()
-                    || !snapshot.commandLanguage().equals(root.get(KEY_COMMAND_LANGUAGE).getAsString())) {
-                throw new IOException("invalid_value");
-            }
+        try {
+            mutation.apply(root);
+        } catch (InvalidSettingValueException invalid) {
+            throw new IOException("invalid_value");
         }
-        root.addProperty(KEY_USER_LIST_MODE, snapshot.userListMode().toJson());
-        root.addProperty(KEY_BOT_LIST_MODE, snapshot.botListMode().toJson());
-        root.addProperty(KEY_AUTO_EQUIP_ARMOR, snapshot.autoEquipArmor());
-        root.addProperty(KEY_AUTO_RESPAWN, snapshot.autoRespawn());
-        // Only write botPermadeath when explicitly set; leaving the key out keeps it unset (null),
-        // which the resolver maps to the world-hardcore default (Non-negotiable #6).
-        if (snapshot.botPermadeath() != null) {
-            root.addProperty(KEY_BOT_PERMADEATH, snapshot.botPermadeath());
-        }
-        root.addProperty(KEY_COMMAND_LANGUAGE, snapshot.commandLanguage());
-
         Path temporary = Files.createTempFile(parent, path.getFileName().toString() + ".", ".tmp");
         boolean moved = false;
         try {
@@ -178,11 +218,7 @@ public final class OwnerUserSettingsStorage {
                  Writer writer = Channels.newWriter(channel, StandardCharsets.UTF_8.newEncoder(), -1)) {
                 writer.write(GSON.toJson(root));
                 writer.flush();
-                try {
-                    channel.force(true);
-                } catch (UnsupportedOperationException ignored) {
-                    // A close/flush-backed replace remains safe on filesystems without force support.
-                }
+                try { channel.force(true); } catch (UnsupportedOperationException ignored) { }
             }
             try {
                 Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -191,11 +227,12 @@ public final class OwnerUserSettingsStorage {
             }
             moved = true;
         } finally {
-            if (!moved) {
-                Files.deleteIfExists(temporary);
-            }
+            if (!moved) Files.deleteIfExists(temporary);
         }
     }
+
+    @FunctionalInterface private interface JsonObjectMutation { void apply(JsonObject root) throws IOException; }
+    private static final class InvalidSettingValueException extends RuntimeException { }
 
     public static boolean isSupportedCommandLanguage(String token) {
         return token != null && SUPPORTED_COMMAND_LANGUAGES.contains(token);

@@ -13,10 +13,10 @@ import java.util.regex.Pattern;
 
 /** Immutable, validated catalog of every setting exposed by the companion settings protocol. */
 public final class GuiSettingsCatalog {
-    private static final int EXPECTED_TOTAL = 108;
+    private static final int EXPECTED_TOTAL = 111;
     private static final int EXPECTED_PLAYER_ENGINE = 70;
-    private static final int EXPECTED_PLAYER2_SERVER = 37;
-    private static final int EXPECTED_OWNER_USER = 1;
+    private static final int EXPECTED_PLAYER2_SERVER = 38;
+    private static final int EXPECTED_OWNER_USER = 3;
     private static final int COMMON_SNAPSHOT_FIELD_OVERHEAD = 12;
     private static final int MAX_SAFE_SNAPSHOT_FIELDS_PER_TAB = 176;
     private static final int MAX_WIRE_NAME_LENGTH = 64;
@@ -30,6 +30,7 @@ public final class GuiSettingsCatalog {
             "budget",
             "mod_intelligence",
             "ai_memory",
+            "profiles_models",
             "automation_items",
             "building");
 
@@ -37,6 +38,7 @@ public final class GuiSettingsCatalog {
             GuiSettingSections.GENERAL_LIMITS,
             GuiSettingSections.SURVIVAL_COMBAT_TRAVEL,
             GuiSettingSections.BILLING_ROUTING,
+            GuiSettingSections.MODEL_SUGGESTIONS,
             GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT,
             GuiSettingSections.COMMAND_INPUT,
             GuiSettingSections.ELLIE_GPS,
@@ -156,9 +158,11 @@ public final class GuiSettingsCatalog {
             "modIntelligenceQueryTopK",
             "modIntelligenceMinQueryConfidence",
             "freeBuilding",
-            "ignoreBuildReach");
+            "ignoreBuildReach",
+            "defaultSuggestionPreset");
 
-    private static final Set<String> EXPECTED_OWNER_USER_KEYS = Set.of("commandLanguage");
+    private static final Set<String> EXPECTED_OWNER_USER_KEYS = Set.of(
+            "commandLanguage", "suggestionPreset", "surgeRouting");
 
     private static final List<GuiSettingDefinition> ALL = buildAll();
     private static final Map<String, List<GuiSettingDefinition>> BY_TAB = buildByTab();

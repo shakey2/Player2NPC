@@ -1,6 +1,5 @@
 package com.goodbird.player2npc.client.gui;
 
-import com.google.gson.JsonElement;
 import com.goodbird.player2npc.Player2NPC;
 import com.goodbird.player2npc.client.gui.search.GuiSearchEntry;
 import com.goodbird.player2npc.client.gui.search.Player2NpcSearchPanel;
@@ -15,7 +14,6 @@ import com.goodbird.player2npc.network.GuiUpdatePacket;
 import com.player2.playerengine.player2api.Character;
 import com.player2.playerengine.player2api.auth.AuthenticationManager;
 import com.player2.playerengine.player2api.utils.CharacterUtils;
-import com.player2.playerengine.player2api.utils.Player2HTTPUtils;
 import com.player2.playerengine.state.CompanionCharacterId;
 import com.player2.playerengine.state.CompanionDefaultState;
 import dev.architectury.networking.NetworkManager;
@@ -44,7 +42,6 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -155,24 +152,6 @@ public class Player2NpcHubScreen extends Screen {
     private static final int AI_MEMORY_VALUE_WIDTH = 58;
     private static final int AI_MEMORY_CONTROL_GAP = 6;
     private static final int AI_MEMORY_FOOTER_HEIGHT = 20;
-    private static final int PROFILES_SCROLL_WHEEL_STEP = 22;
-    private static final int PROFILES_SCROLLBAR_WIDTH = 6;
-    private static final int PROFILES_MAX_ENTRIES = 16;
-    private static final int PROFILE_NAME_MAX_LENGTH = 80;
-    private static final int PROFILE_BASE_URL_MAX_LENGTH = 2_048;
-    private static final int PROFILE_CARD_HEIGHT = 72;
-    private static final int PROFILE_CARD_GAP = 8;
-    private static final int PROFILE_SECTION_GAP = 10;
-    private static final int PROFILE_STATUS_HEIGHT = 62;
-    private static final int PROFILE_BEHAVIOR_HEIGHT = 88;
-    private static final int PROFILE_FALLBACK_HEIGHT = 68;
-    private static final int PROFILE_NARROW_FALLBACK_HEIGHT = 100;
-    private static final int PROFILE_INFO_HEIGHT = 72;
-    private static final int PROFILE_FOOTER_HEIGHT = 16;
-    private static final int PROFILE_BUTTON_HEIGHT = 20;
-    private static final int PROFILE_BUTTON_GAP = 6;
-    private static final int PROFILE_BUTTON_MAX_WIDTH = 112;
-    private static final String DEFAULT_PROFILE_NAME = "Default";
     private static final String[] ACCESS_LIST_KEYS = {
             "userWhitelist",
             "userBlacklist",
@@ -220,13 +199,7 @@ public class Player2NpcHubScreen extends Screen {
     private int aiMemoryScroll;
     private boolean draggingAiMemoryScrollbar;
     private int aiMemoryScrollbarGrabOffset;
-    private int profilesScroll;
-    private boolean draggingProfilesScrollbar;
-    private int profilesScrollbarGrabOffset;
-    private ProfileDiscoveryState profileDiscoveryState = ProfileDiscoveryState.IDLE;
-    private int profileDiscoveryRequestId;
-    private String profilePatronTier = "";
-    private List<String> discoveredProfileNames = List.of();
+    private int aiModelsScroll;
     private int modIntelligenceRefreshTicks;
     private AuthButtonState authorizeModState = AuthButtonState.CHECKING;
     private int authorizeModRequestId;
@@ -279,23 +252,15 @@ public class Player2NpcHubScreen extends Screen {
         AUTHORIZING
     }
 
-    private enum ProfileDiscoveryState {
-        IDLE,
-        LOADING,
-        AUTH_REQUIRED,
-        READY,
-        FAILED
-    }
-
-    private record ProfileDiscovery(boolean connected, String patronTier, List<String> profileNames) {
-    }
-
     private record DefaultStateCardProjection(
             String desiredState,
             long behaviorRevision,
             String observedExecutionStatus,
             boolean actionAllowed,
             String reasonToken) {
+    }
+
+    private record AiModelsRow(Component text, int color, int gapAfter) {
     }
 
     private enum GettingStartedAction {
@@ -545,11 +510,6 @@ public class Player2NpcHubScreen extends Screen {
                     if (selectedTab == Player2NpcTab.GETTING_STARTED) {
                         refreshAuthorizeModState();
                     }
-                    if (selectedTab == Player2NpcTab.PROFILES_MODELS) {
-                        profilesScroll = 0;
-                        refreshProfilesAndModels();
-                        rebuildHubWidgets();
-                    }
                     requestSnapshot(selectedTab);
                     requestHeaderSnapshot();
                 }));
@@ -617,7 +577,7 @@ public class Player2NpcHubScreen extends Screen {
         accessListScroll = 0;
         modIntelligenceScroll = 0;
         aiMemoryScroll = 0;
-        profilesScroll = 0;
+        aiModelsScroll = 0;
         modIntelligenceRefreshTicks = 0;
         clearAdditionalPromptFeedback();
         if (!tab.isServerBacked()) {
@@ -632,9 +592,6 @@ public class Player2NpcHubScreen extends Screen {
         }
         if (tab == Player2NpcTab.COMPANIONS && characters.length == 0 && !loadingCharacters) {
             fetchCharacters();
-        }
-        if (tab == Player2NpcTab.PROFILES_MODELS) {
-            refreshProfilesAndModels();
         }
         requestSnapshot(tab);
         requestHeaderSnapshot();
@@ -777,23 +734,6 @@ public class Player2NpcHubScreen extends Screen {
             }
             return row >= 0;
         }
-        if (selectedTab == Player2NpcTab.PROFILES_MODELS) {
-            if (!"fallbackBehavior".equals(targetId) && !"fallbackProfile".equals(targetId)) {
-                return false;
-            }
-            if (profileDiscoveryState == ProfileDiscoveryState.IDLE
-                    || profileDiscoveryState == ProfileDiscoveryState.LOADING) {
-                return false;
-            }
-            UiLayoutRect viewport = profilesViewport(content);
-            UiLayoutRect target = profilesFeatureEligible()
-                    ? ("fallbackProfile".equals(targetId)
-                    ? profilesFallbackRect(viewport) : profilesBehaviorRect(viewport))
-                    : profilesStatusRect(viewport);
-            profilesScroll = revealScroll(
-                    profilesScroll, viewport, target, profilesScrollMax(viewport));
-            return true;
-        }
         return false;
     }
 
@@ -840,8 +780,6 @@ public class Player2NpcHubScreen extends Screen {
             addModIntelligenceControls(fields);
         } else if (selectedTab == Player2NpcTab.AI_MEMORY) {
             addAiMemoryControls(fields);
-        } else if (selectedTab == Player2NpcTab.PROFILES_MODELS) {
-            addProfilesControls(fields);
         }
     }
 
@@ -1538,452 +1476,6 @@ public class Player2NpcHubScreen extends Screen {
 
 
 
-    private void addProfilesControls(Map<String, String> fields) {
-        UiLayoutRect viewport = profilesViewport(content().inset(14));
-        profilesScroll = Math.min(profilesScroll, profilesScrollMax(viewport));
-        boolean canManage = Boolean.parseBoolean(fields.getOrDefault("canManage", "false"));
-        boolean switching = "switch_profile".equals(fields.getOrDefault("fallbackBehavior", ""));
-        String fallback = configuredFallback(fields);
-        if (!profilesFeatureEligible()) {
-            if (canManage) {
-                addProfilesButton(profilesStatusHardStopButtonRect(viewport),
-                        Component.translatable("screen.player2npc.ui.profiles.hard_stop"),
-                        true, !switching,
-                        () -> sendUpdate(Player2NpcTab.PROFILES_MODELS,
-                                "fallback_behavior_stop", 0), viewport);
-                addProfilesButton(profilesStatusDefaultButtonRect(viewport),
-                        Component.translatable("screen.player2npc.ui.profiles.step_down"),
-                        true, switching && fallback.isBlank(),
-                        () -> sendUpdateText(Player2NpcTab.PROFILES_MODELS,
-                                "fallback_behavior_switch", ""), viewport);
-            }
-            return;
-        }
-
-        boolean namedSwitchSupported = Boolean.parseBoolean(
-                fields.getOrDefault("namedProfileSwitchSupported", "true"));
-        boolean fallbackSupported = fallback.isBlank()
-                || (namedSwitchSupported && configuredFallbackAvailable(fields));
-
-        addProfilesButton(profilesBehaviorHardStopButtonRect(viewport),
-                Component.translatable("screen.player2npc.ui.profiles.hard_stop"),
-                canManage, !switching,
-                () -> sendUpdate(Player2NpcTab.PROFILES_MODELS, "fallback_behavior_stop", 0), viewport);
-        addProfilesButton(profilesBehaviorStepDownButtonRect(viewport),
-                Component.translatable("screen.player2npc.ui.profiles.step_down"),
-                canManage && fallbackSupported, switching,
-                () -> sendUpdateText(Player2NpcTab.PROFILES_MODELS,
-                        "fallback_behavior_switch", fallback), viewport);
-
-        UiLayoutRect selector = profilesFallbackSelectorRect(viewport);
-        addProfilesButton(selector, profileDisplayName(fallback),
-                canManage && (namedSwitchSupported || !fallback.isBlank()), true,
-                () -> cycleProfileFallback(fields), viewport);
-    }
-
-    private void addProfilesButton(UiLayoutRect rect, Component label, boolean active, boolean selected,
-                                   Runnable onPress, UiLayoutRect viewport) {
-        Player2NpcButtonWidget button = new Player2NpcButtonWidget(
-                rect.x(), rect.y(), rect.width(), rect.height(), label, selected, onPress).withClip(viewport);
-        button.active = active;
-        button.visible = rect.bottom() > viewport.y() && rect.y() < viewport.bottom();
-        addRenderableWidget(button);
-    }
-
-    private void cycleProfileFallback(Map<String, String> fields) {
-        boolean namedSwitchSupported = Boolean.parseBoolean(
-                fields.getOrDefault("namedProfileSwitchSupported", "true"));
-        List<String> options = profileFallbackOptions(namedSwitchSupported);
-        String current = configuredFallback(fields);
-        int currentIndex = options.indexOf(current);
-        int nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % options.size();
-        sendUpdateText(Player2NpcTab.PROFILES_MODELS, "set_fallback_profile", options.get(nextIndex));
-    }
-
-    private String configuredFallback(Map<String, String> fields) {
-        String raw = fields.getOrDefault("fallbackProfile", "");
-        if (raw.isBlank() || DEFAULT_PROFILE_NAME.equalsIgnoreCase(raw)) {
-            return "";
-        }
-        return safeProfileName(raw);
-    }
-
-    private boolean configuredFallbackAvailable(Map<String, String> fields) {
-        String fallback = configuredFallback(fields);
-        if (fallback.isBlank()) {
-            return true;
-        }
-        for (String name : namedProfileNames()) {
-            if (name.equals(fallback)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private List<String> profileFallbackOptions(boolean includeNamedProfiles) {
-        List<String> options = new ArrayList<>();
-        options.add("");
-        if (includeNamedProfiles) {
-            options.addAll(namedProfileNames());
-        }
-        return List.copyOf(options);
-    }
-
-    private Component profileDisplayName(String profileName) {
-        return profileName == null || profileName.isBlank()
-                ? Component.translatable("screen.player2npc.ui.profiles.default_name")
-                : Component.literal(profileName);
-    }
-
-    private boolean profileIsPatron() {
-        return profileDiscoveryState == ProfileDiscoveryState.READY && !profilePatronTier.isBlank();
-    }
-
-    private boolean profilesFeatureEligible() {
-        return profileIsPatron() && !namedProfileNames().isEmpty();
-    }
-
-    private Map<String, String> profilesFields() {
-        return snapshots.getOrDefault(Player2NpcTab.PROFILES_MODELS, Map.of());
-    }
-
-    private boolean profilesCanManage() {
-        return Boolean.parseBoolean(profilesFields().getOrDefault("canManage", "false"));
-    }
-
-    private int profileWrappedHeight(String key, int width, int maxLines) {
-        int lines = font.split(Component.translatable(key), Math.max(20, width)).size();
-        return Math.max(10, Math.min(Math.max(1, maxLines), Math.max(1, lines)) * 10);
-    }
-
-    private int profilesSubtitleHeight(UiLayoutRect content) {
-        return Math.max(20, profileWrappedHeight("screen.player2npc.ui.profiles.body",
-                content.width() - 12, 12));
-    }
-
-    private List<String> namedProfileNames() {
-        List<String> names = new ArrayList<>();
-        for (String raw : discoveredProfileNames) {
-            String name = safeProfileName(raw);
-            if (name.isEmpty() || DEFAULT_PROFILE_NAME.equalsIgnoreCase(name)
-                    || containsProfileNameIgnoreCase(names, name)) {
-                continue;
-            }
-            names.add(name);
-        }
-        return List.copyOf(names);
-    }
-
-    private boolean containsProfileNameIgnoreCase(List<String> names, String candidate) {
-        for (String name : names) {
-            if (name.equalsIgnoreCase(candidate)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private List<String> profileCardNames() {
-        if (profileDiscoveryState != ProfileDiscoveryState.READY) {
-            return List.of();
-        }
-        List<String> names = new ArrayList<>();
-        names.add("");
-        if (profileIsPatron()) {
-            names.addAll(namedProfileNames());
-        }
-        return List.copyOf(names);
-    }
-
-    private UiLayoutRect profilesViewport(UiLayoutRect content) {
-        int y = content.y() + 14 + profilesSubtitleHeight(content) + 4;
-        return new UiLayoutRect(content.x(), y, content.width(), Math.max(0, content.bottom() - y - 4));
-    }
-
-    private int profilesBodyWidth(UiLayoutRect viewport) {
-        return Math.max(96, viewport.width() - PROFILES_SCROLLBAR_WIDTH - 10);
-    }
-
-    private int profilesBodyX(UiLayoutRect viewport) {
-        return viewport.x() + 4;
-    }
-
-    private int profilesBodyY(UiLayoutRect viewport) {
-        return viewport.y() + 2 - profilesScroll;
-    }
-
-    private int profileColumns(UiLayoutRect viewport) {
-        return profilesBodyWidth(viewport) >= 360 ? 2 : 1;
-    }
-
-    private int profileCardWidth(UiLayoutRect viewport) {
-        int columns = profileColumns(viewport);
-        return Math.max(1,
-                (profilesBodyWidth(viewport) - (columns - 1) * PROFILE_CARD_GAP) / columns);
-    }
-
-    private UiLayoutRect profileCardRect(UiLayoutRect viewport, int index) {
-        int columns = profileColumns(viewport);
-        int width = profileCardWidth(viewport);
-        int height = profileCardHeight(viewport);
-        int column = index % columns;
-        int row = index / columns;
-        return new UiLayoutRect(profilesBodyX(viewport) + column * (width + PROFILE_CARD_GAP),
-                profilesBodyY(viewport) + row * (height + PROFILE_CARD_GAP),
-                width, height);
-    }
-
-    private int profileCardHeight(UiLayoutRect viewport) {
-        int textWidth = Math.max(20, profileCardWidth(viewport) - 16);
-        int descriptionHeight = Math.max(
-                profileWrappedHeight("screen.player2npc.ui.profiles.default_description", textWidth, 12),
-                profileWrappedHeight("screen.player2npc.ui.profiles.named_description", textWidth, 12));
-        return Math.max(PROFILE_CARD_HEIGHT, 27 + descriptionHeight + 8);
-    }
-
-    private int profileCardsHeight(UiLayoutRect viewport) {
-        int count = profileCardNames().size();
-        if (count == 0) {
-            return 0;
-        }
-        int rows = (count + profileColumns(viewport) - 1) / profileColumns(viewport);
-        return rows * profileCardHeight(viewport) + (rows - 1) * PROFILE_CARD_GAP;
-    }
-
-    private int profilesSectionStartY(UiLayoutRect viewport) {
-        int cardsHeight = profileCardsHeight(viewport);
-        return profilesBodyY(viewport) + cardsHeight
-                + (cardsHeight > 0 ? PROFILE_SECTION_GAP : 0);
-    }
-
-    private UiLayoutRect profilesStatusRect(UiLayoutRect viewport) {
-        return new UiLayoutRect(profilesBodyX(viewport), profilesSectionStartY(viewport),
-                profilesBodyWidth(viewport), profilesStatusHeight(viewport));
-    }
-
-    private boolean profilesNarrow(UiLayoutRect viewport) {
-        return profilesBodyWidth(viewport) < 220;
-    }
-
-    private int profilesStatusBodyHeight(UiLayoutRect viewport) {
-        return profileWrappedHeight(profilesStatusBodyKey(), profilesBodyWidth(viewport) - 16, 12);
-    }
-
-    private int profilesStatusHeight(UiLayoutRect viewport) {
-        int controlsHeight = profilesCanManage()
-                ? (profilesNarrow(viewport)
-                ? PROFILE_BUTTON_HEIGHT * 2 + PROFILE_BUTTON_GAP : PROFILE_BUTTON_HEIGHT)
-                : 0;
-        int height = 25 + profilesStatusBodyHeight(viewport) + 8;
-        if (controlsHeight > 0) {
-            height += 7 + controlsHeight + 7;
-        }
-        return Math.max(PROFILE_STATUS_HEIGHT, height);
-    }
-
-    private UiLayoutRect profilesStatusHardStopButtonRect(UiLayoutRect viewport) {
-        UiLayoutRect status = profilesStatusRect(viewport);
-        int available = Math.max(40, status.width() - 16);
-        if (profilesNarrow(viewport)) {
-            int width = Math.min(PROFILE_BUTTON_MAX_WIDTH, available);
-            int x = status.x() + Math.max(8, (status.width() - width) / 2);
-            int y = status.bottom() - PROFILE_BUTTON_HEIGHT * 2 - PROFILE_BUTTON_GAP - 7;
-            return new UiLayoutRect(x, y, width, PROFILE_BUTTON_HEIGHT);
-        }
-        int totalWidth = Math.min(PROFILE_BUTTON_MAX_WIDTH * 2 + PROFILE_BUTTON_GAP, available);
-        int width = Math.max(20, (totalWidth - PROFILE_BUTTON_GAP) / 2);
-        int x = status.x() + Math.max(8, (status.width() - totalWidth) / 2);
-        return new UiLayoutRect(x, status.bottom() - PROFILE_BUTTON_HEIGHT - 7,
-                width, PROFILE_BUTTON_HEIGHT);
-    }
-
-    private UiLayoutRect profilesStatusDefaultButtonRect(UiLayoutRect viewport) {
-        UiLayoutRect hardStop = profilesStatusHardStopButtonRect(viewport);
-        if (profilesNarrow(viewport)) {
-            return new UiLayoutRect(hardStop.x(), hardStop.bottom() + PROFILE_BUTTON_GAP,
-                    hardStop.width(), PROFILE_BUTTON_HEIGHT);
-        }
-        return new UiLayoutRect(hardStop.right() + PROFILE_BUTTON_GAP, hardStop.y(),
-                hardStop.width(), PROFILE_BUTTON_HEIGHT);
-    }
-
-    private UiLayoutRect profilesBehaviorRect(UiLayoutRect viewport) {
-        return new UiLayoutRect(profilesBodyX(viewport), profilesSectionStartY(viewport),
-                profilesBodyWidth(viewport), profilesBehaviorHeight(viewport));
-    }
-
-    private int profilesBehaviorDescriptionHeight(UiLayoutRect viewport) {
-        return profileWrappedHeight("screen.player2npc.ui.profiles.soft_limit.description",
-                profilesBodyWidth(viewport) - 16, 12);
-    }
-
-    private int profilesOperatorNoteHeight(UiLayoutRect viewport) {
-        return profilesCanManage() ? 0
-                : profileWrappedHeight("screen.player2npc.ui.profiles.operator_only",
-                profilesBodyWidth(viewport) - 16, 8);
-    }
-
-    private int profilesBehaviorHeight(UiLayoutRect viewport) {
-        int height = 22 + profilesBehaviorDescriptionHeight(viewport);
-        int operatorHeight = profilesOperatorNoteHeight(viewport);
-        if (operatorHeight > 0) {
-            height += 4 + operatorHeight;
-        }
-        int controlsHeight = profilesNarrow(viewport)
-                ? PROFILE_BUTTON_HEIGHT * 2 + PROFILE_BUTTON_GAP : PROFILE_BUTTON_HEIGHT;
-        return Math.max(PROFILE_BEHAVIOR_HEIGHT,
-                height + 7 + controlsHeight + 7);
-    }
-
-    private UiLayoutRect profilesBehaviorHardStopButtonRect(UiLayoutRect viewport) {
-        UiLayoutRect behavior = profilesBehaviorRect(viewport);
-        int available = Math.max(40, behavior.width() - 16);
-        if (profilesNarrow(viewport)) {
-            int width = Math.min(PROFILE_BUTTON_MAX_WIDTH, available);
-            int x = behavior.x() + Math.max(8, (behavior.width() - width) / 2);
-            int y = behavior.bottom() - PROFILE_BUTTON_HEIGHT * 2 - PROFILE_BUTTON_GAP - 7;
-            return new UiLayoutRect(x, y, width, PROFILE_BUTTON_HEIGHT);
-        }
-        int totalWidth = Math.min(PROFILE_BUTTON_MAX_WIDTH * 2 + PROFILE_BUTTON_GAP, available);
-        int width = Math.max(20, (totalWidth - PROFILE_BUTTON_GAP) / 2);
-        int x = behavior.x() + Math.max(8, (behavior.width() - totalWidth) / 2);
-        return new UiLayoutRect(x, behavior.bottom() - PROFILE_BUTTON_HEIGHT - 7,
-                width, PROFILE_BUTTON_HEIGHT);
-    }
-
-    private UiLayoutRect profilesBehaviorStepDownButtonRect(UiLayoutRect viewport) {
-        UiLayoutRect hardStop = profilesBehaviorHardStopButtonRect(viewport);
-        if (profilesNarrow(viewport)) {
-            return new UiLayoutRect(hardStop.x(), hardStop.bottom() + PROFILE_BUTTON_GAP,
-                    hardStop.width(), PROFILE_BUTTON_HEIGHT);
-        }
-        return new UiLayoutRect(hardStop.right() + PROFILE_BUTTON_GAP, hardStop.y(),
-                hardStop.width(), PROFILE_BUTTON_HEIGHT);
-    }
-
-    private UiLayoutRect profilesFallbackRect(UiLayoutRect viewport) {
-        UiLayoutRect behavior = profilesBehaviorRect(viewport);
-        return new UiLayoutRect(profilesBodyX(viewport), behavior.bottom() + PROFILE_SECTION_GAP,
-                profilesBodyWidth(viewport), profilesFallbackHeight(viewport));
-    }
-
-    private int profilesFallbackSelectorWidth(UiLayoutRect viewport) {
-        return Math.min(PROFILE_BUTTON_MAX_WIDTH, Math.max(60, profilesBodyWidth(viewport) - 16));
-    }
-
-    private int profilesFallbackDescriptionWidth(UiLayoutRect viewport) {
-        if (profilesNarrow(viewport)) {
-            return profilesBodyWidth(viewport) - 16;
-        }
-        return Math.max(40,
-                profilesBodyWidth(viewport) - profilesFallbackSelectorWidth(viewport) - 24);
-    }
-
-    private String profilesFallbackDescriptionKey() {
-        Map<String, String> fields = profilesFields();
-        String fallback = configuredFallback(fields);
-        if (!fallback.isBlank() && !configuredFallbackAvailable(fields)) {
-            return "screen.player2npc.ui.profiles.fallback_unavailable";
-        }
-        if (!Boolean.parseBoolean(fields.getOrDefault("namedProfileSwitchSupported", "true"))) {
-            return "screen.player2npc.ui.profiles.unsupported_proxy";
-        }
-        return "screen.player2npc.ui.profiles.fallback.description";
-    }
-
-    private int profilesFallbackDescriptionHeight(UiLayoutRect viewport) {
-        return profileWrappedHeight(profilesFallbackDescriptionKey(),
-                profilesFallbackDescriptionWidth(viewport), 12);
-    }
-
-    private int profilesFallbackHeight(UiLayoutRect viewport) {
-        int descriptionBottom = 22 + profilesFallbackDescriptionHeight(viewport) + 8;
-        if (profilesNarrow(viewport)) {
-            return Math.max(PROFILE_NARROW_FALLBACK_HEIGHT,
-                    descriptionBottom + 7 + PROFILE_BUTTON_HEIGHT + 7);
-        }
-        return Math.max(PROFILE_FALLBACK_HEIGHT, descriptionBottom);
-    }
-
-    private UiLayoutRect profilesFallbackSelectorRect(UiLayoutRect viewport) {
-        UiLayoutRect fallback = profilesFallbackRect(viewport);
-        int width = profilesFallbackSelectorWidth(viewport);
-        int x = profilesNarrow(viewport)
-                ? fallback.x() + Math.max(8, (fallback.width() - width) / 2)
-                : fallback.right() - width - 8;
-        return new UiLayoutRect(x, fallback.bottom() - PROFILE_BUTTON_HEIGHT - 7,
-                width, PROFILE_BUTTON_HEIGHT);
-    }
-
-    private UiLayoutRect profilesRoutingRect(UiLayoutRect viewport) {
-        int y = profilesFeatureEligible()
-                ? profilesFallbackRect(viewport).bottom() + PROFILE_SECTION_GAP
-                : profilesStatusRect(viewport).bottom() + PROFILE_SECTION_GAP;
-        return new UiLayoutRect(profilesBodyX(viewport), y,
-                profilesBodyWidth(viewport), profilesRoutingHeight(viewport));
-    }
-
-    private int profilesRoutingHeight(UiLayoutRect viewport) {
-        int bodyHeight = profileWrappedHeight("screen.player2npc.ui.profiles.routing.body",
-                profilesBodyWidth(viewport) - 16, 16);
-        return Math.max(PROFILE_INFO_HEIGHT, 20 + bodyHeight + 8);
-    }
-
-    private int profilesFooterY(UiLayoutRect viewport) {
-        return profilesRoutingRect(viewport).bottom() + PROFILE_SECTION_GAP;
-    }
-
-    private int profilesContentHeight(UiLayoutRect viewport) {
-        return profilesFooterY(viewport) + PROFILE_FOOTER_HEIGHT - profilesBodyY(viewport) + 2;
-    }
-
-    private int profilesScrollMax(UiLayoutRect viewport) {
-        return Math.max(0, profilesContentHeight(viewport) - viewport.height());
-    }
-
-    private UiLayoutRect profilesScrollbarTrack(UiLayoutRect viewport) {
-        return new UiLayoutRect(viewport.right() - PROFILES_SCROLLBAR_WIDTH, viewport.y(),
-                PROFILES_SCROLLBAR_WIDTH, viewport.height());
-    }
-
-    private UiLayoutRect profilesScrollbarThumb(UiLayoutRect viewport) {
-        UiLayoutRect track = profilesScrollbarTrack(viewport);
-        int contentHeight = profilesContentHeight(viewport);
-        if (contentHeight <= viewport.height() || track.height() <= 0) {
-            return new UiLayoutRect(track.x(), track.y(), track.width(), 0);
-        }
-        int thumbHeight = Math.max(12, track.height() * viewport.height() / contentHeight);
-        int maxScroll = Math.max(1, contentHeight - viewport.height());
-        int thumbTravel = Math.max(1, track.height() - thumbHeight);
-        int clampedScroll = clampInt(profilesScroll, 0, maxScroll);
-        int thumbY = track.y() + (int) ((long) thumbTravel * clampedScroll / maxScroll);
-        return new UiLayoutRect(track.x(), thumbY, track.width(), thumbHeight);
-    }
-
-    private String profilesStatusTitleKey() {
-        return switch (profileDiscoveryState) {
-            case IDLE, LOADING -> "screen.player2npc.ui.profiles.loading.title";
-            case AUTH_REQUIRED -> "screen.player2npc.ui.profiles.auth_required.title";
-            case FAILED -> "screen.player2npc.ui.profiles.load_failed.title";
-            case READY -> profileIsPatron()
-                    ? "screen.player2npc.ui.profiles.second_profile_required.title"
-                    : "screen.player2npc.ui.profiles.patron_required.title";
-        };
-    }
-
-    private String profilesStatusBodyKey() {
-        return switch (profileDiscoveryState) {
-            case IDLE, LOADING -> "screen.player2npc.ui.profiles.loading.body";
-            case AUTH_REQUIRED -> "screen.player2npc.ui.profiles.auth_required.body";
-            case FAILED -> "screen.player2npc.ui.profiles.load_failed.body";
-            case READY -> profileIsPatron()
-                    ? "screen.player2npc.ui.profiles.second_profile_required.body"
-                    : "screen.player2npc.ui.profiles.patron_required.body";
-        };
-    }
-
-
     private void addBudgetNumericControl(UiLayoutRect table, int row, String field, String labelKey,
                                          int current, int minimum, int maximum, boolean logarithmic, boolean active,
                                          UiLayoutRect viewport) {
@@ -2278,118 +1770,6 @@ public class Player2NpcHubScreen extends Screen {
         addRenderableWidget(button);
     }
 
-    private void refreshProfilesAndModels() {
-        Minecraft client = Minecraft.getInstance();
-        Player player = client.player;
-        int requestId = ++profileDiscoveryRequestId;
-        profilePatronTier = "";
-        discoveredProfileNames = List.of();
-        if (player == null) {
-            profileDiscoveryState = ProfileDiscoveryState.FAILED;
-            if (selectedTab == Player2NpcTab.PROFILES_MODELS) {
-                applyPendingSearchTarget(true);
-            }
-            return;
-        }
-        profileDiscoveryState = ProfileDiscoveryState.LOADING;
-        CompletableFuture.supplyAsync(() -> loadProfileDiscovery(player))
-                .whenCompleteAsync((discovery, error) -> {
-                    if (requestId != profileDiscoveryRequestId) {
-                        return;
-                    }
-                    if (error != null || discovery == null) {
-                        profileDiscoveryState = ProfileDiscoveryState.FAILED;
-                        profilePatronTier = "";
-                        discoveredProfileNames = List.of();
-                    } else if (!discovery.connected()) {
-                        profileDiscoveryState = ProfileDiscoveryState.AUTH_REQUIRED;
-                        profilePatronTier = "";
-                        discoveredProfileNames = List.of();
-                    } else {
-                        profileDiscoveryState = ProfileDiscoveryState.READY;
-                        profilePatronTier = discovery.patronTier();
-                        discoveredProfileNames = discovery.profileNames();
-                    }
-                    if (selectedTab == Player2NpcTab.PROFILES_MODELS && client.screen == this) {
-                        applyPendingSearchTarget(true);
-                        profilesScroll = Math.min(profilesScroll,
-                                profilesScrollMax(profilesViewport(content().inset(14))));
-                        rebuildHubWidgets();
-                    }
-                }, client);
-    }
-
-    private ProfileDiscovery loadProfileDiscovery(Player player) {
-        try {
-            if (!AuthenticationManager.getInstance().hasApiConnection(player, PLAYER2_GAME_ID)) {
-                return new ProfileDiscovery(false, "", List.of());
-            }
-            Map<String, JsonElement> joules = Player2HTTPUtils.sendRequest(
-                    player, PLAYER2_GAME_ID, "/v1/joules", "GET", null);
-            String patronTier = safeDynamicLabel(jsonString(joules.get("patron_tier")), 64);
-            if (patronTier.isBlank()) {
-                return new ProfileDiscovery(true, "", List.of());
-            }
-
-            JsonElement response = Player2HTTPUtils.sendRequestElement(
-                    player, PLAYER2_GAME_ID, "/v1/ai_profiles", "GET", null);
-            if (response == null || !response.isJsonArray()) {
-                throw new IllegalStateException("Profile response was not an array");
-            }
-            LinkedHashSet<String> names = new LinkedHashSet<>();
-            for (JsonElement entry : response.getAsJsonArray()) {
-                if (names.size() >= PROFILES_MAX_ENTRIES) {
-                    break;
-                }
-                if (!entry.isJsonObject()) {
-                    continue;
-                }
-                JsonElement rawName = entry.getAsJsonObject().get("name");
-                String baseUrl = jsonString(entry.getAsJsonObject().get("base_url"));
-                if (baseUrl.isBlank() || baseUrl.length() > PROFILE_BASE_URL_MAX_LENGTH) {
-                    continue;
-                }
-                String name = safeProfileName(jsonString(rawName));
-                if (!name.isEmpty()) {
-                    names.add(name);
-                }
-            }
-            return new ProfileDiscovery(true, patronTier, List.copyOf(names));
-        } catch (Exception ignored) {
-            throw new IllegalStateException("Player2 profile discovery failed");
-        }
-    }
-
-    private String jsonString(JsonElement element) {
-        return element != null && element.isJsonPrimitive()
-                && element.getAsJsonPrimitive().isString() ? element.getAsString() : "";
-    }
-
-    private String safeProfileName(String raw) {
-        if (raw == null || raw.isBlank() || raw.length() > PROFILE_NAME_MAX_LENGTH) {
-            return "";
-        }
-        int first = raw.codePointAt(0);
-        int last = raw.codePointBefore(raw.length());
-        if (isProfileWhitespace(first) || isProfileWhitespace(last)) {
-            return "";
-        }
-        for (int offset = 0; offset < raw.length(); ) {
-            int codePoint = raw.codePointAt(offset);
-            if (java.lang.Character.isISOControl(codePoint)
-                    || java.lang.Character.getType(codePoint) == java.lang.Character.FORMAT) {
-                return "";
-            }
-            offset += java.lang.Character.charCount(codePoint);
-        }
-        return raw;
-    }
-
-    private boolean isProfileWhitespace(int codePoint) {
-        return java.lang.Character.isWhitespace(codePoint)
-                || java.lang.Character.isSpaceChar(codePoint);
-    }
-
     private String safeDynamicLabel(String raw, int maxLength) {
         if (raw == null || raw.isBlank()) {
             return "";
@@ -2616,7 +1996,7 @@ public class Player2NpcHubScreen extends Screen {
             case ACCESS_LISTS -> renderAccessLists(graphics);
             case MOD_INTELLIGENCE -> renderModIntelligence(graphics);
             case AI_MEMORY -> renderAiMemory(graphics);
-            case PROFILES_MODELS -> renderProfiles(graphics);
+            case PROFILES_MODELS -> renderAiModels(graphics);
             case AUTOMATION_ITEMS -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
             case BUILDING -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
             case UNKNOWN -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
@@ -3287,151 +2667,96 @@ public class Player2NpcHubScreen extends Screen {
     }
 
 
-    private void renderProfiles(GuiGraphics graphics) {
-        UiLayoutRect c = content().inset(14);
-        drawTitle(graphics, c.x(), c.y(), "screen.player2npc.ui.profiles.title");
+    private void renderAiModels(GuiGraphics graphics) {
+        UiLayoutRect panel = content().inset(14);
+        UiLayoutRect viewport = new UiLayoutRect(panel.x(), panel.y() + 30,
+                panel.width(), Math.max(0, panel.height() - 30));
+        drawTitle(graphics, panel.x(), panel.y(), "screen.player2npc.ui.tab.ai_models");
         Map<String, String> fields = snapshots.getOrDefault(Player2NpcTab.PROFILES_MODELS, Map.of());
-        if (drawSnapshotState(graphics, c, fields)) {
-            return;
+        List<AiModelsRow> rows = aiModelsRows(fields);
+        int textWidth = Math.max(24, viewport.width() - 20);
+        int contentHeight = 4;
+        for (AiModelsRow row : rows) {
+            contentHeight += Math.max(1, font.split(row.text(), textWidth).size()) * font.lineHeight + row.gapAfter();
         }
-        drawActionResult(graphics, c, fields);
-        drawParagraph(graphics, "screen.player2npc.ui.profiles.body",
-                c.x(), c.y() + 14, c.width() - 12, Player2NpcUiTheme.TEXT_MUTED,
-                profilesSubtitleHeight(c));
-
-        UiLayoutRect viewport = profilesViewport(c);
-        profilesScroll = Math.min(profilesScroll, profilesScrollMax(viewport));
+        int maxScroll = Math.max(0, contentHeight - viewport.height());
+        aiModelsScroll = clampInt(aiModelsScroll, 0, maxScroll);
         graphics.enableScissor(viewport.x(), viewport.y(), viewport.right(), viewport.bottom());
-
-        List<String> cardNames = profileCardNames();
-        for (int i = 0; i < cardNames.size(); i++) {
-            drawProfileCard(graphics, profileCardRect(viewport, i), cardNames.get(i));
+        int y = viewport.y() + 2 - aiModelsScroll;
+        for (AiModelsRow row : rows) {
+            y = drawAiModelsParagraph(graphics, row.text(), viewport, y, row.color());
+            y += row.gapAfter();
         }
-
-        if (profilesFeatureEligible()) {
-            drawProfileSettings(graphics, viewport, fields);
-        } else {
-            drawProfileStatus(graphics, viewport);
-        }
-        drawProfileRouting(graphics, profilesRoutingRect(viewport));
-
-        int footerY = profilesFooterY(viewport);
-        Component source = Component.translatable("screen.player2npc.ui.profiles.source");
-        int sourceWidth = font.width(source);
-        drawClampedText(graphics, Component.translatable("screen.player2npc.ui.profiles.footer"),
-                profilesBodyX(viewport), footerY,
-                Math.max(20, profilesBodyWidth(viewport) - sourceWidth - 10),
-                Player2NpcUiTheme.TEXT_DIM);
-        drawClampedText(graphics, source,
-                profilesBodyX(viewport) + Math.max(0, profilesBodyWidth(viewport) - sourceWidth),
-                footerY, sourceWidth, Player2NpcUiTheme.ACCENT);
         graphics.disableScissor();
-
-        UiLayoutRect track = profilesScrollbarTrack(viewport);
-        UiRenderCompat.drawScrollbar(graphics, track.x(), track.y(), track.height(),
-                profilesContentHeight(viewport), viewport.height(), profilesScroll);
+        UiRenderCompat.drawScrollbar(graphics, viewport.right() - 6, viewport.y(), viewport.height(),
+                contentHeight, viewport.height(), aiModelsScroll);
     }
 
-    private void drawProfileCard(GuiGraphics graphics, UiLayoutRect card, String profileName) {
-        boolean defaultProfile = profileName == null || profileName.isBlank();
-        UiRenderCompat.fillPanel(graphics, card.x(), card.y(), card.width(), card.height(),
-                defaultProfile ? 0xCC233947 : 0xAA22313D);
-
-        Component badge = defaultProfile
-                ? Component.translatable("screen.player2npc.ui.profiles.active")
-                : Component.literal(profilePatronTier);
-        int badgeWidth = badge.getString().isBlank() ? 0 : Math.min(font.width(badge), card.width() / 3);
-        int titleRight = card.right() - 8 - (badgeWidth > 0 ? badgeWidth + 10 : 0);
-        drawClampedText(graphics, profileDisplayName(profileName),
-                card.x() + 8, card.y() + 8,
-                Math.max(30, titleRight - card.x() - 8), Player2NpcUiTheme.TEXT);
-
-        if (badgeWidth > 0) {
-            int badgeX = card.right() - badgeWidth - 10;
-            graphics.fill(badgeX - 2, card.y() + 5, card.right() - 6, card.y() + 17,
-                    Player2NpcUiTheme.PANEL_BORDER);
-            drawClampedText(graphics, badge, badgeX, card.y() + 7, badgeWidth,
-                    defaultProfile ? Player2NpcUiTheme.GOOD : Player2NpcUiTheme.ACCENT);
+    private List<AiModelsRow> aiModelsRows(Map<String, String> fields) {
+        ArrayList<AiModelsRow> rows = new ArrayList<>();
+        rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.lead")
+                .withStyle(ChatFormatting.BOLD), Player2NpcUiTheme.TEXT, 7));
+        String[] features = {"chat_and_personality", "doing_tasks", "planning_tasks", "summaries_and_labels",
+                "long_term_memory", "finding_actions", "mod_knowledge"};
+        for (String feature : features) {
+            String key = "screen.player2npc.ui.ai_models.feature." + feature;
+            rows.add(new AiModelsRow(Component.translatable(key + ".name").withStyle(ChatFormatting.BOLD),
+                    Player2NpcUiTheme.TEXT, 0));
+            rows.add(new AiModelsRow(Component.translatable(key + ".description"),
+                    Player2NpcUiTheme.TEXT_MUTED, 4));
         }
-
-        drawParagraph(graphics,
-                defaultProfile
-                        ? "screen.player2npc.ui.profiles.default_description"
-                        : "screen.player2npc.ui.profiles.named_description",
-                card.x() + 8, card.y() + 27, card.width() - 16,
-                Player2NpcUiTheme.TEXT_MUTED, card.height() - 34);
-    }
-
-    private void drawProfileStatus(GuiGraphics graphics, UiLayoutRect viewport) {
-        UiLayoutRect status = profilesStatusRect(viewport);
-        UiRenderCompat.fillPanel(graphics, status.x(), status.y(), status.width(), status.height(),
-                0xAA22313D);
-        drawClampedText(graphics,
-                Component.translatable(profilesStatusTitleKey()).withStyle(ChatFormatting.BOLD),
-                status.x() + 8, status.y() + 8, status.width() - 16,
-                profileDiscoveryState == ProfileDiscoveryState.FAILED
-                        ? Player2NpcUiTheme.BAD : Player2NpcUiTheme.WARN);
-        drawParagraph(graphics, profilesStatusBodyKey(), status.x() + 8, status.y() + 25,
-                status.width() - 16, Player2NpcUiTheme.TEXT_MUTED,
-                profilesStatusBodyHeight(viewport));
-    }
-
-    private void drawProfileSettings(GuiGraphics graphics, UiLayoutRect viewport,
-                                     Map<String, String> fields) {
-        boolean canManage = Boolean.parseBoolean(fields.getOrDefault("canManage", "false"));
-
-        UiLayoutRect behavior = profilesBehaviorRect(viewport);
-        UiRenderCompat.fillPanel(graphics, behavior.x(), behavior.y(), behavior.width(), behavior.height(),
-                0xAA22313D);
-        drawClampedText(graphics,
-                Component.translatable("screen.player2npc.ui.profiles.soft_limit.title")
-                        .withStyle(ChatFormatting.BOLD),
-                behavior.x() + 8, behavior.y() + 7,
-                Math.max(40, behavior.width() - 16), Player2NpcUiTheme.TEXT);
-        drawParagraph(graphics, "screen.player2npc.ui.profiles.soft_limit.description",
-                behavior.x() + 8, behavior.y() + 22, behavior.width() - 16,
-                Player2NpcUiTheme.TEXT_MUTED, profilesBehaviorDescriptionHeight(viewport));
-        if (!canManage) {
-            int operatorY = behavior.y() + 22 + profilesBehaviorDescriptionHeight(viewport) + 4;
-            drawParagraph(graphics, "screen.player2npc.ui.profiles.operator_only",
-                    behavior.x() + 8, operatorY, behavior.width() - 16,
-                    Player2NpcUiTheme.WARN, profilesOperatorNoteHeight(viewport));
+        for (int i = 1; i <= 4; i++) {
+            rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.note." + i),
+                    Player2NpcUiTheme.TEXT_MUTED, 3));
         }
-
-        UiLayoutRect fallback = profilesFallbackRect(viewport);
-        UiRenderCompat.fillPanel(graphics, fallback.x(), fallback.y(), fallback.width(), fallback.height(),
-                0xAA22313D);
-        drawClampedText(graphics,
-                Component.translatable("screen.player2npc.ui.profiles.fallback.title")
-                        .withStyle(ChatFormatting.BOLD),
-                fallback.x() + 8, fallback.y() + 7,
-                fallback.width() - 16, Player2NpcUiTheme.TEXT);
-        String fallbackDescriptionKey = profilesFallbackDescriptionKey();
-        drawParagraph(graphics,
-                fallbackDescriptionKey,
-                fallback.x() + 8, fallback.y() + 22,
-                profilesFallbackDescriptionWidth(viewport),
-                "screen.player2npc.ui.profiles.fallback.description".equals(
-                        fallbackDescriptionKey)
-                        ? Player2NpcUiTheme.TEXT_MUTED : Player2NpcUiTheme.BAD,
-                profilesFallbackDescriptionHeight(viewport));
+        if (!fields.isEmpty()) {
+            Component activeName = Boolean.parseBoolean(fields.getOrDefault("activePresetNameKey", "false"))
+                    ? Component.translatable(fields.get("activePresetName"))
+                    : Component.literal(fields.getOrDefault("activePresetName", ""));
+            rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.active_preset",
+                    activeName, Component.translatable("screen.player2npc.ui.ai_models.status.source."
+                            + fields.getOrDefault("presetSource", "server_default"))), Player2NpcUiTheme.TEXT, 2));
+            if (Boolean.parseBoolean(fields.getOrDefault("presetMissing", "false"))) {
+                rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.preset_missing",
+                        fields.getOrDefault("requestedPreset", "")), Player2NpcUiTheme.WARN, 2));
+            }
+            rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.surge",
+                    Component.translatable("screen.player2npc.ui.settings.option.owner.surgeRouting."
+                            + (Boolean.parseBoolean(fields.getOrDefault("surgeRouting", "true")) ? "true" : "false"))),
+                    Player2NpcUiTheme.TEXT, 2));
+            if ("owner_pays".equals(fields.get("payerExplanation"))) {
+                rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.owner_pays"),
+                        Player2NpcUiTheme.TEXT_MUTED, 2));
+            }
+            if (Boolean.parseBoolean(fields.getOrDefault("builtinDataUnavailable", "false"))) {
+                rows.add(new AiModelsRow(Component.translatable(
+                        "screen.player2npc.ui.ai_models.status.builtin_unavailable"), Player2NpcUiTheme.WARN, 2));
+            }
+            if (Boolean.parseBoolean(fields.getOrDefault("canManage", "false"))) {
+                rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.manager_presets",
+                        fields.getOrDefault("presetListIdentity", ""),
+                        fields.getOrDefault("loadedPresets", ""),
+                        fields.getOrDefault("skippedPresetFiles", "0")), Player2NpcUiTheme.TEXT_MUTED, 2));
+                String defaultName = fields.getOrDefault("defaultSuggestionPresetName", "");
+                Component defaultPresetName = Boolean.parseBoolean(fields.getOrDefault("defaultSuggestionPresetNameKey", "false"))
+                        ? Component.translatable(defaultName) : Component.literal(defaultName);
+                rows.add(new AiModelsRow(Component.translatable(
+                        "screen.player2npc.ui.ai_models.status.manager_default", defaultPresetName),
+                        Player2NpcUiTheme.TEXT_MUTED, 2));
+                rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.schedule."
+                        + fields.getOrDefault("surgeScheduleSource", "absent")), Player2NpcUiTheme.TEXT_MUTED, 2));
+            }
+        }
+        return List.copyOf(rows);
     }
 
-    private void drawProfileRouting(GuiGraphics graphics, UiLayoutRect routing) {
-        UiRenderCompat.fillPanel(graphics, routing.x(), routing.y(), routing.width(), routing.height(),
-                0x8822313D);
-        drawClampedText(graphics,
-                Component.translatable("screen.player2npc.ui.profiles.routing.title")
-                        .withStyle(ChatFormatting.BOLD),
-                routing.x() + 8, routing.y() + 6, routing.width() - 16,
-                Player2NpcUiTheme.ACCENT);
-        drawParagraph(graphics, "screen.player2npc.ui.profiles.routing.body",
-                routing.x() + 8, routing.y() + 20, routing.width() - 16,
-                Player2NpcUiTheme.TEXT_MUTED,
-                profileWrappedHeight("screen.player2npc.ui.profiles.routing.body",
-                        routing.width() - 16, 16));
+    private int drawAiModelsParagraph(GuiGraphics graphics, Component text, UiLayoutRect viewport, int y, int color) {
+        for (FormattedCharSequence line : font.split(text, Math.max(24, viewport.width() - 20))) {
+            graphics.drawString(font, line, viewport.x() + 4, y, color, false);
+            y += font.lineHeight;
+        }
+        return y;
     }
-
 
     private void renderUnavailable(GuiGraphics graphics, String titleKey) {
         UiLayoutRect c = content().inset(14);
@@ -4264,25 +3589,26 @@ public class Player2NpcHubScreen extends Screen {
         return true;
     }
 
-
-    private boolean scrollProfilesPane(double mouseX, double mouseY, double delta) {
-        if (selectedTab != Player2NpcTab.PROFILES_MODELS) {
-            return false;
+    private boolean scrollAiModelsPane(double mouseX, double mouseY, double delta) {
+        if (selectedTab != Player2NpcTab.PROFILES_MODELS) return false;
+        UiLayoutRect panel = content().inset(14);
+        UiLayoutRect viewport = new UiLayoutRect(panel.x(), panel.y() + 30,
+                panel.width(), Math.max(0, panel.height() - 30));
+        if (!isInside(viewport, mouseX, mouseY)) return false;
+        Map<String, String> fields = snapshots.getOrDefault(Player2NpcTab.PROFILES_MODELS, Map.of());
+        int textWidth = Math.max(24, viewport.width() - 20);
+        int contentHeight = 4;
+        for (AiModelsRow row : aiModelsRows(fields)) {
+            contentHeight += Math.max(1, font.split(row.text(), textWidth).size()) * font.lineHeight
+                    + row.gapAfter();
         }
-        UiLayoutRect viewport = profilesViewport(content().inset(14));
-        if (!isInside(viewport, mouseX, mouseY)) {
-            return false;
-        }
-        int maxScroll = profilesScrollMax(viewport);
-        if (maxScroll <= 0) {
-            return false;
-        }
-        int step = (int) Math.round(delta * PROFILES_SCROLL_WHEEL_STEP);
-        if (step == 0) {
-            step = delta > 0.0D ? 1 : -1;
-        }
-        profilesScroll = clampInt(profilesScroll - step, 0, maxScroll);
-        rebuildHubWidgets();
+        int maxScroll = Math.max(0, contentHeight - viewport.height());
+        if (maxScroll <= 0) return false;
+        int step = (int) Math.round(delta * 22.0D);
+        if (step == 0) step = delta > 0.0D ? 1 : -1;
+        int next = clampInt(aiModelsScroll - step, 0, maxScroll);
+        if (next == aiModelsScroll) return false;
+        aiModelsScroll = next;
         return true;
     }
 
@@ -4498,46 +3824,6 @@ public class Player2NpcHubScreen extends Screen {
     }
 
 
-    private boolean beginProfilesScrollbarDrag(double mouseX, double mouseY) {
-        if (selectedTab != Player2NpcTab.PROFILES_MODELS) {
-            return false;
-        }
-        UiLayoutRect viewport = profilesViewport(content().inset(14));
-        int maxScroll = profilesScrollMax(viewport);
-        if (maxScroll <= 0) {
-            return false;
-        }
-        UiLayoutRect track = profilesScrollbarTrack(viewport);
-        if (!isInside(track, mouseX, mouseY)) {
-            return false;
-        }
-        UiLayoutRect thumb = profilesScrollbarThumb(viewport);
-        draggingProfilesScrollbar = true;
-        profilesScrollbarGrabOffset = isInside(thumb, mouseX, mouseY)
-                ? (int) Math.round(mouseY - thumb.y())
-                : thumb.height() / 2;
-        updateProfilesScrollFromThumb(mouseY);
-        return true;
-    }
-
-    private void updateProfilesScrollFromThumb(double mouseY) {
-        UiLayoutRect viewport = profilesViewport(content().inset(14));
-        UiLayoutRect track = profilesScrollbarTrack(viewport);
-        int maxScroll = profilesScrollMax(viewport);
-        if (maxScroll <= 0) {
-            profilesScroll = 0;
-            return;
-        }
-        int thumbHeight = profilesScrollbarThumb(viewport).height();
-        int thumbTravel = Math.max(1, track.height() - thumbHeight);
-        int thumbTop = clampInt((int) Math.round(mouseY) - profilesScrollbarGrabOffset,
-                track.y(), track.y() + thumbTravel);
-        profilesScroll = clampInt(
-                (int) Math.round((double) (thumbTop - track.y()) * maxScroll / thumbTravel), 0, maxScroll);
-        rebuildHubWidgets();
-    }
-
-
     private boolean beginCompanionScrollbarDrag(double mouseX, double mouseY) {
         if (selectedTab != Player2NpcTab.COMPANIONS || selectedCharacter != null) {
             return false;
@@ -4695,9 +3981,6 @@ public class Player2NpcHubScreen extends Screen {
         if (button == 0 && beginAiMemoryScrollbarDrag(mouseX, mouseY)) {
             return true;
         }
-        if (button == 0 && beginProfilesScrollbarDrag(mouseX, mouseY)) {
-            return true;
-        }
         if (button == 0 && beginCompanionDetailScrollbarDrag(mouseX, mouseY)) {
             return true;
         }
@@ -4766,10 +4049,6 @@ public class Player2NpcHubScreen extends Screen {
             updateAiMemoryScrollFromThumb(mouseY);
             return true;
         }
-        if (button == 0 && draggingProfilesScrollbar) {
-            updateProfilesScrollFromThumb(mouseY);
-            return true;
-        }
         if (button == 0 && draggingCompanionDetailScrollbar) {
             updateCompanionDetailScrollFromThumb(mouseY);
             return true;
@@ -4818,10 +4097,6 @@ public class Player2NpcHubScreen extends Screen {
         }
         if (button == 0 && draggingAiMemoryScrollbar) {
             draggingAiMemoryScrollbar = false;
-            return true;
-        }
-        if (button == 0 && draggingProfilesScrollbar) {
-            draggingProfilesScrollbar = false;
             return true;
         }
         if (button == 0 && draggingCompanionDetailScrollbar) {
@@ -4874,7 +4149,7 @@ public class Player2NpcHubScreen extends Screen {
         if (scrollAiMemoryPane(mouseX, mouseY, scrollY)) {
             return true;
         }
-        if (scrollProfilesPane(mouseX, mouseY, scrollY)) {
+        if (scrollAiModelsPane(mouseX, mouseY, scrollY)) {
             return true;
         }
         if (scrollCompanionDetail(mouseX, mouseY, scrollY)) {

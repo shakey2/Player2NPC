@@ -3,7 +3,6 @@
   "key.player2npc.stt_toggle": "Alternar entrada de voz (STT)",
   "key.player2npc.tts_toggle": "Alternar texto para voz (TTS)",
   "category.player2npc.keys": "Player2NPC",
-
   "screen.player2npc.stt_consent.title": "Ativar entrada de voz (STT)?",
   "screen.player2npc.stt_consent.line1": "Enquanto estiver pressionada, a tecla STT inicia o reconhecimento de voz no aplicativo Player2.",
   "screen.player2npc.stt_consent.line2": "O aplicativo Player2 usa seu microfone para conversão de voz em texto enquanto a tecla estiver pressionada.",
@@ -16,50 +15,41 @@
   "screen.player2npc.stt_consent.revoke": "Revogar consentimento",
   "screen.player2npc.stt_consent.close": "Fechar",
   "screen.player2npc.stt_consent.revoked_msg": "Entrada de voz (STT) desativada. O consentimento foi revogado.",
-
   "screen.player2npc.stt_settings.title": "Ajustes de entrada de voz (STT)",
   "screen.player2npc.stt_settings.status_on": "A entrada de voz está ativada.",
   "screen.player2npc.stt_settings.revoke_hint": "Revogar o consentimento desativa o STT e remove sua adesão.",
   "screen.player2npc.stt_settings.revoke_hint2": "Você pode reativá-la segurando a tecla STT novamente.",
-
   "screen.player2npc.character_selection.voice_settings": "Ajustes de voz",
   "screen.player2npc.character_selection.title": "Personagens disponíveis",
   "screen.player2npc.character_selection.reauthenticate": "Reautenticar",
   "screen.player2npc.character_selection.loading": "Carregando...",
-
   "screen.player2npc.character_detail.title": "Detalhes do personagem",
   "screen.player2npc.character_detail.summon": "Invocar",
   "screen.player2npc.character_detail.despawn": "Dispensar",
   "screen.player2npc.character_detail.back": "Voltar",
-
   "message.player2npc.welcome.greeting": "Bem-vindo(a) ao Player2NPC!",
   "message.player2npc.welcome.spawn_hint": "Para invocar um companheiro, pressione H. (Certifique-se de ter pelo menos um personagem selecionado em player2.game)",
   "message.player2npc.welcome.tts_hint": "Para ativar/desativar a conversão de texto em voz (TTS), pressione %1$s",
   "message.player2npc.tts.enabled": "TTS ativado",
   "message.player2npc.tts.disabled": "TTS desativado",
-
   "message.player2npc.companion.died_permadeath": "Seu companheiro %s morreu permanentemente (hardcore). Ele não pode mais ser invocado neste mundo.",
   "message.player2npc.companion.died_no_respawn": "Seu companheiro %s morreu. O reaparecimento automático está desativado — use o menu do companheiro / invoque-o para trazê-lo de volta.",
   "message.player2npc.companion.died": "Seu companheiro %s morreu!",
   "message.player2npc.companion.respawned_near": "Ele reapareceu perto de você!",
-
   "message.player2npc.spawn.denied_permadeath": "O companheiro %s morreu permanentemente neste mundo e não pode mais ser invocado.",
   "message.player2npc.spawn.denied_active_limit": "Não é possível invocar o companheiro: limite do servidor de %s companheiros ativos atingido.",
   "message.player2npc.spawn.denied_storage_limit": "Não é possível invocar o companheiro: limite de armazenamento de personagens do servidor (%s ids) atingido para novos personagens.",
   "message.player2npc.spawn.skipped_permadeath": "O companheiro %s não foi invocado — ele morreu permanentemente neste mundo.",
-
   "command.player2npc.botwhitelist.list_empty": "Sua whitelist de bots está vazia.",
   "command.player2npc.botwhitelist.list_header": "Sua whitelist de bots (%s entradas):",
   "command.player2npc.botwhitelist.no_match": "Nenhuma entrada correspondente na whitelist.",
   "command.player2npc.botwhitelist.added": "Entrada adicionada à whitelist.",
   "command.player2npc.botwhitelist.removed": "Entrada removida da whitelist.",
-
   "command.player2npc.botblacklist.list_empty": "Sua blacklist de bots está vazia.",
   "command.player2npc.botblacklist.list_header": "Sua blacklist de bots (%s entradas):",
   "command.player2npc.botblacklist.no_match": "Nenhuma entrada correspondente na blacklist.",
   "command.player2npc.botblacklist.added": "Entrada adicionada à blacklist.",
   "command.player2npc.botblacklist.removed": "Entrada removida da blacklist.",
-
   "command.player2npc.botlist.missing_username": "Nome de usuário ausente.",
   "command.player2npc.botlist.missing_username_or_character": "Nome de usuário ou personagem ausente.",
   "command.player2npc.botlist.uuid_resolve_fail_detailed": "Não foi possível resolver o UUID do jogador para '%s'. Ele precisa estar online, estar no cache de perfis, ou já ter entrado neste mundo antes (server_username_uuid_cache.json).",
@@ -72,10 +62,8 @@
   "command.player2npc.botlist.entry_by_id": "- %s (personagem: id=%s)",
   "command.player2npc.botlist.entry_by_name": "- %s (personagem: nome=%s)",
   "command.player2npc.botlist.entry_by_id_and_name": "- %s (personagem: id=%s, nome=%s)",
-
   "command.player2npc.common.missing_username": "Nome de usuário ausente.",
   "command.player2npc.common.save_failed": "Falha ao salvar: %s",
-
   "command.player2npc.userwhitelist.list_empty": "Sua whitelist de usuários está vazia.",
   "command.player2npc.userwhitelist.list_header": "Sua whitelist de usuários (%s):",
   "command.player2npc.userwhitelist.entry": "- %s",
@@ -83,7 +71,6 @@
   "command.player2npc.userwhitelist.add_success": "Adicionado à whitelist de usuários.",
   "command.player2npc.userwhitelist.remove_not_found": "Nenhuma entrada correspondente na whitelist de usuários.",
   "command.player2npc.userwhitelist.remove_success": "Removido da whitelist de usuários.",
-
   "command.player2npc.userblacklist.list_empty": "Sua blacklist de usuários está vazia.",
   "command.player2npc.userblacklist.list_header": "Sua blacklist de usuários (%s):",
   "command.player2npc.userblacklist.entry": "- %s",
@@ -91,7 +78,6 @@
   "command.player2npc.userblacklist.add_success": "Adicionado à blacklist de usuários.",
   "command.player2npc.userblacklist.remove_not_found": "Nenhuma entrada correspondente na blacklist de usuários.",
   "command.player2npc.userblacklist.remove_success": "Removido da blacklist de usuários.",
-
   "command.player2npc.user_settings.show.user_list_mode_label": "userListMode: ",
   "command.player2npc.user_settings.show.bot_list_mode_label": "botListMode: ",
   "command.player2npc.user_settings.show.auto_equip_label": "autoEquipArmor (equipar automaticamente armadura + arma): ",
@@ -120,7 +106,6 @@
   "command.player2npc.user_settings.bot_permadeath_set_player": "bot-permadeath definido como %s (sua configuração por jogador)",
   "command.player2npc.user_settings.server_override_set_on": "server-override definido como ATIVADO (a configuração do servidor prevalece)",
   "command.player2npc.user_settings.server_override_set_off": "server-override definido como DESATIVADO (a configuração por jogador se aplica em servidores dedicados)",
-
   "command.player2npc.storage.error.missing_id": "ID do personagem ausente.",
   "command.player2npc.storage.delete_self.success_all": "Todos os dados de personagem armazenados para você foram excluídos.",
   "command.player2npc.storage.delete.error_io": "Falha ao excluir: %s",
@@ -135,7 +120,6 @@
   "command.player2npc.storage.list.header_disk": "  Disco total (proprietários/%s): ",
   "command.player2npc.storage.list.row": "%1$s | %2$s | %3$s | %4$s",
   "command.player2npc.storage.list.empty": "(nenhuma pasta de personagem)",
-
   "command.player2npc.budget.soft.disabled": "Limite flexível de chamadas de IA desativado.",
   "command.player2npc.budget.soft.set": "Limite flexível definido como %s chamadas por janela.",
   "command.player2npc.budget.hard.disabled": "Limite rígido de chamadas de IA desativado.",
@@ -162,14 +146,12 @@
   "command.player2npc.budget.status.label_patron_tier": "Nível de apoiador: ",
   "command.player2npc.budget.status.label_joules": "Joules: ",
   "command.player2npc.budget.status.joules_unfetched": "ainda não obtido (será atualizado na próxima chamada de IA)",
-
   "help.player2npc.index_header": "Comandos do Player2NPC — use /player2npc help <command> para mais detalhes",
   "help.player2npc.index_empty": "Nenhum comando disponível para você aqui.",
   "help.player2npc.unknown": "Subcomando desconhecido. Tente /player2npc help para ver a lista de comandos.",
   "help.player2npc.help.short": "Mostra esta lista de comandos, ou os detalhes de um comando específico.",
   "help.player2npc.help.arg.command": "Um caminho de comando para mostrar ajuda detalhada.",
   "help.player2npc.help.arg.page": "O número da página a mostrar.",
-
   "help.player2npc.storage-delete-id.short": "Exclui um dos seus personagens companheiros salvos pelo id.",
   "help.player2npc.storage-delete-id.arg.id": "O id exato do personagem (nome da pasta) a excluir.",
   "help.player2npc.storage-delete-name.short": "Exclui um dos seus personagens companheiros salvos pelo nome completo.",
@@ -177,7 +159,6 @@
   "help.player2npc.storage-delete-short.short": "Exclui um dos seus personagens companheiros salvos pelo nome curto.",
   "help.player2npc.storage-delete-short.arg.short": "O nome curto do personagem; deve corresponder exatamente a um personagem salvo.",
   "help.player2npc.storage-delete-all.short": "Exclui todos os dados salvos dos seus personagens companheiros.",
-
   "help.player2npc.storage-op-delete-id-player.short": "Operador: exclui o personagem armazenado de outro jogador pelo id.",
   "help.player2npc.storage-op-delete-id-player.arg.id": "O id exato do personagem a ser excluído do jogador-alvo.",
   "help.player2npc.storage-op-delete-id-player.arg.targets": "O jogador dono do personagem armazenado que será excluído.",
@@ -193,7 +174,6 @@
   "help.player2npc.storage-op-list-player.arg.targets": "O jogador dono dos personagens armazenados que serão listados.",
   "help.player2npc.storage-op-list-uuid.short": "Operador: lista os personagens armazenados de um UUID de jogador.",
   "help.player2npc.storage-op-list-uuid.arg.uuid": "O UUID do dono, para jogadores offline que não estão no cache de perfis.",
-
   "help.player2npc.botblacklist-list.short": "Lista as entradas da sua blacklist de bots.",
   "help.player2npc.botblacklist-add.short": "Bloqueia os companheiros de outro jogador de interagir com você.",
   "help.player2npc.botblacklist-add.arg.username": "O nome de usuário do jogador dono cujos companheiros serão bloqueados.",
@@ -201,7 +181,6 @@
   "help.player2npc.botblacklist-remove.short": "Remove uma entrada da sua blacklist de bots.",
   "help.player2npc.botblacklist-remove.arg.username": "O nome de usuário do jogador dono a ser desbloqueado.",
   "help.player2npc.botblacklist-remove.arg.character": "Opcional: o id ou nome do personagem específico a ser desbloqueado; omita para a entrada de todos os companheiros.",
-
   "help.player2npc.botwhitelist-list.short": "Lista as entradas da sua whitelist de bots.",
   "help.player2npc.botwhitelist-add.short": "Permite que apenas os companheiros dos jogadores listados interajam com você.",
   "help.player2npc.botwhitelist-add.arg.username": "O nome de usuário do jogador dono cujos companheiros são permitidos.",
@@ -209,19 +188,16 @@
   "help.player2npc.botwhitelist-remove.short": "Remove uma entrada da sua whitelist de bots.",
   "help.player2npc.botwhitelist-remove.arg.username": "O nome de usuário do jogador dono a ser removido da whitelist.",
   "help.player2npc.botwhitelist-remove.arg.character": "Opcional: o id ou nome do personagem específico a ser removido; omita para a entrada de todos os companheiros.",
-
   "help.player2npc.userblacklist-list.short": "Lista os usuários na sua blacklist.",
   "help.player2npc.userblacklist-add.short": "Bloqueia a conta de um jogador de interagir com seus companheiros.",
   "help.player2npc.userblacklist-add.arg.username": "O nome de usuário a ser adicionado à sua blacklist de usuários.",
   "help.player2npc.userblacklist-remove.short": "Remove um jogador da sua blacklist de usuários.",
   "help.player2npc.userblacklist-remove.arg.username": "O nome de usuário a ser removido da sua blacklist de usuários.",
-
   "help.player2npc.userwhitelist-list.short": "Lista os usuários na sua whitelist.",
   "help.player2npc.userwhitelist-add.short": "Permite que apenas as contas dos jogadores listados interajam com seus companheiros.",
   "help.player2npc.userwhitelist-add.arg.username": "O nome de usuário a ser adicionado à sua whitelist de usuários.",
   "help.player2npc.userwhitelist-remove.short": "Remove um jogador da sua whitelist de usuários.",
   "help.player2npc.userwhitelist-remove.arg.username": "O nome de usuário a ser removido da sua whitelist de usuários.",
-
   "help.player2npc.user-settings-show.short": "Mostra os ajustes de usuário atuais do seu companheiro e a origem deles.",
   "help.player2npc.user-settings-auto-equip-on.short": "Ativa a equipagem automática de armaduras e armas para seus companheiros.",
   "help.player2npc.user-settings-auto-equip-off.short": "Desativa a equipagem automática de armaduras e armas para seus companheiros.",
@@ -239,7 +215,6 @@
   "help.player2npc.user-settings-bot-permadeath-off.perm": "Em um servidor dedicado com a substituição do servidor (server-override) ativada, isso é exclusivo para operadores; caso contrário, qualquer jogador pode definir essa configuração.",
   "help.player2npc.user-settings-server-override-on.short": "Operador: faz a configuração do servidor substituir as configurações de ciclo de vida de todos os jogadores.",
   "help.player2npc.user-settings-server-override-off.short": "Operador: permite que as configurações de ciclo de vida de cada jogador sejam aplicadas em servidores dedicados.",
-
   "help.player2npc.budget-soft.short": "Define o limite flexível (soft) de chamadas de IA por janela (avisa quando atingido).",
   "help.player2npc.budget-soft.arg.calls": "Chamadas permitidas antes de um aviso do limite flexível (soft); 0 desativa o limite flexível (soft).",
   "help.player2npc.budget-hard.short": "Define o limite rígido (hard) de chamadas de IA por janela (bloqueia quando atingido).",
@@ -253,10 +228,7 @@
   "help.player2npc.budget-joules_refresh.short": "Define a frequência de atualização do saldo de Joules em cache.",
   "help.player2npc.budget-joules_refresh.arg.seconds": "Intervalo de atualização em segundos (60-86400).",
   "help.player2npc.budget-reset.short": "Reinicia sua janela de orçamento e o saldo de Joules em cache.",
-  "help.player2npc.budget-status.short": "Mostra os limites e o uso atuais do seu orçamento."
-,
-
-
+  "help.player2npc.budget-status.short": "Mostra os limites e o uso atuais do seu orçamento.",
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "Primeiros passos",
   "screen.player2npc.ui.tab.search": "Pesquisar",
@@ -271,7 +243,6 @@
   "screen.player2npc.ui.tab.access_lists": "Listas de acesso",
   "screen.player2npc.ui.tab.mod_intelligence": "Inteligência de mods",
   "screen.player2npc.ui.tab.ai_memory": "IA e memória",
-  "screen.player2npc.ui.tab.profiles_models": "Perfis e modelos",
   "screen.player2npc.ui.action.refresh": "Atualizar",
   "screen.player2npc.ui.action.authorize_mod": "Autorizar mod",
   "screen.player2npc.ui.action.player2_discord": "Discord do Player2",
@@ -463,35 +434,6 @@
   "screen.player2npc.ui.ai_memory.control.narration": "%1$s: %2$s",
   "screen.player2npc.ui.ai_memory.footer": "As alterações são aplicadas em tempo real — não são necessários arquivos de configuração nem comandos de chat",
   "screen.player2npc.ui.ai_memory.source": "server_player2.json",
-  "screen.player2npc.ui.profiles.title": "Perfis e modelos",
-  "screen.player2npc.ui.profiles.body": "Perfis nomeados são um recurso exclusivo do Patron — gerenciados pelo aplicativo Player2.",
-  "screen.player2npc.ui.profiles.loading.title": "Carregando perfis",
-  "screen.player2npc.ui.profiles.loading.body": "Verificando sua conexão com o Player2 e o acesso aos perfis...",
-  "screen.player2npc.ui.profiles.auth_required.title": "Conectar ao Player2",
-  "screen.player2npc.ui.profiles.auth_required.body": "Autorize o Player2NPC e atualize para carregar os perfis.",
-  "screen.player2npc.ui.profiles.load_failed.title": "Perfis indisponíveis",
-  "screen.player2npc.ui.profiles.load_failed.body": "Não foi possível carregar os perfis do Player2. Verifique o aplicativo e tente Atualizar.",
-  "screen.player2npc.ui.profiles.patron_required.title": "Perfil Patron indisponível",
-  "screen.player2npc.ui.profiles.patron_required.body": "É necessário um plano Patron do Player2 para usar um perfil nomeado.",
-  "screen.player2npc.ui.profiles.second_profile_required.title": "Criar um segundo perfil",
-  "screen.player2npc.ui.profiles.second_profile_required.body": "Crie um perfil nomeado no aplicativo Player2 e atualize este painel.",
-  "screen.player2npc.ui.profiles.default_name": "Padrão",
-  "screen.player2npc.ui.profiles.active": "Ativo",
-  "screen.player2npc.ui.profiles.default_description": "Usado para chamadas leves e como fallback seguro quando o roteamento por perfil nomeado não está disponível.",
-  "screen.player2npc.ui.profiles.named_description": "Usado para chamadas elegíveis de planejamento e decisão; seu modelo é gerenciado no aplicativo Player2.",
-  "screen.player2npc.ui.profiles.soft_limit.title": "Comportamento do limite flexível",
-  "screen.player2npc.ui.profiles.soft_limit.description": "A parada rígida bloqueia novas chamadas; a redução usa o perfil alternativo selecionado.",
-  "screen.player2npc.ui.profiles.hard_stop": "Parada rígida",
-  "screen.player2npc.ui.profiles.step_down": "Reduzir perfil",
-  "screen.player2npc.ui.profiles.fallback.title": "Perfil alternativo",
-  "screen.player2npc.ui.profiles.fallback.description": "Perfil usado após um limite flexível; Padrão ignora o roteamento por perfis nomeados.",
-  "screen.player2npc.ui.profiles.fallback_unavailable": "O perfil nomeado salvo não está disponível para esta conta do Player2. Selecione Padrão ou outro perfil.",
-  "screen.player2npc.ui.profiles.routing.title": "Roteamento automático",
-  "screen.player2npc.ui.profiles.routing.body": "Tarefas elegíveis podem ser roteadas automaticamente entre Padrão e o perfil nomeado. O Player2 gerencia os modelos; esta API não expõe a lista de modelos.",
-  "screen.player2npc.ui.profiles.operator_only": "Somente um administrador do servidor ou o proprietário do mundo solo pode alterar as configurações alternativas.",
-  "screen.player2npc.ui.profiles.unsupported_proxy": "A troca de perfil nomeado não está disponível no modo proxy de cliente dedicado; Padrão continua funcionando.",
-  "screen.player2npc.ui.profiles.footer": "As alterações do perfil alternativo do servidor são aplicadas em tempo real — não é necessário reiniciar.",
-  "screen.player2npc.ui.profiles.source": "server_player2.json",
   "screen.player2npc.ui.advanced.unavailable": "Este painel é somente leitura por enquanto. Os controles que gastariam Joules, reconstruiriam índices, editariam perfis ou alterariam a memória ficam desativados até existir um contrato de serviço seguro.",
   "screen.player2npc.ui.tab.automation_items": "Automação e itens",
   "screen.player2npc.ui.settings.section.general_limits": "Geral e limites",
@@ -837,11 +779,10 @@
   "message.player2npc.companion.restore_identity_conflict": "%s tem vários corpos recuperáveis, mas não é possível determinar qual inventário é o válido. Todos foram preservados para evitar que o inventário voltasse a uma versão anterior.",
   "message.player2npc.companion.owner_handoff_degraded": "A recuperação do companheiro após o seu reaparecimento foi adiada. O estado foi preservado, e uma nova tentativa de recuperação será feita automaticamente.",
   "message.player2npc.companion.noncanonical_death_quarantined": "Um corpo alternativo de %s morreu durante um conflito de inventário. O estado dele foi colocado em quarentena em vez de ser descartado.",
-  "message.player2npc.companion.noncanonical_death_quarantine_failed": "Um corpo alternativo de %s morreu durante um conflito de inventário, mas não foi possível salvar o registro da quarentena. O estado canônico não foi substituído."
-  ,
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "Um corpo alternativo de %s morreu durante um conflito de inventário, mas não foi possível salvar o registro da quarentena. O estado canônico não foi substituído.",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "Retornar companheiros ao local de desconexão",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "Explica a desconexão manual, o logout do proprietário e o desligamento normal do servidor; quando desativado, usa o retorno normal perto do proprietário.",
   "message.player2npc.companion.disconnect_return.capture_failed": "%s foi desconectado, mas não foi possível salvar seu local exato de retorno.",
   "message.player2npc.companion.disconnect_return.deferred_capture_failed": "O local da desconexão anterior de %s não estava disponível, então foi usado o comportamento normal de retorno.",
-"message.player2npc.companion.disconnect_return.fallback": "O local salvo de %s não estava disponível ou não era seguro, então o companheiro retornou para perto do proprietário."
+  "message.player2npc.companion.disconnect_return.fallback": "O local salvo de %s não estava disponível ou não era seguro, então o companheiro retornou para perto do proprietário."
 }
