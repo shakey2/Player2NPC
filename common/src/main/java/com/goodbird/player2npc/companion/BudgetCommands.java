@@ -9,12 +9,15 @@ import com.player2.playerengine.help.ArgNote;
 import com.player2.playerengine.help.HelpEntry;
 import com.player2.playerengine.help.HelpRegistry;
 import com.player2.playerengine.player2api.BudgetThresholdsResolver;
-import com.player2.playerengine.player2api.JoulesCache;
 import com.player2.playerengine.player2api.PlayerBudgetConfigHolder;
 import com.player2.playerengine.player2api.config.BudgetThresholds;
 import com.player2.playerengine.player2api.config.Player2ServerConfigHolder;
 import com.player2.playerengine.player2api.config.Player2ServerRuntimeConfig;
 import com.player2.playerengine.player2api.config.PlayerBudgetConfig;
+import com.player2.playerengine.player2api.routing.ModelSuggestionStore;
+import com.player2.playerengine.player2api.routing.ModelSuggestionResolver;
+import com.player2.playerengine.player2api.routing.SuggestionContext;
+import com.player2.playerengine.player2api.JoulesCache;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -314,6 +317,20 @@ public final class BudgetCommands {
                             .withStyle(ChatFormatting.GRAY)), false);
         }
 
+        OwnerUserSettingsStorage.RoutingSettings routing = OwnerUserSettingsStorage.loadRoutingSettings(
+                OwnerUserSettingsStorage.fileFor(server, player.getUUID()));
+        String requestedPreset = routing.suggestionPreset();
+        ModelSuggestionStore.SuggestionSnapshot presetSnapshot = ModelSuggestionStore.snapshot();
+        JoulesCache.JoulesSnapshot joules = snapOpt.orElse(null);
+        SuggestionContext suggestionContext = new SuggestionContext(player.getUUID(), player.getName().getString(),
+                Player2ServerConfigHolder.get().getPayerMode(), false, requestedPreset,
+                routing.surgeRouting(), routing.unreadable());
+        ModelSuggestionResolver.PresetSelection selection = ModelSuggestionResolver.selectPreset(
+                suggestionContext, presetSnapshot, Player2ServerConfigHolder.get().getDefaultSuggestionPreset());
+        if (selection != null) {
+            ctx.getSource().sendSuccess(() -> buildEffectivePresetLine(selection, presetSnapshot), false);
+        }
+
         return 1;
     }
 
@@ -321,5 +338,20 @@ public final class BudgetCommands {
         return val == 0
                 ? Component.translatable("command.player2npc.budget.limit_off")
                 : Component.literal(String.valueOf(val));
+    }
+
+    static Component buildEffectivePresetLine(ModelSuggestionResolver.PresetSelection selection,
+                                               ModelSuggestionStore.SuggestionSnapshot snapshot) {
+        String reason = selection.reason().name().toLowerCase(java.util.Locale.ROOT);
+        return Component.translatable("command.player2npc.budget.status.suggestions.effective",
+                Component.literal(selection.requestedId()), effectivePresetLabel(selection.usedId(), snapshot),
+                Component.translatable("command.player2npc.budget.status.suggestions.reason." + reason));
+    }
+
+    static Component effectivePresetLabel(String id, ModelSuggestionStore.SuggestionSnapshot snapshot) {
+        ModelSuggestionStore.PresetMenuEntry used = snapshot.menuEntries().stream()
+                .filter(preset -> preset.id().equals(id)).findFirst().orElse(null);
+        return used == null ? Component.literal(id)
+                : used.nameKey() != null ? Component.translatable(used.nameKey()) : Component.literal(used.name());
     }
 }

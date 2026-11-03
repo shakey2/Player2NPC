@@ -3,7 +3,6 @@
   "key.player2npc.stt_toggle": "Hidup/Matikan Ucapan-ke-Teks",
   "key.player2npc.tts_toggle": "Hidup/Matikan Teks-ke-Ucapan",
   "category.player2npc.keys": "Player2NPC",
-
   "screen.player2npc.stt_consent.title": "Aktifkan Input Suara (STT)?",
   "screen.player2npc.stt_consent.line1": "Saat ditahan, tombol STT memulai pengenalan suara di aplikasi Player2.",
   "screen.player2npc.stt_consent.line2": "Aplikasi Player2 menggunakan mikrofon Anda untuk ucapan-ke-teks selama tombol ditahan.",
@@ -16,50 +15,41 @@
   "screen.player2npc.stt_consent.revoke": "Cabut Izin",
   "screen.player2npc.stt_consent.close": "Tutup",
   "screen.player2npc.stt_consent.revoked_msg": "Input suara (STT) dinonaktifkan. Izin telah dicabut.",
-
   "screen.player2npc.stt_settings.title": "Pengaturan Input Suara (STT)",
   "screen.player2npc.stt_settings.status_on": "Input suara diaktifkan.",
   "screen.player2npc.stt_settings.revoke_hint": "Mencabut izin akan menonaktifkan STT dan menghapus izin Anda.",
   "screen.player2npc.stt_settings.revoke_hint2": "Anda dapat mengaktifkannya kembali dengan menahan tombol STT lagi.",
-
   "screen.player2npc.character_selection.voice_settings": "Pengaturan Suara",
   "screen.player2npc.character_selection.title": "Karakter yang Tersedia",
   "screen.player2npc.character_selection.reauthenticate": "Autentikasi Ulang",
   "screen.player2npc.character_selection.loading": "Memuat...",
-
   "screen.player2npc.character_detail.title": "Detail Karakter",
   "screen.player2npc.character_detail.summon": "Panggil",
   "screen.player2npc.character_detail.despawn": "Hilangkan",
   "screen.player2npc.character_detail.back": "Kembali",
-
   "message.player2npc.welcome.greeting": "Selamat datang di Player2NPC!",
   "message.player2npc.welcome.spawn_hint": "Untuk memanggil pendamping, tekan H. (Pastikan Anda memiliki setidaknya satu karakter yang dipilih di player2.game)",
   "message.player2npc.welcome.tts_hint": "Untuk mengaktifkan atau menonaktifkan text to speech (TTS), tekan %1$s",
   "message.player2npc.tts.enabled": "TTS diaktifkan",
   "message.player2npc.tts.disabled": "TTS dinonaktifkan",
-
   "message.player2npc.companion.died_permadeath": "Pendamping Anda %s telah mati secara permanen (hardcore). Pendamping ini tidak dapat lagi dipanggil di dunia ini.",
   "message.player2npc.companion.died_no_respawn": "Pendamping Anda %s mati. Bangkit otomatis nonaktif — gunakan menu pendamping / panggil dia untuk membawanya kembali.",
   "message.player2npc.companion.died": "Pendamping Anda %s mati!",
   "message.player2npc.companion.respawned_near": "Ia dibangkitkan kembali di dekat Anda!",
-
   "message.player2npc.spawn.denied_permadeath": "Pendamping %s telah mati secara permanen di dunia ini dan tidak dapat lagi dipanggil.",
   "message.player2npc.spawn.denied_active_limit": "Tidak dapat memanggil pendamping: telah mencapai batas server sebanyak %s pendamping aktif.",
   "message.player2npc.spawn.denied_storage_limit": "Tidak dapat memanggil pendamping: batas penyimpanan karakter server (%s id) telah tercapai untuk karakter baru.",
   "message.player2npc.spawn.skipped_permadeath": "Pendamping %s tidak dipanggil — ia telah mati secara permanen di dunia ini.",
-
   "command.player2npc.botwhitelist.list_empty": "Daftar putih bot Anda kosong.",
   "command.player2npc.botwhitelist.list_header": "Daftar putih bot Anda (%s entri):",
   "command.player2npc.botwhitelist.no_match": "Tidak ada entri daftar putih yang cocok.",
   "command.player2npc.botwhitelist.added": "Menambahkan entri daftar putih.",
   "command.player2npc.botwhitelist.removed": "Menghapus entri daftar putih.",
-
   "command.player2npc.botblacklist.list_empty": "Daftar hitam bot Anda kosong.",
   "command.player2npc.botblacklist.list_header": "Daftar hitam bot Anda (%s entri):",
   "command.player2npc.botblacklist.no_match": "Tidak ada entri daftar hitam yang cocok.",
   "command.player2npc.botblacklist.added": "Menambahkan entri daftar hitam.",
   "command.player2npc.botblacklist.removed": "Menghapus entri daftar hitam.",
-
   "command.player2npc.botlist.missing_username": "Nama pengguna tidak diisi.",
   "command.player2npc.botlist.missing_username_or_character": "Nama pengguna atau karakter tidak diisi.",
   "command.player2npc.botlist.uuid_resolve_fail_detailed": "Tidak dapat menentukan UUID pemain untuk '%s'. Pemain tersebut harus sedang online, berada dalam cache profil, atau pernah bergabung ke dunia ini sebelumnya (server_username_uuid_cache.json).",
@@ -72,10 +62,8 @@
   "command.player2npc.botlist.entry_by_id": "- %s (karakter: id=%s)",
   "command.player2npc.botlist.entry_by_name": "- %s (karakter: nama=%s)",
   "command.player2npc.botlist.entry_by_id_and_name": "- %s (karakter: id=%s, nama=%s)",
-
   "command.player2npc.common.missing_username": "Nama pengguna tidak diberikan.",
   "command.player2npc.common.save_failed": "Gagal menyimpan: %s",
-
   "command.player2npc.userwhitelist.list_empty": "Daftar putih pengguna Anda kosong.",
   "command.player2npc.userwhitelist.list_header": "Daftar putih pengguna Anda (%s):",
   "command.player2npc.userwhitelist.entry": "- %s",
@@ -83,7 +71,6 @@
   "command.player2npc.userwhitelist.add_success": "Ditambahkan ke daftar putih pengguna.",
   "command.player2npc.userwhitelist.remove_not_found": "Tidak ada entri daftar putih pengguna yang cocok.",
   "command.player2npc.userwhitelist.remove_success": "Dihapus dari daftar putih pengguna.",
-
   "command.player2npc.userblacklist.list_empty": "Daftar hitam pengguna Anda kosong.",
   "command.player2npc.userblacklist.list_header": "Daftar hitam pengguna Anda (%s):",
   "command.player2npc.userblacklist.entry": "- %s",
@@ -91,7 +78,6 @@
   "command.player2npc.userblacklist.add_success": "Ditambahkan ke daftar hitam pengguna.",
   "command.player2npc.userblacklist.remove_not_found": "Tidak ada entri daftar hitam pengguna yang cocok.",
   "command.player2npc.userblacklist.remove_success": "Dihapus dari daftar hitam pengguna.",
-
   "command.player2npc.user_settings.show.user_list_mode_label": "userListMode: ",
   "command.player2npc.user_settings.show.bot_list_mode_label": "botListMode: ",
   "command.player2npc.user_settings.show.auto_equip_label": "autoEquipArmor (zirah + senjata otomatis dikenakan): ",
@@ -120,7 +106,6 @@
   "command.player2npc.user_settings.bot_permadeath_set_player": "kematian permanen pendamping diatur ke %s (konfigurasi per-pemain Anda)",
   "command.player2npc.user_settings.server_override_set_on": "override server diatur ke AKTIF (konfigurasi server yang berlaku)",
   "command.player2npc.user_settings.server_override_set_off": "override server diatur ke NONAKTIF (konfigurasi per-pemain berlaku pada server khusus)",
-
   "command.player2npc.storage.error.missing_id": "ID karakter tidak diberikan.",
   "command.player2npc.storage.delete_self.success_all": "Semua data karakter tersimpan milik Anda telah dihapus.",
   "command.player2npc.storage.delete.error_io": "Penghapusan gagal: %s",
@@ -135,7 +120,6 @@
   "command.player2npc.storage.list.header_disk": "  Total disk (owners/%s): ",
   "command.player2npc.storage.list.row": "%1$s | %2$s | %3$s | %4$s",
   "command.player2npc.storage.list.empty": "(tidak ada folder karakter)",
-
   "command.player2npc.budget.soft.disabled": "Batas lunak panggilan AI dinonaktifkan.",
   "command.player2npc.budget.soft.set": "Batas lunak diatur ke %s panggilan per jendela.",
   "command.player2npc.budget.hard.disabled": "Batas keras panggilan AI dinonaktifkan.",
@@ -162,14 +146,12 @@
   "command.player2npc.budget.status.label_patron_tier": "Tingkat Patron: ",
   "command.player2npc.budget.status.label_joules": "Joule: ",
   "command.player2npc.budget.status.joules_unfetched": "belum diambil (akan diperbarui pada panggilan AI berikutnya)",
-
   "help.player2npc.index_header": "Perintah Player2NPC - gunakan /player2npc help <command> untuk detail",
   "help.player2npc.index_empty": "Tidak ada perintah yang tersedia untuk Anda di sini.",
   "help.player2npc.unknown": "Subperintah tidak dikenal. Coba /player2npc help untuk daftar perintah.",
   "help.player2npc.help.short": "Tampilkan daftar perintah ini, atau detail untuk satu perintah.",
   "help.player2npc.help.arg.command": "Jalur perintah untuk menampilkan bantuan detail.",
   "help.player2npc.help.arg.page": "Nomor halaman yang akan ditampilkan.",
-
   "help.player2npc.storage-delete-id.short": "Hapus salah satu karakter pendamping tersimpan Anda berdasarkan id-nya.",
   "help.player2npc.storage-delete-id.arg.id": "Id karakter yang tepat (nama folder) untuk dihapus.",
   "help.player2npc.storage-delete-name.short": "Hapus salah satu karakter pendamping tersimpan Anda berdasarkan nama lengkap.",
@@ -177,7 +159,6 @@
   "help.player2npc.storage-delete-short.short": "Hapus salah satu karakter pendamping tersimpan Anda berdasarkan nama pendek.",
   "help.player2npc.storage-delete-short.arg.short": "Nama pendek karakter; harus cocok dengan tepat satu karakter tersimpan.",
   "help.player2npc.storage-delete-all.short": "Hapus semua data karakter pendamping tersimpan Anda.",
-
   "help.player2npc.storage-op-delete-id-player.short": "Operator: hapus karakter tersimpan pemain lain berdasarkan ID.",
   "help.player2npc.storage-op-delete-id-player.arg.id": "ID karakter yang tepat untuk dihapus milik pemain target.",
   "help.player2npc.storage-op-delete-id-player.arg.targets": "Pemain pemilik yang karakter tersimpannya akan dihapus.",
@@ -193,7 +174,6 @@
   "help.player2npc.storage-op-list-player.arg.targets": "Pemain pemilik yang karakter tersimpannya akan ditampilkan.",
   "help.player2npc.storage-op-list-uuid.short": "Operator: tampilkan daftar karakter tersimpan untuk sebuah UUID pemain.",
   "help.player2npc.storage-op-list-uuid.arg.uuid": "UUID pemilik, untuk pemain offline yang tidak ada dalam cache profil.",
-
   "help.player2npc.botblacklist-list.short": "Tampilkan daftar entri blacklist bot Anda.",
   "help.player2npc.botblacklist-add.short": "Blokir pendamping milik pemain lain agar tidak dapat berinteraksi dengan Anda.",
   "help.player2npc.botblacklist-add.arg.username": "Nama pengguna pemain pemilik yang pendampingnya akan diblokir.",
@@ -201,7 +181,6 @@
   "help.player2npc.botblacklist-remove.short": "Hapus satu entri dari blacklist bot Anda.",
   "help.player2npc.botblacklist-remove.arg.username": "Nama pengguna pemain pemilik yang akan dibuka blokirnya.",
   "help.player2npc.botblacklist-remove.arg.character": "Opsional: id atau nama karakter tertentu yang akan dibuka blokirnya; kosongkan untuk entri semua pendamping.",
-
   "help.player2npc.botwhitelist-list.short": "Tampilkan entri daftar putih bot Anda.",
   "help.player2npc.botwhitelist-add.short": "Hanya izinkan pendamping milik pemain yang terdaftar untuk berinteraksi dengan Anda.",
   "help.player2npc.botwhitelist-add.arg.username": "Nama pengguna pemain pemilik yang pendampingnya diizinkan.",
@@ -209,19 +188,16 @@
   "help.player2npc.botwhitelist-remove.short": "Hapus entri dari daftar putih bot Anda.",
   "help.player2npc.botwhitelist-remove.arg.username": "Nama pengguna pemain pemilik yang akan dihapus dari daftar putih.",
   "help.player2npc.botwhitelist-remove.arg.character": "Opsional: id atau nama karakter tertentu yang akan dihapus; kosongkan untuk entri semua pendamping.",
-
   "help.player2npc.userblacklist-list.short": "Tampilkan pengguna dalam daftar hitam Anda.",
   "help.player2npc.userblacklist-add.short": "Blokir akun pemain dari pendamping Anda.",
   "help.player2npc.userblacklist-add.arg.username": "Nama pengguna yang akan ditambahkan ke daftar hitam pengguna Anda.",
   "help.player2npc.userblacklist-remove.short": "Hapus pemain dari daftar hitam pengguna Anda.",
   "help.player2npc.userblacklist-remove.arg.username": "Nama pengguna yang akan dihapus dari daftar hitam pengguna Anda.",
-
   "help.player2npc.userwhitelist-list.short": "Tampilkan pengguna dalam daftar putih Anda.",
   "help.player2npc.userwhitelist-add.short": "Hanya izinkan akun pemain yang terdaftar untuk berinteraksi dengan pendamping Anda.",
   "help.player2npc.userwhitelist-add.arg.username": "Nama pengguna yang akan ditambahkan ke daftar putih pengguna Anda.",
   "help.player2npc.userwhitelist-remove.short": "Hapus pemain dari daftar putih pengguna Anda.",
   "help.player2npc.userwhitelist-remove.arg.username": "Nama pengguna yang akan dihapus dari daftar putih pengguna Anda.",
-
   "help.player2npc.user-settings-show.short": "Tampilkan pengaturan pengguna pendamping Anda saat ini beserta sumbernya.",
   "help.player2npc.user-settings-auto-equip-on.short": "Aktifkan pemasangan otomatis baju besi dan senjata untuk kompanion Anda.",
   "help.player2npc.user-settings-auto-equip-off.short": "Nonaktifkan pemasangan otomatis baju besi dan senjata untuk kompanion Anda.",
@@ -239,7 +215,6 @@
   "help.player2npc.user-settings-bot-permadeath-off.perm": "Di server khusus dengan server-override diaktifkan, pengaturan ini hanya untuk operator; jika tidak, semua pemain dapat mengaturnya.",
   "help.player2npc.user-settings-server-override-on.short": "Operator: jadikan konfigurasi server menimpa pengaturan siklus hidup setiap pemain.",
   "help.player2npc.user-settings-server-override-off.short": "Operator: biarkan pengaturan siklus hidup masing-masing pemain berlaku di server khusus.",
-
   "help.player2npc.budget-soft.short": "Atur batas lunak panggilan AI per jendela waktu (memberi peringatan saat tercapai).",
   "help.player2npc.budget-soft.arg.calls": "Jumlah panggilan yang diizinkan sebelum peringatan lunak muncul; 0 menonaktifkan batas lunak.",
   "help.player2npc.budget-hard.short": "Atur batas keras panggilan AI per jendela waktu (memblokir saat tercapai).",
@@ -253,10 +228,7 @@
   "help.player2npc.budget-joules_refresh.short": "Atur seberapa sering saldo Joules tersimpan disegarkan.",
   "help.player2npc.budget-joules_refresh.arg.seconds": "Interval penyegaran dalam detik (60-86400).",
   "help.player2npc.budget-reset.short": "Atur ulang jendela anggaran dan saldo Joules tersimpan Anda.",
-  "help.player2npc.budget-status.short": "Tampilkan batas dan penggunaan anggaran Anda saat ini."
-,
-
-
+  "help.player2npc.budget-status.short": "Tampilkan batas dan penggunaan anggaran Anda saat ini.",
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "Memulai",
   "screen.player2npc.ui.tab.search": "Pencarian",
@@ -271,7 +243,6 @@
   "screen.player2npc.ui.tab.access_lists": "Daftar Akses",
   "screen.player2npc.ui.tab.mod_intelligence": "Kecerdasan Mod",
   "screen.player2npc.ui.tab.ai_memory": "AI & Memori",
-  "screen.player2npc.ui.tab.profiles_models": "Profil & Model",
   "screen.player2npc.ui.action.refresh": "Muat ulang",
   "screen.player2npc.ui.action.authorize_mod": "Otorisasi mod",
   "screen.player2npc.ui.action.player2_discord": "Discord Player2",
@@ -463,35 +434,6 @@
   "screen.player2npc.ui.ai_memory.control.narration": "%1$s: %2$s",
   "screen.player2npc.ui.ai_memory.footer": "Perubahan diterapkan langsung — tidak memerlukan berkas konfigurasi atau perintah chat",
   "screen.player2npc.ui.ai_memory.source": "server_player2.json",
-  "screen.player2npc.ui.profiles.title": "Profil & Model",
-  "screen.player2npc.ui.profiles.body": "Profil bernama adalah fitur khusus Patron — dikelola melalui aplikasi Player2.",
-  "screen.player2npc.ui.profiles.loading.title": "Memuat profil",
-  "screen.player2npc.ui.profiles.loading.body": "Memeriksa koneksi Player2 dan akses profil Anda...",
-  "screen.player2npc.ui.profiles.auth_required.title": "Hubungkan Player2",
-  "screen.player2npc.ui.profiles.auth_required.body": "Otorisasi Player2NPC, lalu muat ulang untuk memuat profil.",
-  "screen.player2npc.ui.profiles.load_failed.title": "Profil tidak tersedia",
-  "screen.player2npc.ui.profiles.load_failed.body": "Profil tidak dapat dimuat dari Player2. Periksa aplikasi dan coba Muat ulang.",
-  "screen.player2npc.ui.profiles.patron_required.title": "Profil Patron tidak tersedia",
-  "screen.player2npc.ui.profiles.patron_required.body": "Paket Patron Player2 diperlukan untuk menggunakan profil bernama.",
-  "screen.player2npc.ui.profiles.second_profile_required.title": "Buat profil kedua",
-  "screen.player2npc.ui.profiles.second_profile_required.body": "Buat profil bernama di aplikasi Player2, lalu muat ulang panel ini.",
-  "screen.player2npc.ui.profiles.default_name": "Default",
-  "screen.player2npc.ui.profiles.active": "Aktif",
-  "screen.player2npc.ui.profiles.default_description": "Digunakan untuk panggilan ringan dan sebagai cadangan aman saat perutean bernama tidak tersedia.",
-  "screen.player2npc.ui.profiles.named_description": "Digunakan untuk panggilan perencanaan dan keputusan yang memenuhi syarat; modelnya dikelola di aplikasi Player2.",
-  "screen.player2npc.ui.profiles.soft_limit.title": "Perilaku batas lunak",
-  "screen.player2npc.ui.profiles.soft_limit.description": "Penghentian keras memblokir panggilan baru; turun tingkat menggunakan profil cadangan yang dipilih.",
-  "screen.player2npc.ui.profiles.hard_stop": "Penghentian keras",
-  "screen.player2npc.ui.profiles.step_down": "Profil turun tingkat",
-  "screen.player2npc.ui.profiles.fallback.title": "Profil cadangan",
-  "screen.player2npc.ui.profiles.fallback.description": "Profil yang digunakan setelah batas lunak; Default melewati perutean profil bernama.",
-  "screen.player2npc.ui.profiles.fallback_unavailable": "Profil bernama yang disimpan tidak tersedia untuk akun Player2 ini. Pilih Default atau profil lain.",
-  "screen.player2npc.ui.profiles.routing.title": "Perutean otomatis",
-  "screen.player2npc.ui.profiles.routing.body": "Tugas yang memenuhi syarat dapat dirutekan otomatis antara Default dan profil bernama. Player2 mengelola modelnya; API ini tidak menampilkan daftar model.",
-  "screen.player2npc.ui.profiles.operator_only": "Hanya admin server atau pemilik pemain tunggal yang dapat mengubah pengaturan cadangan.",
-  "screen.player2npc.ui.profiles.unsupported_proxy": "Penggantian profil bernama tidak tersedia dalam mode proksi klien khusus; Default tetap berfungsi.",
-  "screen.player2npc.ui.profiles.footer": "Perubahan cadangan server diterapkan langsung — tidak perlu memulai ulang.",
-  "screen.player2npc.ui.profiles.source": "server_player2.json",
   "screen.player2npc.ui.advanced.unavailable": "Panel ini hanya-baca untuk saat ini. Kontrol yang akan menggunakan Joule, membangun ulang indeks, mengedit profil, atau menyentuh memori dinonaktifkan sampai tersedia kontrak layanan yang aman.",
   "screen.player2npc.ui.tab.automation_items": "Otomasi & Item",
   "screen.player2npc.ui.settings.section.general_limits": "Umum & Batas",
@@ -837,12 +779,10 @@
   "message.player2npc.companion.restore_identity_conflict": "%s memiliki beberapa tubuh yang dapat dipulihkan, tetapi tidak dapat dipastikan inventaris mana yang harus dijadikan acuan. Semuanya dipertahankan untuk menghindari inventaris kembali ke keadaan lama.",
   "message.player2npc.companion.owner_handoff_degraded": "Pemulihan pendamping setelah Anda hidup kembali tertunda. Keadaannya tetap tersimpan dan pemulihan akan dicoba lagi secara otomatis.",
   "message.player2npc.companion.noncanonical_death_quarantined": "Tubuh alternatif %s mati saat terjadi konflik inventaris. Keadaannya dikarantina alih-alih dibuang.",
-  "message.player2npc.companion.noncanonical_death_quarantine_failed": "Tubuh alternatif %s mati saat terjadi konflik inventaris, tetapi catatan karantinanya tidak dapat disimpan. Keadaan acuan tidak ditimpa."
-  ,
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "Tubuh alternatif %s mati saat terjadi konflik inventaris, tetapi catatan karantinanya tidak dapat disimpan. Keadaan acuan tidak ditimpa.",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "Kembalikan pendamping ke lokasi saat terputus",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "Menjelaskan pemutusan manual, pemilik keluar, dan penghentian server yang wajar; jika dinonaktifkan, pendamping akan kembali secara normal ke dekat pemilik.",
   "message.player2npc.companion.disconnect_return.capture_failed": "%s terputus, tetapi lokasi kembalinya yang tepat tidak dapat disimpan.",
   "message.player2npc.companion.disconnect_return.deferred_capture_failed": "Lokasi pemutusan sebelumnya milik %s tidak tersedia, jadi perilaku kembali normal digunakan.",
   "message.player2npc.companion.disconnect_return.fallback": "Lokasi tersimpan milik %s tidak tersedia atau tidak aman, jadi pendamping kembali ke dekat pemiliknya."
-
 }

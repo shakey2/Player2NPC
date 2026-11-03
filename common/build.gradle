@@ -153,6 +153,26 @@ tasks.register('companionExperienceSnapshotProjectionSelfTest', JavaExec) {
             }
         }
 
+// Player2 resource routing: AI Models preset settings, the owner's plain-key storage and the server preset list.
+['ownerUserGuiSettingsSelfTest': 'com.goodbird.player2npc.companion.gui.settings.OwnerUserGuiSettingsSelfTest',
+ 'ownerUserSettingsStorageSelfTest': 'com.goodbird.player2npc.companion.OwnerUserSettingsStorageSelfTest',
+ 'budgetStatusPresetSelfTest': 'com.goodbird.player2npc.companion.BudgetStatusPresetSelfTest',
+ 'presetChoicesSelfTest': 'com.goodbird.player2npc.client.gui.settings.PresetChoicesSelfTest']
+        .each { taskName, mainClassName ->
+            tasks.register(taskName, JavaExec) {
+                dependsOn classes
+                classpath = sourceSets.main.runtimeClasspath
+                mainClass = mainClassName
+                enableAssertions = true
+            }
+        }
+
+// No self-test may reach the Player2 API or app: PlayerEngine's transport hook refuses every send when this is set.
+tasks.withType(JavaExec).configureEach {
+    if (name.contains('SelfTest')) {
+        systemProperty 'playerengine.selftest.offline', 'true'
+    }
+}
 
 tasks.named('check') {
     dependsOn tasks.named('farmingSettingsUiSelfTest')
@@ -177,6 +197,10 @@ tasks.named('check') {
     dependsOn tasks.named('companionEnchantTransactionSelfTest')
     dependsOn tasks.named('companionEnchantLifecycleSelfTest')
     dependsOn tasks.named('companionExperienceV2ProjectionSelfTest')
+    dependsOn tasks.named('ownerUserGuiSettingsSelfTest')
+    dependsOn tasks.named('ownerUserSettingsStorageSelfTest')
+    dependsOn tasks.named('budgetStatusPresetSelfTest')
+    dependsOn tasks.named('presetChoicesSelfTest')
 }
 
 // Staging-only code (mod backlog M12): the tester-build features live in ../staging-only, a separate private

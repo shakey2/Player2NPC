@@ -16,7 +16,6 @@ import com.player2.playerengine.PlayerEngineSettingsAdminService;
 import com.player2.playerengine.agentic.AgenticRunRegistry;
 import com.player2.playerengine.agentic.AgenticRunSnapshot;
 import com.player2.playerengine.automaton.api.entity.LivingEntityInventory;
-import com.player2.playerengine.executor.BudgetFallbackBehavior;
 import com.player2.playerengine.executor.StepExecution;
 import com.player2.playerengine.memory.MemoryGraph;
 import com.player2.playerengine.memory.MemoryDurableFactClassifier;
@@ -35,11 +34,15 @@ import com.player2.playerengine.player2api.BotLifecycleSettingsResolver;
 import com.player2.playerengine.player2api.BudgetThresholdsResolver;
 import com.player2.playerengine.player2api.JoulesCache;
 import com.player2.playerengine.player2api.PlayerBudgetConfigHolder;
-import com.player2.playerengine.player2api.ProfileUrlResolver;
 import com.player2.playerengine.player2api.AIPersistantData;
 import com.player2.playerengine.player2api.config.BudgetThresholds;
 import com.player2.playerengine.player2api.config.Player2ServerConfigHolder;
 import com.player2.playerengine.player2api.config.Player2ServerRuntimeConfig;
+import com.player2.playerengine.player2api.config.Player2PayerMode;
+import com.player2.playerengine.player2api.routing.ModelSuggestionStore;
+import com.player2.playerengine.player2api.routing.ModelSuggestionStore.PresetMenuEntry;
+import com.player2.playerengine.player2api.routing.ModelSuggestionStore.SuggestionSnapshot;
+import com.player2.playerengine.player2api.routing.ModelSuggestionStore.State;
 import com.player2.playerengine.player2api.config.PlayerBudgetConfig;
 import com.player2.playerengine.state.CompanionCharacterId;
 import com.player2.playerengine.state.CompanionDefaultExecutionStatus;
@@ -85,7 +88,6 @@ public final class Player2NpcGuiStateService {
     private static final int BUDGET_REFRESH_SECONDS_MIN = 60;
     private static final int BUDGET_REFRESH_SECONDS_MAX = 86_400;
     private static final int AI_MEMORY_CALLS_MAX = 1_000;
-    private static final int PROFILE_NAME_MAX_LENGTH = 80;
     private static final Object GUI_SESSION_LOCK = new Object();
     private static final Map<MinecraftServer, Map<UUID, GuiSessionState>> GUI_SESSIONS =
             new IdentityHashMap<>();
@@ -151,6 +153,8 @@ public final class Player2NpcGuiStateService {
         LinkedHashMap<String, String> fields = new LinkedHashMap<>();
         LinkedHashMap<String, CompoundTag> itemFields = new LinkedHashMap<>();
         MinecraftServer server = player.getServer();
+        SuggestionSnapshot suggestionSnapshot = tab == Player2NpcTab.PROFILES_MODELS
+                ? ModelSuggestionStore.snapshot() : null;
         if (server == null) {
             fields.put("state", "no_server");
             return new Player2NpcGuiSnapshot(tab, fields);
@@ -162,13 +166,13 @@ public final class Player2NpcGuiStateService {
             case ACCESS_LISTS -> accessListSnapshot(server, player, fields);
             case MOD_INTELLIGENCE -> modIntelligenceSnapshot(server, player, fields);
             case AI_MEMORY -> aiMemorySnapshot(player, fields);
-            case PROFILES_MODELS -> profileSnapshot(server, player, fields);
+            case PROFILES_MODELS -> aiModelsSnapshot(server, player, fields, suggestionSnapshot);
             case GETTING_STARTED -> gettingStartedSnapshot(fields);
             case AUTOMATION_ITEMS -> fields.put("state", "ready");
             case BUILDING -> fields.put("state", "ready");
             case SEARCH, UNKNOWN -> fields.put("state", "unsupported_tab");
         }
-        Player2NpcConfigService.appendSnapshot(server, player, tab, fields);
+        Player2NpcConfigService.appendSnapshot(server, player, tab, fields, suggestionSnapshot);
         // Experience is appended after all tab/config fields so its row budget sees the actual
         // remaining GuiProtocol.MAX_FIELDS capacity; the constructor will not silently truncate it.
         if (tab == Player2NpcTab.COMPANIONS) {
@@ -459,7 +463,7 @@ public final class Player2NpcGuiStateService {
             case ACCESS_LISTS -> updateAccessLists(server, player, action, text);
             case MOD_INTELLIGENCE -> updateModIntelligence(server, player, action, value, text);
             case AI_MEMORY -> updateAiMemory(player, action, value);
-            case PROFILES_MODELS -> updateProfileSettings(player, action, text);
+            case PROFILES_MODELS -> GuiActionResult.rejected("unsupported_action");
             case AUTOMATION_ITEMS -> GuiActionResult.rejected("unsupported_action");
             case BUILDING -> GuiActionResult.rejected("unsupported_action");
             default -> GuiActionResult.rejected("unsupported_action");
@@ -1635,94 +1639,66 @@ public final class Player2NpcGuiStateService {
     private record ParsedBotAccessToken(String username, String targetUuid, boolean allBots, String characterId, String characterName) {
     }
 
-    private static void profileSnapshot(MinecraftServer server, ServerPlayer player, Map<String, String> fields) {
-        Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
+    private static void aiModelsSnapshot(MinecraftServer server, ServerPlayer player, Map<String, String> fields,
+                                         SuggestionSnapshot suggestions) {
+        Player2ServerRuntimeConfig config = Player2ServerConfigHolder.get();
+        OwnerUserSettingsStorage.RoutingSettings ownerSettings = OwnerUserSettingsStorage.loadRoutingSettings(
+                OwnerUserSettingsStorage.fileFor(server, player.getUUID()));
+        String serverDefault = config.getDefaultSuggestionPreset();
+        String requested = ownerSettings.suggestionPreset();
+        boolean missing = !OwnerUserSettingsStorage.DEFAULT_SUGGESTION_PRESET.equals(requested)
+                && !suggestions.presetIds().contains(requested);
+        String effective = OwnerUserSettingsStorage.DEFAULT_SUGGESTION_PRESET.equals(requested) || missing
+                ? serverDefault : requested;
+        if (!suggestions.presetIds().contains(effective)) {
+            effective = suggestions.presetIds().contains(ModelSuggestionStore.FALLBACK_PRESET_ID)
+                    ? ModelSuggestionStore.FALLBACK_PRESET_ID : "";
+        }
+        String activeName = effective;
+        for (PresetMenuEntry entry : suggestions.menuEntries()) {
+            if (entry.id().equals(effective)) {
+                activeName = entry.nameKey() != null ? entry.nameKey() : entry.name();
+                break;
+            }
+        }
         fields.put("state", "ready");
-        fields.put("canManage", String.valueOf(
-                Player2NpcConfigService.canManageServerConfig(server, player)));
-        fields.put("namedProfileSwitchSupported", String.valueOf(!cfg.isDedicatedClientProxy()));
-        fields.put("fallbackBehavior", cfg.getBudgetFallbackBehavior().name().toLowerCase(Locale.ROOT));
-        fields.put("fallbackProfile", cfg.getFallbackProfile() == null ? "" : cfg.getFallbackProfile());
-    }
-
-    private static GuiActionResult updateProfileSettings(ServerPlayer player, String action, String text) {
-        if (!Player2NpcConfigService.canManageGlobal(player.getServer(), player)) {
-            return GuiActionResult.rejected("op_required");
-        }
-        Player2ServerConfigHolder.FreshLoadResult fresh = Player2ServerConfigHolder.freshLoadResult();
-        if (fresh.loadFailed()) {
-            return GuiActionResult.rejected("load_failed");
-        }
-        Player2ServerRuntimeConfig cfg = fresh.config();
-        if (cfg == null) {
-            return GuiActionResult.rejected("save_failed");
-        }
-        switch (action) {
-            case "fallback_behavior_stop" -> cfg.setBudgetFallbackBehavior(BudgetFallbackBehavior.HARD_STOP);
-            case "fallback_behavior_switch" -> {
-                if (cfg.isDedicatedClientProxy() && text != null && !text.isBlank()) {
-                    return GuiActionResult.rejected("unsupported_action");
-                }
-                cfg.setBudgetFallbackBehavior(BudgetFallbackBehavior.SWITCH_PROFILE);
-                if (text == null || text.isBlank()) {
-                    cfg.setFallbackProfile(null);
-                } else {
-                    String fallback = normalizeProfileName(text);
-                    if (fallback == null) {
-                        return GuiActionResult.rejected("invalid_value");
-                    }
-                    cfg.setFallbackProfile(fallback);
+        fields.put("activePreset", effective);
+        fields.put("activePresetName", activeName);
+        fields.put("activePresetNameKey", String.valueOf(findPresetNameKey(suggestions, effective)));
+        fields.put("requestedPreset", requested);
+        fields.put("presetSource", OwnerUserSettingsStorage.DEFAULT_SUGGESTION_PRESET.equals(requested) || missing
+                ? "server_default" : "your_choice");
+        fields.put("presetMissing", String.valueOf(missing));
+        fields.put("surgeRouting", String.valueOf(ownerSettings.surgeRouting()));
+        fields.put("payerExplanation", config.getPayerMode() == Player2PayerMode.OWNER_PAYS_ALL
+                ? "owner_pays" : "viewer_pays");
+        fields.put("builtinDataUnavailable", String.valueOf(suggestions.state() == State.UNAVAILABLE));
+        boolean canManage = Player2NpcConfigService.canManageServerConfig(server, player);
+        fields.put("canManage", String.valueOf(canManage));
+        if (canManage) {
+            fields.put("presetListIdentity", suggestions.listIdentity());
+            fields.put("skippedPresetFiles", Integer.toString(suggestions.skippedFiles().size()));
+            fields.put("loadedPresets", String.join(", ", suggestions.presetIds()));
+            fields.put("surgeScheduleSource", suggestions.surgeFileStatus().name().toLowerCase(Locale.ROOT));
+            fields.put("defaultSuggestionPreset", serverDefault);
+            String defaultName = serverDefault;
+            for (PresetMenuEntry entry : suggestions.menuEntries()) {
+                if (entry.id().equals(serverDefault)) {
+                    defaultName = entry.nameKey() != null ? entry.nameKey() : entry.name();
+                    break;
                 }
             }
-            case "set_fallback_profile" -> {
-                if (text == null || text.isBlank()) {
-                    cfg.setFallbackProfile(null);
-                } else {
-                    if (cfg.isDedicatedClientProxy()) {
-                        return GuiActionResult.rejected("unsupported_action");
-                    }
-                    String fallback = normalizeProfileName(text);
-                    if (fallback == null) {
-                        return GuiActionResult.rejected("invalid_value");
-                    }
-                    cfg.setFallbackProfile(fallback);
-                }
-            }
-            default -> {
-                return GuiActionResult.rejected("unsupported_action");
-            }
+            fields.put("defaultSuggestionPresetName", defaultName);
+            fields.put("defaultSuggestionPresetNameKey",
+                    String.valueOf(findPresetNameKey(suggestions, serverDefault)));
         }
-        if (!Player2ServerConfigHolder.setAndSaveChecked(cfg)) {
-            return GuiActionResult.rejected("save_failed");
-        }
-        ProfileUrlResolver.invalidateCache();
-        return GuiActionResult.ok();
     }
 
-    private static String normalizeProfileName(String raw) {
-        if (raw == null || raw.isBlank() || raw.length() > PROFILE_NAME_MAX_LENGTH
-                || "Default".equalsIgnoreCase(raw)) {
-            return null;
+    private static boolean findPresetNameKey(SuggestionSnapshot snapshot, String presetId) {
+        for (PresetMenuEntry entry : snapshot.menuEntries()) {
+            if (entry.id().equals(presetId)) return entry.nameKey() != null;
         }
-        int first = raw.codePointAt(0);
-        int last = raw.codePointBefore(raw.length());
-        if (isProfileWhitespace(first) || isProfileWhitespace(last)) {
-            return null;
-        }
-        for (int offset = 0; offset < raw.length(); ) {
-            int codePoint = raw.codePointAt(offset);
-            if (java.lang.Character.isISOControl(codePoint)
-                    || java.lang.Character.getType(codePoint) == java.lang.Character.FORMAT) {
-                return null;
-            }
-            offset += java.lang.Character.charCount(codePoint);
-        }
-        return raw;
-    }
-
-    private static boolean isProfileWhitespace(int codePoint) {
-        return java.lang.Character.isWhitespace(codePoint)
-                || java.lang.Character.isSpaceChar(codePoint);
+        return false;
     }
 
     private static void unavailable(Map<String, String> fields, String feature) {

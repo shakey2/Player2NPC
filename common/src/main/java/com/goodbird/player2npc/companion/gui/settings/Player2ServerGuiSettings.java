@@ -84,7 +84,10 @@ final class Player2ServerGuiSettings {
             percent("modIntelligenceMinQueryConfidence", MOD_INTELLIGENCE,
                     GuiSettingSections.MOD_INTELLIGENCE),
             bool("freeBuilding", BUILDING, GuiSettingSections.BUILDING_POLICY, LIVE),
-            bool("ignoreBuildReach", BUILDING, GuiSettingSections.BUILDING_POLICY, LIVE));
+            bool("ignoreBuildReach", BUILDING, GuiSettingSections.BUILDING_POLICY, LIVE),
+            enumerated("defaultSuggestionPreset", "profiles_models", GuiSettingSections.MODEL_SUGGESTIONS,
+                    LIVE, "budget-a", "budget-b", "budget-c", "balance-a", "balance-b", "balance-c",
+                    "performance-a", "performance-b", "performance-c"));
 
     private Player2ServerGuiSettings() {
     }

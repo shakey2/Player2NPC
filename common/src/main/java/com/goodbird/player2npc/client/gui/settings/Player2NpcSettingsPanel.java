@@ -454,23 +454,34 @@ public final class Player2NpcSettingsPanel {
             UiLayoutRect row,
             UiLayoutRect viewport,
             Consumer<AbstractWidget> addWidget) {
-        GuiSettingOption current = currentOption(definition);
+        boolean presetSetting = isAiModelsPresetSetting(definition);
+        PresetChoices.Result presetChoices = presetSetting
+                ? PresetChoices.read(currentSnapshot(), definition.configKey()) : null;
+        GuiSettingOption current = presetSetting ? null : currentOption(definition);
+        String currentToken = snapshotValue(definition);
+        Component currentLabel = presetSetting
+                ? PresetChoices.current(presetChoices, currentToken).label()
+                : Component.translatable(current.translationKey());
         int width = Math.min(190, Math.max(70, row.width() - 16));
         Player2NpcButtonWidget button = new Player2NpcButtonWidget(
                 row.x() + 8,
                 row.y() + CONTROL_Y_OFFSET,
                 width,
                 CONTROL_HEIGHT,
-                Component.translatable(current.translationKey()),
+                currentLabel,
                 false,
                 () -> {
-                    List<GuiSettingOption> options = definition.options();
-                    int index = Math.max(0, options.indexOf(current));
-                    GuiSettingOption next = options.get((index + 1) % options.size());
-                    emit(definition, next.token());
+                    if (presetSetting) {
+                        emit(definition, PresetChoices.next(presetChoices, currentToken));
+                    } else {
+                        List<GuiSettingOption> options = definition.options();
+                        int index = Math.max(0, options.indexOf(current));
+                        GuiSettingOption next = options.get((index + 1) % options.size());
+                        emit(definition, next.token());
+                    }
                     requestWidgetRebuild.run();
                 }).withClip(viewport);
-        button.active = canEdit(definition);
+        button.active = canEdit(definition) && (!presetSetting || presetChoices.available());
         addWidget.accept(button);
     }
 
@@ -843,8 +854,13 @@ public final class Player2NpcSettingsPanel {
             case "saved_live_apply_failed" -> Component.translatable(
                     "screen.player2npc.ui.settings.status.saved_live_apply_failed");
             case "save_failed" -> Component.translatable("screen.player2npc.ui.settings.status.save_failed");
+            case "list_changed" -> Component.translatable(listChangedMessageKey());
             default -> Component.translatable("screen.player2npc.ui.settings.status.save_failed");
         };
+    }
+
+    public static String listChangedMessageKey() {
+        return "screen.player2npc.ui.settings.status.list_changed";
     }
 
     private void commitNumeric(GuiSettingDefinition definition, int rawValue) {
@@ -1273,6 +1289,12 @@ public final class Player2NpcSettingsPanel {
             }
         }
         return definition.options().get(0);
+    }
+
+    private static boolean isAiModelsPresetSetting(GuiSettingDefinition definition) {
+        return "profiles_models".equals(definition.tabWireName())
+                && ("suggestionPreset".equals(definition.configKey())
+                || "defaultSuggestionPreset".equals(definition.configKey()));
     }
 
     private int parseNumericValue(GuiSettingDefinition definition, String raw) {

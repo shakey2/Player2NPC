@@ -3,7 +3,6 @@
   "key.player2npc.stt_toggle": "STT'yi değiştir",
   "key.player2npc.tts_toggle": "TTS'yi değiştir",
   "category.player2npc.keys": "Player2NPC",
-
   "screen.player2npc.stt_consent.title": "Konuşma Girişi (STT) etkinleştirilsin mi?",
   "screen.player2npc.stt_consent.line1": "STT tuşu basılı tutulduğunda Player2 uygulamasında konuşma tanıma başlar.",
   "screen.player2npc.stt_consent.line2": "Player2 uygulaması, tuş basılı tutulduğu sürece konuşmadan metne dönüşüm için mikrofonunuzu kullanır.",
@@ -16,50 +15,41 @@
   "screen.player2npc.stt_consent.revoke": "Onayı geri çek",
   "screen.player2npc.stt_consent.close": "Kapat",
   "screen.player2npc.stt_consent.revoked_msg": "Konuşma girişi (STT) devre dışı bırakıldı. Onayınız geri çekildi.",
-
   "screen.player2npc.stt_settings.title": "Konuşma Girişi (STT) ayarları",
   "screen.player2npc.stt_settings.status_on": "Konuşma girişi etkin.",
   "screen.player2npc.stt_settings.revoke_hint": "Onayı geri çekmek STT'yi devre dışı bırakır ve tercihinizi sıfırlar.",
   "screen.player2npc.stt_settings.revoke_hint2": "STT tuşunu tekrar basılı tutarak yeniden etkinleştirebilirsiniz.",
-
   "screen.player2npc.character_selection.voice_settings": "Konuşma Ayarları",
   "screen.player2npc.character_selection.title": "Mevcut karakterler",
   "screen.player2npc.character_selection.reauthenticate": "Yeniden Kimlik Doğrula",
   "screen.player2npc.character_selection.loading": "Yükleniyor...",
-
   "screen.player2npc.character_detail.title": "Karakter ayrıntıları",
   "screen.player2npc.character_detail.summon": "Çağır",
   "screen.player2npc.character_detail.despawn": "Uzaklaştır",
   "screen.player2npc.character_detail.back": "Geri",
-
   "message.player2npc.welcome.greeting": "Player2NPC'ye hoş geldiniz!",
   "message.player2npc.welcome.spawn_hint": "Bir refakatçi çağırmak için H tuşuna basın. (player2.game adresinde en az bir seçili karakteriniz olduğundan emin olun)",
   "message.player2npc.welcome.tts_hint": "Metinden sese (TTS) özelliğini açıp kapatmak için %1$s tuşuna basın",
   "message.player2npc.tts.enabled": "TTS etkinleştirildi",
   "message.player2npc.tts.disabled": "TTS devre dışı bırakıldı",
-
   "message.player2npc.companion.died_permadeath": "Refakatçiniz %s kalıcı olarak öldü (zorlayıcı). Bu dünyada artık çağrılamaz.",
   "message.player2npc.companion.died_no_respawn": "Refakatçiniz %s öldü. Otomatik yeniden canlanma kapalı, geri getirmek için refakatçi menüsünü kullanın veya refakatçiyi çağırın.",
   "message.player2npc.companion.died": "Refakatçiniz %s öldü!",
   "message.player2npc.companion.respawned_near": "Yakınınızda yeniden canlandı!",
-
   "message.player2npc.spawn.denied_permadeath": "Refakatçi %s bu dünyada kalıcı olarak öldü ve artık çağrılamaz.",
   "message.player2npc.spawn.denied_active_limit": "Refakatçi çağrılamıyor: %s aktif refakatçi sunucu sınırına ulaşıldı.",
   "message.player2npc.spawn.denied_storage_limit": "Refakatçi çağrılamıyor: yeni karakterler için sunucu karakter depolama sınırına (%s kimlik) ulaşıldı.",
   "message.player2npc.spawn.skipped_permadeath": "Refakatçi %s çağrılmadı, bu dünyada kalıcı olarak öldü.",
-
   "command.player2npc.botwhitelist.list_empty": "Bot beyaz listeniz boş.",
   "command.player2npc.botwhitelist.list_header": "Bot beyaz listeniz (%s kayıt):",
   "command.player2npc.botwhitelist.no_match": "Eşleşen beyaz liste kaydı yok.",
   "command.player2npc.botwhitelist.added": "Beyaz liste kaydı eklendi.",
   "command.player2npc.botwhitelist.removed": "Beyaz liste kaydı kaldırıldı.",
-
   "command.player2npc.botblacklist.list_empty": "Bot kara listeniz boş.",
   "command.player2npc.botblacklist.list_header": "Bot kara listeniz (%s kayıt):",
   "command.player2npc.botblacklist.no_match": "Eşleşen kara liste kaydı yok.",
   "command.player2npc.botblacklist.added": "Kara liste kaydı eklendi.",
   "command.player2npc.botblacklist.removed": "Kara liste kaydı kaldırıldı.",
-
   "command.player2npc.botlist.missing_username": "Kullanıcı adı eksik.",
   "command.player2npc.botlist.missing_username_or_character": "Kullanıcı adı veya karakter eksik.",
   "command.player2npc.botlist.uuid_resolve_fail_detailed": "'%s' için oyuncu UUID'si çözümlenemedi. Oyuncu çevrimiçi olmalı, profil önbelleğinde kayıtlı olmalı ya da bu dünyaya daha önce katılmış olmalıdır (server_username_uuid_cache.json).",
@@ -72,10 +62,8 @@
   "command.player2npc.botlist.entry_by_id": "- %1$s (karakter: id=%2$s)",
   "command.player2npc.botlist.entry_by_name": "- %1$s (karakter: isim=%2$s)",
   "command.player2npc.botlist.entry_by_id_and_name": "- %1$s (karakter: id=%2$s, isim=%3$s)",
-
   "command.player2npc.common.missing_username": "Kullanıcı adı eksik.",
   "command.player2npc.common.save_failed": "Kayıt başarısız: %s",
-
   "command.player2npc.userwhitelist.list_empty": "Kullanıcı beyaz listeniz boş.",
   "command.player2npc.userwhitelist.list_header": "Kullanıcı beyaz listeniz (%s):",
   "command.player2npc.userwhitelist.entry": "- %s",
@@ -83,7 +71,6 @@
   "command.player2npc.userwhitelist.add_success": "Kullanıcı beyaz listesine eklendi.",
   "command.player2npc.userwhitelist.remove_not_found": "Eşleşen kullanıcı beyaz listesi kaydı bulunamadı.",
   "command.player2npc.userwhitelist.remove_success": "Kullanıcı beyaz listesinden kaldırıldı.",
-
   "command.player2npc.userblacklist.list_empty": "Kullanıcı kara listeniz boş.",
   "command.player2npc.userblacklist.list_header": "Kullanıcı kara listeniz (%s):",
   "command.player2npc.userblacklist.entry": "- %s",
@@ -91,7 +78,6 @@
   "command.player2npc.userblacklist.add_success": "Kullanıcı kara listesine eklendi.",
   "command.player2npc.userblacklist.remove_not_found": "Eşleşen kullanıcı kara listesi kaydı bulunamadı.",
   "command.player2npc.userblacklist.remove_success": "Kullanıcı kara listesinden kaldırıldı.",
-
   "command.player2npc.user_settings.show.user_list_mode_label": "userListMode: ",
   "command.player2npc.user_settings.show.bot_list_mode_label": "botListMode: ",
   "command.player2npc.user_settings.show.auto_equip_label": "autoEquipArmor (zırh + silah otomatik kuşanma): ",
@@ -120,7 +106,6 @@
   "command.player2npc.user_settings.bot_permadeath_set_player": "bot-permadeath %s olarak ayarlandı (kişisel yapılandırmanız)",
   "command.player2npc.user_settings.server_override_set_on": "server-override AÇIK olarak ayarlandı (sunucu yapılandırması geçerli)",
   "command.player2npc.user_settings.server_override_set_off": "server-override KAPALI olarak ayarlandı (ayrılmış sunucularda kişisel yapılandırma geçerli)",
-
   "command.player2npc.storage.error.missing_id": "Karakter kimliği eksik.",
   "command.player2npc.storage.delete_self.success_all": "Tüm kayıtlı karakter verileriniz silindi.",
   "command.player2npc.storage.delete.error_io": "Silme başarısız: %s",
@@ -135,7 +120,6 @@
   "command.player2npc.storage.list.header_disk": "  Toplam disk (owners/%s): ",
   "command.player2npc.storage.list.row": "%1$s | %2$s | %3$s | %4$s",
   "command.player2npc.storage.list.empty": "(karakter klasörü yok)",
-
   "command.player2npc.budget.soft.disabled": "AI çağrısı yumuşak sınırı devre dışı bırakıldı.",
   "command.player2npc.budget.soft.set": "Yumuşak sınır, pencere başına %s çağrı olarak ayarlandı.",
   "command.player2npc.budget.hard.disabled": "AI çağrısı katı sınırı devre dışı bırakıldı.",
@@ -162,14 +146,12 @@
   "command.player2npc.budget.status.label_patron_tier": "Patron Kademesi: ",
   "command.player2npc.budget.status.label_joules": "Joules: ",
   "command.player2npc.budget.status.joules_unfetched": "henüz getirilmedi (bir sonraki AI çağrısında yenilenecek)",
-
   "help.player2npc.index_header": "Player2NPC komutları — ayrıntılar için /player2npc help <command> kullanın",
   "help.player2npc.index_empty": "Burada kullanabileceğiniz komut yok.",
   "help.player2npc.unknown": "Bilinmeyen alt komut. Komut listesi için /player2npc help deneyin.",
   "help.player2npc.help.short": "Bu komut listesini veya bir komutun ayrıntılarını gösterir.",
   "help.player2npc.help.arg.command": "Ayrıntılı yardım gösterilecek komut yolu.",
   "help.player2npc.help.arg.page": "Gösterilecek sayfa numarası.",
-
   "help.player2npc.storage-delete-id.short": "Depolanan refakatçi karakterlerinizden birini kimliğiyle siler.",
   "help.player2npc.storage-delete-id.arg.id": "Silinecek karakterin tam kimliği (klasör adı).",
   "help.player2npc.storage-delete-name.short": "Depolanan refakatçi karakterlerinizden birini tam adıyla siler.",
@@ -177,7 +159,6 @@
   "help.player2npc.storage-delete-short.short": "Depolanan refakatçi karakterlerinizden birini kısa adıyla siler.",
   "help.player2npc.storage-delete-short.arg.short": "Karakterin kısa adı; tam olarak bir depolanan karakterle eşleşmelidir.",
   "help.player2npc.storage-delete-all.short": "Depolanan tüm refakatçi karakter verilerinizi siler.",
-
   "help.player2npc.storage-op-delete-id-player.short": "Operatör: başka bir oyuncunun kayıtlı karakterini id ile silin.",
   "help.player2npc.storage-op-delete-id-player.arg.id": "Hedef oyuncu için silinecek karakterin tam id'si.",
   "help.player2npc.storage-op-delete-id-player.arg.targets": "Kayıtlı karakteri silinecek oyuncu.",
@@ -193,7 +174,6 @@
   "help.player2npc.storage-op-list-player.arg.targets": "Kayıtlı karakterleri listelenen oyuncu.",
   "help.player2npc.storage-op-list-uuid.short": "Operatör: bir oyuncu UUID'si için kayıtlı karakterleri listeleyin.",
   "help.player2npc.storage-op-list-uuid.arg.uuid": "Profil önbelleğinde bulunmayan çevrimdışı oyuncular için sahibin UUID'si.",
-
   "help.player2npc.botblacklist-list.short": "Bot kara listesi kayıtlarınızı listeleyin.",
   "help.player2npc.botblacklist-add.short": "Başka bir oyuncunun refakatçilerinin sizinle etkileşime girmesini engelleyin.",
   "help.player2npc.botblacklist-add.arg.username": "Refakatçileri engellenecek oyuncunun kullanıcı adı.",
@@ -201,7 +181,6 @@
   "help.player2npc.botblacklist-remove.short": "Bot kara listenizden bir kayıt kaldırın.",
   "help.player2npc.botblacklist-remove.arg.username": "Engeli kaldırılacak oyuncunun kullanıcı adı.",
   "help.player2npc.botblacklist-remove.arg.character": "İsteğe bağlı: engeli kaldırılacak belirli karakter kimliği veya adı; tüm refakatçi girişi için atlayın.",
-
   "help.player2npc.botwhitelist-list.short": "Bot beyaz listesi girişlerinizi listeleyin.",
   "help.player2npc.botwhitelist-add.short": "Yalnızca listedeki oyuncuların refakatçilerinin sizinle etkileşim kurmasına izin verin.",
   "help.player2npc.botwhitelist-add.arg.username": "Refakatçilerine izin verilen oyuncunun kullanıcı adı.",
@@ -209,19 +188,16 @@
   "help.player2npc.botwhitelist-remove.short": "Bot beyaz listenizden bir girişi kaldırın.",
   "help.player2npc.botwhitelist-remove.arg.username": "Beyaz listeden kaldırılacak oyuncunun kullanıcı adı.",
   "help.player2npc.botwhitelist-remove.arg.character": "İsteğe bağlı: kaldırılacak belirli karakter kimliği veya adı; tüm refakatçi girişi için atlayın.",
-
   "help.player2npc.userblacklist-list.short": "Kara listenizdeki kullanıcıları listeleyin.",
   "help.player2npc.userblacklist-add.short": "Bir oyuncunun hesabını refakatçilerinizden engelleyin.",
   "help.player2npc.userblacklist-add.arg.username": "Kullanıcı kara listenize eklenecek kullanıcı adı.",
   "help.player2npc.userblacklist-remove.short": "Bir oyuncuyu kullanıcı kara listenizden kaldırın.",
   "help.player2npc.userblacklist-remove.arg.username": "Kullanıcı kara listenizden kaldırılacak kullanıcı adı.",
-
   "help.player2npc.userwhitelist-list.short": "Beyaz listenizdeki kullanıcıları listeleyin.",
   "help.player2npc.userwhitelist-add.short": "Yalnızca listedeki oyuncu hesaplarının refakatçilerinizle etkileşim kurmasına izin verin.",
   "help.player2npc.userwhitelist-add.arg.username": "Kullanıcı beyaz listenize eklenecek kullanıcı adı.",
   "help.player2npc.userwhitelist-remove.short": "Bir oyuncuyu kullanıcı beyaz listenizden kaldırın.",
   "help.player2npc.userwhitelist-remove.arg.username": "Kullanıcı beyaz listenizden kaldırılacak kullanıcı adı.",
-
   "help.player2npc.user-settings-show.short": "Mevcut refakatçi kullanıcı ayarlarınızı ve kaynaklarını gösterin.",
   "help.player2npc.user-settings-auto-equip-on.short": "Refakatçileriniz için otomatik zırh ve silah kuşanmayı etkinleştirir.",
   "help.player2npc.user-settings-auto-equip-off.short": "Refakatçileriniz için otomatik zırh ve silah kuşanmayı devre dışı bırakır.",
@@ -239,7 +215,6 @@
   "help.player2npc.user-settings-bot-permadeath-off.perm": "Sunucu geçersiz kılma özelliği etkin olan ayrılmış bir sunucuda bu yalnızca sunucu yöneticileri tarafından ayarlanabilir; aksi takdirde herhangi bir oyuncu bunu ayarlayabilir.",
   "help.player2npc.user-settings-server-override-on.short": "Yönetici: sunucu yapılandırmasının her oyuncunun yaşam döngüsü ayarlarını geçersiz kılmasını sağlar.",
   "help.player2npc.user-settings-server-override-off.short": "Yönetici: ayrılmış sunucularda her oyuncunun kendi yaşam döngüsü ayarlarının uygulanmasına izin verir.",
-
   "help.player2npc.budget-soft.short": "Pencere başına yumuşak YZ çağrı sınırını ayarlar (ulaşıldığında uyarır).",
   "help.player2npc.budget-soft.arg.calls": "Yumuşak uyarıdan önce izin verilen çağrı sayısı; 0, yumuşak sınırı devre dışı bırakır.",
   "help.player2npc.budget-hard.short": "Pencere başına katı YZ çağrı sınırını ayarlar (ulaşıldığında engeller).",
@@ -253,10 +228,7 @@
   "help.player2npc.budget-joules_refresh.short": "Önbelleğe alınmış Joules bakiyesinin ne sıklıkla yenileneceğini ayarlayın.",
   "help.player2npc.budget-joules_refresh.arg.seconds": "Saniye cinsinden yenileme aralığı (60-86400).",
   "help.player2npc.budget-reset.short": "Bütçe pencerenizi ve önbelleğe alınmış Joules bakiyenizi sıfırlayın.",
-  "help.player2npc.budget-status.short": "Mevcut bütçe sınırlarınızı ve kullanımınızı gösterin."
-,
-
-
+  "help.player2npc.budget-status.short": "Mevcut bütçe sınırlarınızı ve kullanımınızı gösterin.",
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "Başlangıç",
   "screen.player2npc.ui.tab.search": "Ara",
@@ -271,7 +243,6 @@
   "screen.player2npc.ui.tab.access_lists": "Erişim Listeleri",
   "screen.player2npc.ui.tab.mod_intelligence": "Mod Zekâsı",
   "screen.player2npc.ui.tab.ai_memory": "Yapay Zekâ ve Bellek",
-  "screen.player2npc.ui.tab.profiles_models": "Profiller ve Modeller",
   "screen.player2npc.ui.action.refresh": "Yenile",
   "screen.player2npc.ui.action.authorize_mod": "Modu yetkilendir",
   "screen.player2npc.ui.action.player2_discord": "Player2 Discord",
@@ -463,35 +434,6 @@
   "screen.player2npc.ui.ai_memory.control.narration": "%1$s: %2$s",
   "screen.player2npc.ui.ai_memory.footer": "Değişiklikler canlı uygulanır — yapılandırma dosyası veya sohbet komutu gerekmez",
   "screen.player2npc.ui.ai_memory.source": "server_player2.json",
-  "screen.player2npc.ui.profiles.title": "Profiller ve Modeller",
-  "screen.player2npc.ui.profiles.body": "Adlandırılmış profiller yalnızca Patron özelliğidir — Player2 uygulamasından yönetilir.",
-  "screen.player2npc.ui.profiles.loading.title": "Profiller yükleniyor",
-  "screen.player2npc.ui.profiles.loading.body": "Player2 bağlantınız ve profil erişiminiz kontrol ediliyor...",
-  "screen.player2npc.ui.profiles.auth_required.title": "Player2'ye bağlan",
-  "screen.player2npc.ui.profiles.auth_required.body": "Player2NPC'yi yetkilendirin, ardından profilleri yüklemek için yenileyin.",
-  "screen.player2npc.ui.profiles.load_failed.title": "Profiller kullanılamıyor",
-  "screen.player2npc.ui.profiles.load_failed.body": "Profiller Player2'den yüklenemedi. Uygulamayı kontrol edin ve Yenile'yi deneyin.",
-  "screen.player2npc.ui.profiles.patron_required.title": "Patron profili kullanılamıyor",
-  "screen.player2npc.ui.profiles.patron_required.body": "Adlandırılmış profil kullanmak için Player2 Patron planı gerekir.",
-  "screen.player2npc.ui.profiles.second_profile_required.title": "İkinci profil oluştur",
-  "screen.player2npc.ui.profiles.second_profile_required.body": "Player2 uygulamasında adlandırılmış bir profil oluşturun, ardından bu paneli yenileyin.",
-  "screen.player2npc.ui.profiles.default_name": "Varsayılan",
-  "screen.player2npc.ui.profiles.active": "Etkin",
-  "screen.player2npc.ui.profiles.default_description": "Hafif çağrılar ve adlandırılmış yönlendirme kullanılamadığında güvenli geri dönüş olarak kullanılır.",
-  "screen.player2npc.ui.profiles.named_description": "Uygun planlama ve karar çağrıları için kullanılır; modeli Player2 uygulamasında yönetilir.",
-  "screen.player2npc.ui.profiles.soft_limit.title": "Yumuşak sınır davranışı",
-  "screen.player2npc.ui.profiles.soft_limit.description": "Katı durdurma yeni çağrıları engeller; azaltma seçilen geri dönüş profilini kullanır.",
-  "screen.player2npc.ui.profiles.hard_stop": "Katı durdurma",
-  "screen.player2npc.ui.profiles.step_down": "Profili azalt",
-  "screen.player2npc.ui.profiles.fallback.title": "Geri dönüş profili",
-  "screen.player2npc.ui.profiles.fallback.description": "Yumuşak sınırdan sonra kullanılan profil; Varsayılan, adlandırılmış profil yönlendirmesini atlar.",
-  "screen.player2npc.ui.profiles.fallback_unavailable": "Kayıtlı adlandırılmış profil bu Player2 hesabında kullanılamıyor. Varsayılanı veya başka bir profili seçin.",
-  "screen.player2npc.ui.profiles.routing.title": "Otomatik yönlendirme",
-  "screen.player2npc.ui.profiles.routing.body": "Uygun görevler Varsayılan ve adlandırılmış profil arasında otomatik olarak yönlendirilebilir. Modellerini Player2 yönetir; bu API model listesini göstermez.",
-  "screen.player2npc.ui.profiles.operator_only": "Geri dönüş ayarlarını yalnızca bir sunucu yöneticisi veya tek oyunculu dünyanın sahibi değiştirebilir.",
-  "screen.player2npc.ui.profiles.unsupported_proxy": "Adlandırılmış profil değiştirme, özel istemci proxy modunda kullanılamaz; Varsayılan yine çalışır.",
-  "screen.player2npc.ui.profiles.footer": "Sunucu geri dönüş değişiklikleri canlı uygulanır — yeniden başlatma gerekmez.",
-  "screen.player2npc.ui.profiles.source": "server_player2.json",
   "screen.player2npc.ui.advanced.unavailable": "Bu panel şimdilik salt okunurdur. Joules harcayacak, dizinleri yeniden oluşturacak, profilleri düzenleyecek veya belleğe dokunacak denetimler güvenli bir hizmet sözleşmesi bulunana kadar devre dışıdır.",
   "screen.player2npc.ui.tab.automation_items": "Otomasyon ve Öğeler",
   "screen.player2npc.ui.settings.section.general_limits": "Genel ve Sınırlar",
@@ -837,12 +779,10 @@
   "message.player2npc.companion.restore_identity_conflict": "%s için kurtarılabilir birden fazla gövde var ve hangisinin geçerli envantere sahip olduğu belirsiz. Envanterin eski bir hâle dönmesi riskine karşı hepsi korundu.",
   "message.player2npc.companion.owner_handoff_degraded": "Yeniden doğmanızın ardından refakatçi kurtarma işlemi gecikti. Durum korundu; kurtarma otomatik olarak yeniden denenecek.",
   "message.player2npc.companion.noncanonical_death_quarantined": "Envanter çakışması sırasında %s için alternatif bir gövde öldü. Durumu silinmek yerine karantinaya alındı.",
-  "message.player2npc.companion.noncanonical_death_quarantine_failed": "Envanter çakışması sırasında %s için alternatif bir gövde öldü, ancak karantina kaydı kaydedilemedi. Asıl durumun üzerine yazılmadı."
-  ,
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "Envanter çakışması sırasında %s için alternatif bir gövde öldü, ancak karantina kaydı kaydedilemedi. Asıl durumun üzerine yazılmadı.",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "Yoldaşları bağlantılarının kesildiği konuma geri döndür",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "Manuel bağlantı kesmeyi, sahibin çıkış yapmasını ve sunucunun düzgün kapanmasını açıklar; devre dışı bırakıldığında normal olarak sahibinin yanına dönme davranışı kullanılır.",
   "message.player2npc.companion.disconnect_return.capture_failed": "%s'nin bağlantısı kesildi, ancak tam dönüş konumu kaydedilemedi.",
   "message.player2npc.companion.disconnect_return.deferred_capture_failed": "%s'nin önceki bağlantı kesme konumu kullanılamadığından normal dönüş davranışı kullanıldı.",
   "message.player2npc.companion.disconnect_return.fallback": "%s için kaydedilen konum kullanılamadı veya güvenli değildi; bu nedenle refakatçi sahibinin yakınına döndü."
-
 }

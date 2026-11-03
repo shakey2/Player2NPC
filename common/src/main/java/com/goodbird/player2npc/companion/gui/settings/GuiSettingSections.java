@@ -6,6 +6,7 @@ public final class GuiSettingSections {
     public static final GuiSettingSection SURVIVAL_COMBAT_TRAVEL =
             new GuiSettingSection("survival_combat_travel", false);
     public static final GuiSettingSection BILLING_ROUTING = new GuiSettingSection("billing_routing", false);
+    public static final GuiSettingSection MODEL_SUGGESTIONS = new GuiSettingSection("model_suggestions", false);
     public static final GuiSettingSection RAG_DEEPSEARCH_MEMORY_EXPERT =
             new GuiSettingSection("rag_deepsearch_memory_expert", true);
     public static final GuiSettingSection COMMAND_INPUT = new GuiSettingSection("command_input", false);

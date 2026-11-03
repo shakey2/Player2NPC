@@ -3,7 +3,6 @@
   "key.player2npc.stt_toggle": "பேச்சு-க்கு-உரையை (STT) மாற்று",
   "key.player2npc.tts_toggle": "உரை-க்கு-பேச்சை (TTS) மாற்று",
   "category.player2npc.keys": "Player2NPC",
-
   "screen.player2npc.stt_consent.title": "குரல் உள்ளீட்டை (STT) இயக்கவா?",
   "screen.player2npc.stt_consent.line1": "STT விசையை பிடித்திருக்கும்போது, அது Player2 செயலியில் பேச்சு அங்கீகாரத்தைத் தொடங்கும்.",
   "screen.player2npc.stt_consent.line2": "விசையை பிடித்திருக்கும்போது, Player2 செயலி உங்கள் ஒலிவாங்கியை பேச்சு-க்கு-உரைக்காக பயன்படுத்தும்.",
@@ -16,50 +15,41 @@
   "screen.player2npc.stt_consent.revoke": "ஒப்புதலை திரும்பப்பெறு",
   "screen.player2npc.stt_consent.close": "மூடு",
   "screen.player2npc.stt_consent.revoked_msg": "குரல் உள்ளீடு (STT) முடக்கப்பட்டது. ஒப்புதல் திரும்பப் பெறப்பட்டது.",
-
   "screen.player2npc.stt_settings.title": "குரல் உள்ளீடு (STT) அமைப்புகள்",
   "screen.player2npc.stt_settings.status_on": "குரல் உள்ளீடு இயக்கப்பட்டுள்ளது.",
   "screen.player2npc.stt_settings.revoke_hint": "ஒப்புதலை திரும்பப்பெறுவது STT ஐ முடக்கி, உங்கள் ஒப்புதல் பதிவை அழிக்கும்.",
   "screen.player2npc.stt_settings.revoke_hint2": "STT விசையை மீண்டும் பிடித்திருப்பதன் மூலம் அதை மீண்டும் இயக்கலாம்.",
-
   "screen.player2npc.character_selection.voice_settings": "குரல் அமைப்புகள்",
   "screen.player2npc.character_selection.title": "கிடைக்கக்கூடிய கதாபாத்திரங்கள்",
   "screen.player2npc.character_selection.reauthenticate": "மீண்டும் அங்கீகரிக்க",
   "screen.player2npc.character_selection.loading": "ஏற்றுகிறது...",
-
   "screen.player2npc.character_detail.title": "கதாபாத்திரம் விவரங்கள்",
   "screen.player2npc.character_detail.summon": "வரவழை",
   "screen.player2npc.character_detail.despawn": "அகற்று",
   "screen.player2npc.character_detail.back": "மீண்டும்",
-
   "message.player2npc.welcome.greeting": "Player2NPC-க்கு வரவேற்கிறோம்!",
   "message.player2npc.welcome.spawn_hint": "துணையை வரவழைக்க, H ஐ அழுத்தவும். (player2.game-இல் குறைந்தது ஒரு கதாபாத்திரத்தை தேர்ந்தெடுத்திருப்பதை உறுதிசெய்யவும்)",
   "message.player2npc.welcome.tts_hint": "உரையிலிருந்து பேச்சு (TTS) ஐ மாற்ற, %1$s ஐ அழுத்தவும்",
   "message.player2npc.tts.enabled": "TTS இயக்கப்பட்டது",
   "message.player2npc.tts.disabled": "TTS முடக்கப்பட்டது",
-
   "message.player2npc.companion.died_permadeath": "உங்கள் துணை %s நிரந்தரமாக இறந்தார் (ஹார்ட்கோர்). இந்த உலகில் இனி அவரை வரவழைக்க முடியாது.",
   "message.player2npc.companion.died_no_respawn": "உங்கள் துணை %s இறந்தார். தானியங்கு மறுபிறப்பு நிறுத்தப்பட்டுள்ளது — அதை திரும்பக் கொண்டுவர துணை மெனுவைப் பயன்படுத்தவும் / அதை வரவழைக்கவும்.",
   "message.player2npc.companion.died": "உங்கள் துணை %s இறந்தார்!",
   "message.player2npc.companion.respawned_near": "அவர் உங்களுக்கு அருகில் மறுபிறப்பு பெற்றார்!",
-
   "message.player2npc.spawn.denied_permadeath": "துணை %s இந்த உலகில் நிரந்தரமாக இறந்தார், மேலும் இனி அவரை வரவழைக்க முடியாது.",
   "message.player2npc.spawn.denied_active_limit": "துணையை வரவழைக்க முடியாது: சேவையகத்தின் செயலில் உள்ள %s துணைகள் என்ற வரம்பை அடைந்துவிட்டது.",
   "message.player2npc.spawn.denied_storage_limit": "துணையை வரவழைக்க முடியாது: புதிய கதாபாத்திரங்களுக்கான சேவையக கதாபாத்திர சேமிப்பு வரம்பு (%s ஐடிகள்) எட்டப்பட்டுள்ளது.",
   "message.player2npc.spawn.skipped_permadeath": "துணை %s வரவழைக்கப்படவில்லை — இவர் இந்த உலகில் நிரந்தரமாக இறந்தார்.",
-
   "command.player2npc.botwhitelist.list_empty": "உங்கள் துணை அனுமதிப் பட்டியல் காலியாக உள்ளது.",
   "command.player2npc.botwhitelist.list_header": "உங்கள் துணை அனுமதிப் பட்டியல் (%s உள்ளீடுகள்):",
   "command.player2npc.botwhitelist.no_match": "பொருந்தும் அனுமதிப் பட்டியல் உள்ளீடு இல்லை.",
   "command.player2npc.botwhitelist.added": "அனுமதிப் பட்டியல் உள்ளீடு சேர்க்கப்பட்டது.",
   "command.player2npc.botwhitelist.removed": "அனுமதிப் பட்டியல் உள்ளீடு நீக்கப்பட்டது.",
-
   "command.player2npc.botblacklist.list_empty": "உங்கள் துணை தடைப் பட்டியல் காலியாக உள்ளது.",
   "command.player2npc.botblacklist.list_header": "உங்கள் துணை தடைப் பட்டியல் (%s உள்ளீடுகள்):",
   "command.player2npc.botblacklist.no_match": "பொருந்தும் தடைப் பட்டியல் உள்ளீடு இல்லை.",
   "command.player2npc.botblacklist.added": "தடைப் பட்டியல் உள்ளீடு சேர்க்கப்பட்டது.",
   "command.player2npc.botblacklist.removed": "தடைப் பட்டியல் உள்ளீடு நீக்கப்பட்டது.",
-
   "command.player2npc.botlist.missing_username": "பயனர்பெயர் காணவில்லை.",
   "command.player2npc.botlist.missing_username_or_character": "பயனர்பெயர் அல்லது கதாபாத்திரம் காணவில்லை.",
   "command.player2npc.botlist.uuid_resolve_fail_detailed": "'%s' என்பதற்கான வீரர் UUID ஐ கண்டறிய முடியவில்லை. அவர்கள் ஆன்லைனில் இருக்க வேண்டும், சுயவிவர கேச்-இல் இருக்க வேண்டும், அல்லது முன்பு இந்த உலகில் இணைந்திருக்க வேண்டும் (server_username_uuid_cache.json).",
@@ -72,10 +62,8 @@
   "command.player2npc.botlist.entry_by_id": "- %s (கதாபாத்திரம்: id=%s)",
   "command.player2npc.botlist.entry_by_name": "- %s (கதாபாத்திரம்: name=%s)",
   "command.player2npc.botlist.entry_by_id_and_name": "- %s (கதாபாத்திரம்: id=%s, name=%s)",
-
   "command.player2npc.common.missing_username": "பயனர்பெயர் வழங்கப்படவில்லை.",
   "command.player2npc.common.save_failed": "சேமிப்பு தோல்வியடைந்தது: %s",
-
   "command.player2npc.userwhitelist.list_empty": "உங்கள் பயனர் அனுமதிப் பட்டியல் காலியாக உள்ளது.",
   "command.player2npc.userwhitelist.list_header": "உங்கள் பயனர் அனுமதிப் பட்டியல் (%s):",
   "command.player2npc.userwhitelist.entry": "- %s",
@@ -83,7 +71,6 @@
   "command.player2npc.userwhitelist.add_success": "பயனர் அனுமதிப் பட்டியலில் சேர்க்கப்பட்டது.",
   "command.player2npc.userwhitelist.remove_not_found": "பொருந்தும் பயனர் அனுமதிப் பட்டியல் உள்ளீடு இல்லை.",
   "command.player2npc.userwhitelist.remove_success": "பயனர் அனுமதிப் பட்டியலில் இருந்து நீக்கப்பட்டது.",
-
   "command.player2npc.userblacklist.list_empty": "உங்கள் பயனர் தடைப் பட்டியல் காலியாக உள்ளது.",
   "command.player2npc.userblacklist.list_header": "உங்கள் பயனர் தடைப் பட்டியல் (%s):",
   "command.player2npc.userblacklist.entry": "- %s",
@@ -91,7 +78,6 @@
   "command.player2npc.userblacklist.add_success": "பயனர் தடைப் பட்டியலில் சேர்க்கப்பட்டது.",
   "command.player2npc.userblacklist.remove_not_found": "பொருந்தும் பயனர் தடைப் பட்டியல் உள்ளீடு இல்லை.",
   "command.player2npc.userblacklist.remove_success": "பயனர் தடைப் பட்டியலில் இருந்து நீக்கப்பட்டது.",
-
   "command.player2npc.user_settings.show.user_list_mode_label": "userListMode: ",
   "command.player2npc.user_settings.show.bot_list_mode_label": "botListMode: ",
   "command.player2npc.user_settings.show.auto_equip_label": "autoEquipArmor (கவசம் + ஆயுதம் தானியங்கு அணிதல்): ",
@@ -120,7 +106,6 @@
   "command.player2npc.user_settings.bot_permadeath_set_player": "பாட் நிரந்தர மரணம் %s ஆக அமைக்கப்பட்டது (உங்கள் பயனர்வாரி அமைப்பு)",
   "command.player2npc.user_settings.server_override_set_on": "சேவையக மேலெழுதல் ஆன் ஆக அமைக்கப்பட்டது (சேவையக அமைப்பு மேலோங்கும்)",
   "command.player2npc.user_settings.server_override_set_off": "சேவையக மேலெழுதல் ஆஃப் ஆக அமைக்கப்பட்டது (பயனர்வாரி அமைப்பு பிரத்யேக சேவையகங்களில் பொருந்தும்)",
-
   "command.player2npc.storage.error.missing_id": "கதாபாத்திர ஐடி காணவில்லை.",
   "command.player2npc.storage.delete_self.success_all": "உங்களுக்கான சேமிக்கப்பட்ட அனைத்து கதாபாத்திர தரவும் அழிக்கப்பட்டது.",
   "command.player2npc.storage.delete.error_io": "அழிப்பு தோல்வியடைந்தது: %s",
@@ -135,7 +120,6 @@
   "command.player2npc.storage.list.header_disk": "  மொத்த வட்டு (உரிமையாளர்கள்/%s): ",
   "command.player2npc.storage.list.row": "%1$s | %2$s | %3$s | %4$s",
   "command.player2npc.storage.list.empty": "(கதாபாத்திர கோப்புறைகள் இல்லை)",
-
   "command.player2npc.budget.soft.disabled": "AI அழைப்பு மென் வரம்பு முடக்கப்பட்டது.",
   "command.player2npc.budget.soft.set": "மென் வரம்பு ஒரு சாளரத்திற்கு %s அழைப்புகளாக அமைக்கப்பட்டது.",
   "command.player2npc.budget.hard.disabled": "AI அழைப்பு கடும் வரம்பு முடக்கப்பட்டது.",
@@ -162,14 +146,12 @@
   "command.player2npc.budget.status.label_patron_tier": "பேட்ரன் நிலை: ",
   "command.player2npc.budget.status.label_joules": "ஜூல்ஸ்: ",
   "command.player2npc.budget.status.joules_unfetched": "இன்னும் பெறப்படவில்லை (அடுத்த AI அழைப்பில் புதுப்பிக்கப்படும்)",
-
   "help.player2npc.index_header": "Player2NPC கட்டளைகள் — விவரங்களுக்கு /player2npc help <command> ஐப் பயன்படுத்தவும்",
   "help.player2npc.index_empty": "இங்கு உங்களுக்குக் கிடைக்கக்கூடிய கட்டளைகள் இல்லை.",
   "help.player2npc.unknown": "தெரியாத துணைக்கட்டளை. கட்டளைப் பட்டியலுக்கு /player2npc help ஐ முயற்சிக்கவும்.",
   "help.player2npc.help.short": "இந்தக் கட்டளைப் பட்டியலைக் காட்டு, அல்லது ஒரு கட்டளையின் விவரங்களைக் காட்டு.",
   "help.player2npc.help.arg.command": "விரிவான உதவியைக் காட்ட வேண்டிய கட்டளைப் பாதை.",
   "help.player2npc.help.arg.page": "காட்ட வேண்டிய பக்க எண்.",
-
   "help.player2npc.storage-delete-id.short": "உங்கள் சேமிக்கப்பட்ட துணைக் கதாபாத்திரங்களில் ஒன்றை அதன் ஐடி மூலம் அழி.",
   "help.player2npc.storage-delete-id.arg.id": "அழிக்க வேண்டிய கதாபாத்திரத்தின் சரியான ஐடி (கோப்புறை பெயர்).",
   "help.player2npc.storage-delete-name.short": "உங்கள் சேமிக்கப்பட்ட துணைக் கதாபாத்திரங்களில் ஒன்றை முழுப் பெயர் மூலம் அழி.",
@@ -177,7 +159,6 @@
   "help.player2npc.storage-delete-short.short": "உங்கள் சேமிக்கப்பட்ட துணைக் கதாபாத்திரங்களில் ஒன்றை சுருக்கப் பெயர் மூலம் அழி.",
   "help.player2npc.storage-delete-short.arg.short": "கதாபாத்திரத்தின் சுருக்கப் பெயர்; சரியாக ஒரு சேமிக்கப்பட்ட கதாபாத்திரத்துடன் பொருந்த வேண்டும்.",
   "help.player2npc.storage-delete-all.short": "உங்கள் சேமிக்கப்பட்ட அனைத்து துணைக் கதாபாத்திர தரவையும் அழி.",
-
   "help.player2npc.storage-op-delete-id-player.short": "நிர்வாகி: மற்றொரு வீரரின் சேமிக்கப்பட்ட கதாபாத்திரத்தை ஐடி மூலம் அழி.",
   "help.player2npc.storage-op-delete-id-player.arg.id": "இலக்கு வீரருக்காக நீக்க வேண்டிய கதாபாத்திரத்தின் சரியான ஐடி.",
   "help.player2npc.storage-op-delete-id-player.arg.targets": "சேமிக்கப்பட்ட கதாபாத்திரம் அழிக்கப்படும் உரிமையாளர் வீரர்.",
@@ -193,7 +174,6 @@
   "help.player2npc.storage-op-list-player.arg.targets": "சேமிக்கப்பட்ட கதாபாத்திரங்கள் பட்டியலிடப்படும் உரிமையாளர் வீரர்.",
   "help.player2npc.storage-op-list-uuid.short": "நிர்வாகி: ஒரு வீரர் UUID-க்கான சேமிக்கப்பட்ட கதாபாத்திரங்களைப் பட்டியலிடு.",
   "help.player2npc.storage-op-list-uuid.arg.uuid": "சுயவிவரக் கேஷ்-இல் இல்லாத ஆஃப்லைன் வீரர்களுக்கான உரிமையாளரின் UUID.",
-
   "help.player2npc.botblacklist-list.short": "உங்கள் துணை தடைப் பட்டியல் உள்ளீடுகளைப் பட்டியலிடு.",
   "help.player2npc.botblacklist-add.short": "மற்றொரு வீரரின் துணைகள் உங்களுடன் தொடர்பு கொள்வதைத் தடு.",
   "help.player2npc.botblacklist-add.arg.username": "துணைகள் தடுக்கப்படும் உரிமையாளர் வீரரின் பயனர்பெயர்.",
@@ -201,7 +181,6 @@
   "help.player2npc.botblacklist-remove.short": "உங்கள் துணை தடைப் பட்டியலிலிருந்து ஒரு உள்ளீட்டை நீக்கு.",
   "help.player2npc.botblacklist-remove.arg.username": "தடை நீக்கப்பட வேண்டிய, சொந்தக்கார வீரரின் பயனர்பெயர்.",
   "help.player2npc.botblacklist-remove.arg.character": "விருப்பத்தேர்வு: தடை நீக்க வேண்டிய குறிப்பிட்ட கதாபாத்திரத்தின் ஐடி அல்லது பெயர்; அனைத்து-துணைகள் பதிவிற்கு இதைத் தவிர்க்கவும்.",
-
   "help.player2npc.botwhitelist-list.short": "உங்கள் துணை அனுமதிப் பட்டியல் பதிவுகளைப் பட்டியலிடு.",
   "help.player2npc.botwhitelist-add.short": "பட்டியலிடப்பட்ட வீரர்களின் துணைகள் மட்டுமே உங்களுடன் தொடர்பு கொள்ள அனுமதிக்கவும்.",
   "help.player2npc.botwhitelist-add.arg.username": "எவருடைய துணைகள் அனுமதிக்கப்படுகின்றனவோ, அந்த சொந்தக்கார வீரரின் பயனர்பெயர்.",
@@ -209,19 +188,16 @@
   "help.player2npc.botwhitelist-remove.short": "உங்கள் துணை அனுமதிப் பட்டியலிலிருந்து ஒரு பதிவை நீக்கு.",
   "help.player2npc.botwhitelist-remove.arg.username": "அனுமதிப் பட்டியலிலிருந்து நீக்க வேண்டிய, சொந்தக்கார வீரரின் பயனர்பெயர்.",
   "help.player2npc.botwhitelist-remove.arg.character": "விருப்பத்தேர்வு: நீக்க வேண்டிய குறிப்பிட்ட கதாபாத்திரத்தின் ஐடி அல்லது பெயர்; அனைத்து-துணைகள் பதிவிற்கு இதைத் தவிர்க்கவும்.",
-
   "help.player2npc.userblacklist-list.short": "உங்கள் தடைப் பட்டியலிலுள்ள பயனர்களைப் பட்டியலிடு.",
   "help.player2npc.userblacklist-add.short": "ஒரு வீரரின் கணக்கை உங்கள் துணைகளிடமிருந்து தடு.",
   "help.player2npc.userblacklist-add.arg.username": "உங்கள் பயனர் தடைப் பட்டியலில் சேர்க்க வேண்டிய பயனர்பெயர்.",
   "help.player2npc.userblacklist-remove.short": "உங்கள் பயனர் தடைப் பட்டியலிலிருந்து ஒரு வீரரை நீக்கு.",
   "help.player2npc.userblacklist-remove.arg.username": "உங்கள் பயனர் தடைப் பட்டியலிலிருந்து நீக்க வேண்டிய பயனர்பெயர்.",
-
   "help.player2npc.userwhitelist-list.short": "உங்கள் அனுமதிப் பட்டியலிலுள்ள பயனர்களைப் பட்டியலிடு.",
   "help.player2npc.userwhitelist-add.short": "பட்டியலிடப்பட்ட வீரர்களின் கணக்குகள் மட்டுமே உங்கள் துணைகளுடன் தொடர்பு கொள்ள அனுமதிக்கவும்.",
   "help.player2npc.userwhitelist-add.arg.username": "உங்கள் பயனர் அனுமதிப் பட்டியலில் சேர்க்க வேண்டிய பயனர்பெயர்.",
   "help.player2npc.userwhitelist-remove.short": "உங்கள் பயனர் அனுமதிப் பட்டியலிலிருந்து ஒரு வீரரை நீக்கு.",
   "help.player2npc.userwhitelist-remove.arg.username": "உங்கள் பயனர் அனுமதிப் பட்டியலிலிருந்து நீக்க வேண்டிய பயனர்பெயர்.",
-
   "help.player2npc.user-settings-show.short": "உங்கள் தற்போதைய துணை பயனர் அமைப்புகளையும் அவற்றின் மூலத்தையும் காட்டு.",
   "help.player2npc.user-settings-auto-equip-on.short": "உங்கள் துணைகள் தானாக கவசம் மற்றும் ஆயுதம் அணிவதை இயக்கு.",
   "help.player2npc.user-settings-auto-equip-off.short": "உங்கள் துணைகள் தானாக கவசம் மற்றும் ஆயுதம் அணிவதை முடக்கு.",
@@ -239,7 +215,6 @@
   "help.player2npc.user-settings-bot-permadeath-off.perm": "சேவையக மேலெழுதல் இயக்கப்பட்ட அர்ப்பணிக்கப்பட்ட சேவையகத்தில் இது நிர்வாகி மட்டுமே செய்யக்கூடியது; இல்லையெனில் எந்த வீரரும் இதை அமைக்கலாம்.",
   "help.player2npc.user-settings-server-override-on.short": "நிர்வாகி: ஒவ்வொரு வீரரின் வாழ்க்கைச் சுழற்சி அமைப்புகளையும் சேவையக அமைப்பு மேலெழுதும்படி செய்.",
   "help.player2npc.user-settings-server-override-off.short": "நிர்வாகி: அர்ப்பணிக்கப்பட்ட சேவையகங்களில் ஒவ்வொரு வீரரின் சொந்த வாழ்க்கைச் சுழற்சி அமைப்புகள் செயல்படட்டும்.",
-
   "help.player2npc.budget-soft.short": "ஒவ்வொரு கால சாளரத்திற்குமான மென்மையான AI அழைப்பு வரம்பை அமை (எட்டும்போது எச்சரிக்கும்).",
   "help.player2npc.budget-soft.arg.calls": "மென்மையான எச்சரிக்கைக்கு முன் அனுமதிக்கப்பட்ட அழைப்புகள்; 0 மென்மையான வரம்பை முடக்குகிறது.",
   "help.player2npc.budget-hard.short": "ஒவ்வொரு கால சாளரத்திற்குமான கடினமான AI அழைப்பு வரம்பை அமை (எட்டும்போது தடுக்கும்).",
@@ -253,10 +228,7 @@
   "help.player2npc.budget-joules_refresh.short": "தேக்கச் செய்யப்பட்ட ஜூல்ஸ் இருப்பு எவ்வளவு அடிக்கடி புதுப்பிக்கப்படுகிறது என்பதை அமைக்கவும்.",
   "help.player2npc.budget-joules_refresh.arg.seconds": "புதுப்பிப்பு இடைவெளி வினாடிகளில் (60-86400).",
   "help.player2npc.budget-reset.short": "உங்கள் பட்ஜெட் சாளரம் மற்றும் தேக்கச் செய்யப்பட்ட ஜூல்ஸ் இருப்பை மீட்டமைக்கவும்.",
-  "help.player2npc.budget-status.short": "உங்கள் தற்போதைய பட்ஜெட் வரம்புகள் மற்றும் பயன்பாட்டைக் காட்டு."
-,
-
-
+  "help.player2npc.budget-status.short": "உங்கள் தற்போதைய பட்ஜெட் வரம்புகள் மற்றும் பயன்பாட்டைக் காட்டு.",
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "தொடங்குதல்",
   "screen.player2npc.ui.tab.search": "தேடல்",
@@ -271,7 +243,6 @@
   "screen.player2npc.ui.tab.access_lists": "அணுகல் பட்டியல்கள்",
   "screen.player2npc.ui.tab.mod_intelligence": "மாட் நுண்ணறிவு",
   "screen.player2npc.ui.tab.ai_memory": "AI மற்றும் நினைவகம்",
-  "screen.player2npc.ui.tab.profiles_models": "சுயவிவரங்கள் மற்றும் மாதிரிகள்",
   "screen.player2npc.ui.action.refresh": "புதுப்பி",
   "screen.player2npc.ui.action.authorize_mod": "மாட் அங்கீகரி",
   "screen.player2npc.ui.action.player2_discord": "Player2 Discord",
@@ -463,35 +434,6 @@
   "screen.player2npc.ui.ai_memory.control.narration": "%1$s: %2$s",
   "screen.player2npc.ui.ai_memory.footer": "மாற்றங்கள் உடனடியாகப் பயன்படுத்தப்படும் — அமைப்புக் கோப்புகள் அல்லது அரட்டை கட்டளைகள் தேவையில்லை",
   "screen.player2npc.ui.ai_memory.source": "server_player2.json",
-  "screen.player2npc.ui.profiles.title": "சுயவிவரங்கள் மற்றும் மாதிரிகள்",
-  "screen.player2npc.ui.profiles.body": "பெயரிடப்பட்ட சுயவிவரங்கள் Patron-க்கு மட்டும் — Player2 ஆப் மூலம் நிர்வகிக்கப்படும்.",
-  "screen.player2npc.ui.profiles.loading.title": "சுயவிவரங்களை ஏற்றுகிறது",
-  "screen.player2npc.ui.profiles.loading.body": "உங்கள் Player2 இணைப்பையும் சுயவிவர அணுகலையும் சரிபார்க்கிறது...",
-  "screen.player2npc.ui.profiles.auth_required.title": "Player2-ஐ இணை",
-  "screen.player2npc.ui.profiles.auth_required.body": "Player2NPC-ஐ அங்கீகரித்து, சுயவிவரங்களை ஏற்ற புதுப்பிக்கவும்.",
-  "screen.player2npc.ui.profiles.load_failed.title": "சுயவிவரங்கள் கிடைக்கவில்லை",
-  "screen.player2npc.ui.profiles.load_failed.body": "Player2-லிருந்து சுயவிவரங்களை ஏற்ற முடியவில்லை. ஆப்பைச் சரிபார்த்து புதுப்பிக்கவும்.",
-  "screen.player2npc.ui.profiles.patron_required.title": "Patron சுயவிவரம் கிடைக்கவில்லை",
-  "screen.player2npc.ui.profiles.patron_required.body": "பெயரிடப்பட்ட சுயவிவரத்தைப் பயன்படுத்த Player2 Patron திட்டம் தேவை.",
-  "screen.player2npc.ui.profiles.second_profile_required.title": "இரண்டாவது சுயவிவரத்தை உருவாக்கு",
-  "screen.player2npc.ui.profiles.second_profile_required.body": "Player2 ஆப்பில் பெயரிடப்பட்ட சுயவிவரத்தை உருவாக்கி, இந்தப் பலகத்தைப் புதுப்பிக்கவும்.",
-  "screen.player2npc.ui.profiles.default_name": "இயல்புநிலை",
-  "screen.player2npc.ui.profiles.active": "செயலில்",
-  "screen.player2npc.ui.profiles.default_description": "இலகுவான அழைப்புகளுக்கும் பெயரிடப்பட்ட வழித்தடம் இல்லாதபோது பாதுகாப்பான மாற்றாகவும் பயன்படுத்தப்படும்.",
-  "screen.player2npc.ui.profiles.named_description": "தகுதியான திட்டமிடல் மற்றும் முடிவு அழைப்புகளுக்குப் பயன்படுத்தப்படும்; அதன் மாதிரி Player2 ஆப்பில் நிர்வகிக்கப்படுகிறது.",
-  "screen.player2npc.ui.profiles.soft_limit.title": "மென்மையான வரம்பு நடத்தை",
-  "screen.player2npc.ui.profiles.soft_limit.description": "கடின நிறுத்தம் புதிய அழைப்புகளைத் தடுக்கிறது; படிநிலை குறைப்பு தேர்ந்தெடுத்த மாற்று சுயவிவரத்தைப் பயன்படுத்துகிறது.",
-  "screen.player2npc.ui.profiles.hard_stop": "கடின நிறுத்தம்",
-  "screen.player2npc.ui.profiles.step_down": "படிநிலை குறைப்பு சுயவிவரம்",
-  "screen.player2npc.ui.profiles.fallback.title": "மாற்று சுயவிவரம்",
-  "screen.player2npc.ui.profiles.fallback.description": "மென்மையான வரம்புக்குப் பிறகு பயன்படுத்தப்படும் சுயவிவரம்; இயல்புநிலை பெயரிடப்பட்ட சுயவிவர வழித்தடத்தைத் தவிர்க்கிறது.",
-  "screen.player2npc.ui.profiles.fallback_unavailable": "சேமித்த பெயரிடப்பட்ட சுயவிவரம் இந்த Player2 கணக்கில் கிடைக்கவில்லை. இயல்புநிலை அல்லது வேறு சுயவிவரத்தைத் தேர்ந்தெடுக்கவும்.",
-  "screen.player2npc.ui.profiles.routing.title": "தானியங்கி வழித்தடம்",
-  "screen.player2npc.ui.profiles.routing.body": "தகுதியான பணிகள் இயல்புநிலைக்கும் பெயரிடப்பட்ட சுயவிவரத்திற்கும் இடையே தானாக வழித்தடப்படலாம். Player2 மாதிரிகளை நிர்வகிக்கிறது; இந்த API மாதிரிப் பட்டியலை வெளியிடாது.",
-  "screen.player2npc.ui.profiles.operator_only": "சர்வர் நிர்வாகி அல்லது ஒற்றை வீரர் உரிமையாளர் மட்டுமே மாற்று அமைப்புகளை மாற்ற முடியும்.",
-  "screen.player2npc.ui.profiles.unsupported_proxy": "தனிப்பட்ட கிளையன்ட் ப்ராக்ஸி பயன்முறையில் பெயரிடப்பட்ட சுயவிவர மாற்றம் கிடைக்காது; இயல்புநிலை தொடர்ந்து செயல்படும்.",
-  "screen.player2npc.ui.profiles.footer": "சர்வர் மாற்று மாற்றங்கள் உடனடியாகப் பயன்படுத்தப்படும் — மறுதொடக்கம் தேவையில்லை.",
-  "screen.player2npc.ui.profiles.source": "server_player2.json",
   "screen.player2npc.ui.advanced.unavailable": "இந்தப் பலகம் இப்போது படிக்க மட்டும். Joules செலவிடும், குறியீடுகளை மீண்டும் உருவாக்கும், சுயவிவரங்களைத் திருத்தும் அல்லது நினைவகத்தைத் தொடும் கட்டுப்பாடுகள் பாதுகாப்பான சேவை ஒப்பந்தம் கிடைக்கும் வரை முடக்கப்பட்டுள்ளன.",
   "screen.player2npc.ui.tab.automation_items": "தானியக்கம் மற்றும் பொருட்கள்",
   "screen.player2npc.ui.settings.section.general_limits": "பொதுவானவை மற்றும் வரம்புகள்",
@@ -837,12 +779,10 @@
   "message.player2npc.companion.restore_identity_conflict": "%s-க்கு மீட்டெடுக்கக்கூடிய பல உடல்கள் உள்ளன; ஆனால் அவற்றில் எது சரியான சரக்கைக் கொண்டுள்ளது என்பது உறுதியாகத் தெரியவில்லை. சரக்கு பழைய நிலைக்குத் திரும்பும் அபாயத்தைத் தவிர்க்க அவை அனைத்தும் பாதுகாக்கப்பட்டன.",
   "message.player2npc.companion.owner_handoff_degraded": "நீங்கள் மறுபிறப்பு பெற்ற பிறகு துணையாளரின் மீட்பு தாமதமானது. நிலை பாதுகாக்கப்பட்டது; மீட்பு தானாகவே மீண்டும் முயற்சிக்கப்படும்.",
   "message.player2npc.companion.noncanonical_death_quarantined": "சரக்கு முரண்பாட்டின்போது %s-இன் மாற்று உடல் ஒன்று இறந்தது. அதன் நிலை நீக்கப்படாமல் தனிமைப்படுத்திப் பாதுகாக்கப்பட்டது.",
-  "message.player2npc.companion.noncanonical_death_quarantine_failed": "சரக்கு முரண்பாட்டின்போது %s-இன் மாற்று உடல் ஒன்று இறந்தது; ஆனால் அதன் தனிமைப்படுத்தல் பதிவைச் சேமிக்க முடியவில்லை. முதன்மை நிலை மேலெழுதப்படவில்லை."
-  ,
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "சரக்கு முரண்பாட்டின்போது %s-இன் மாற்று உடல் ஒன்று இறந்தது; ஆனால் அதன் தனிமைப்படுத்தல் பதிவைச் சேமிக்க முடியவில்லை. முதன்மை நிலை மேலெழுதப்படவில்லை.",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "துணையாளர்களை அவர்கள் துண்டிக்கப்பட்ட இடத்திற்குத் திருப்பி அனுப்பு",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "கைமுறையாகத் துண்டித்தல், உரிமையாளர் வெளியேறுதல் மற்றும் சேவையகத்தின் சீரான நிறுத்தம் ஆகியவற்றை விளக்குகிறது; முடக்கப்பட்டால், உரிமையாளரின் அருகிலான வழக்கமான திரும்புதல் பயன்படுத்தப்படும்.",
   "message.player2npc.companion.disconnect_return.capture_failed": "%s துண்டிக்கப்பட்டது, ஆனால் அதன் துல்லியமான திரும்பும் இடத்தைச் சேமிக்க முடியவில்லை.",
   "message.player2npc.companion.disconnect_return.deferred_capture_failed": "%s-ன் முந்தைய துண்டிப்பு இடம் கிடைக்கவில்லை; எனவே வழக்கமான திரும்பும் நடத்தை பயன்படுத்தப்பட்டது.",
   "message.player2npc.companion.disconnect_return.fallback": "%s-ன் சேமிக்கப்பட்ட இடம் கிடைக்கவில்லை அல்லது பாதுகாப்பாக இல்லை; எனவே துணையாளர் அதன் உரிமையாளரின் அருகில் திரும்பினார்."
-
 }

@@ -3,7 +3,6 @@
   "key.player2npc.stt_toggle": "STT टॉगल करें",
   "key.player2npc.tts_toggle": "TTS टॉगल करें",
   "category.player2npc.keys": "Player2NPC",
-
   "screen.player2npc.stt_consent.title": "आवाज़ इनपुट (STT) सक्षम करें?",
   "screen.player2npc.stt_consent.line1": "दबाकर रखने पर, STT कुंजी Player2 ऐप में आवाज़ पहचान शुरू करती है।",
   "screen.player2npc.stt_consent.line2": "जब कुंजी दबाकर रखी जाती है, तब Player2 ऐप आवाज़-से-पाठ के लिए आपके माइक्रोफ़ोन का उपयोग करता है।",
@@ -16,50 +15,41 @@
   "screen.player2npc.stt_consent.revoke": "सहमति वापस लें",
   "screen.player2npc.stt_consent.close": "बंद करें",
   "screen.player2npc.stt_consent.revoked_msg": "आवाज़ इनपुट (STT) अक्षम कर दिया गया। सहमति वापस ले ली गई है।",
-
   "screen.player2npc.stt_settings.title": "आवाज़ इनपुट (STT) सेटिंग्स",
   "screen.player2npc.stt_settings.status_on": "आवाज़ इनपुट सक्षम है।",
   "screen.player2npc.stt_settings.revoke_hint": "सहमति वापस लेने से STT अक्षम हो जाता है और आपकी सहमति साफ़ हो जाती है।",
   "screen.player2npc.stt_settings.revoke_hint2": "आप STT कुंजी को फिर से दबाकर रखकर इसे पुनः सक्षम कर सकते हैं।",
-
   "screen.player2npc.character_selection.voice_settings": "आवाज़ सेटिंग्स",
   "screen.player2npc.character_selection.title": "उपलब्ध किरदार",
   "screen.player2npc.character_selection.reauthenticate": "पुनः प्रमाणित करें",
   "screen.player2npc.character_selection.loading": "लोड हो रहा है...",
-
   "screen.player2npc.character_detail.title": "किरदार का विवरण",
   "screen.player2npc.character_detail.summon": "स्पॉन करें",
   "screen.player2npc.character_detail.despawn": "डिस्पॉन करें",
   "screen.player2npc.character_detail.back": "पीछे",
-
   "message.player2npc.welcome.greeting": "Player2NPC में आपका स्वागत है!",
   "message.player2npc.welcome.spawn_hint": "साथी को स्पॉन करने के लिए H दबाएं। (सुनिश्चित करें कि आपने player2.game पर कम से कम एक किरदार चयनित किया हुआ है)",
   "message.player2npc.welcome.tts_hint": "टेक्स्ट-टू-स्पीच (TTS) को टॉगल करने के लिए %1$s दबाएं",
   "message.player2npc.tts.enabled": "TTS सक्षम किया गया",
   "message.player2npc.tts.disabled": "TTS अक्षम किया गया",
-
   "message.player2npc.companion.died_permadeath": "आपका साथी %s स्थायी रूप से मर गया (हार्डकोर)। इसे अब इस दुनिया में स्पॉन नहीं किया जा सकता।",
   "message.player2npc.companion.died_no_respawn": "आपका साथी %s मर गया। स्वतः पुनः-स्पॉन बंद है — इसे वापस लाने के लिए साथी मेनू का उपयोग करें / इसे स्पॉन करें।",
   "message.player2npc.companion.died": "आपका साथी %s मर गया!",
   "message.player2npc.companion.respawned_near": "यह आपके पास फिर से स्पॉन हो गया!",
-
   "message.player2npc.spawn.denied_permadeath": "साथी %s इस दुनिया में स्थायी रूप से मर चुका है और अब इसे स्पॉन नहीं किया जा सकता।",
   "message.player2npc.spawn.denied_active_limit": "साथी को स्पॉन नहीं किया जा सकता: सर्वर की %s सक्रिय साथियों की सीमा पूरी हो चुकी है।",
   "message.player2npc.spawn.denied_storage_limit": "साथी को स्पॉन नहीं किया जा सकता: नए किरदारों के लिए सर्वर किरदार संग्रहण सीमा (%s id) पूरी हो चुकी है।",
   "message.player2npc.spawn.skipped_permadeath": "साथी %s को स्पॉन नहीं किया गया — वह इस दुनिया में स्थायी रूप से मर चुका है।",
-
   "command.player2npc.botwhitelist.list_empty": "आपकी बॉट व्हाइटलिस्ट खाली है।",
   "command.player2npc.botwhitelist.list_header": "आपकी बॉट व्हाइटलिस्ट (%s प्रविष्टियाँ):",
   "command.player2npc.botwhitelist.no_match": "कोई मिलान व्हाइटलिस्ट प्रविष्टि नहीं मिली।",
   "command.player2npc.botwhitelist.added": "व्हाइटलिस्ट प्रविष्टि जोड़ी गई।",
   "command.player2npc.botwhitelist.removed": "व्हाइटलिस्ट प्रविष्टि हटाई गई।",
-
   "command.player2npc.botblacklist.list_empty": "आपकी बॉट ब्लैकलिस्ट खाली है।",
   "command.player2npc.botblacklist.list_header": "आपकी बॉट ब्लैकलिस्ट (%s प्रविष्टियाँ):",
   "command.player2npc.botblacklist.no_match": "कोई मिलान ब्लैकलिस्ट प्रविष्टि नहीं मिली।",
   "command.player2npc.botblacklist.added": "ब्लैकलिस्ट प्रविष्टि जोड़ी गई।",
   "command.player2npc.botblacklist.removed": "ब्लैकलिस्ट प्रविष्टि हटाई गई।",
-
   "command.player2npc.botlist.missing_username": "उपयोगकर्ता नाम अनुपलब्ध है।",
   "command.player2npc.botlist.missing_username_or_character": "उपयोगकर्ता नाम या कैरेक्टर अनुपलब्ध है।",
   "command.player2npc.botlist.uuid_resolve_fail_detailed": "'%s' के लिए खिलाड़ी का UUID पता नहीं लगाया जा सका। उन्हें ऑनलाइन होना चाहिए, प्रोफ़ाइल कैश में होना चाहिए, या पहले इस दुनिया में शामिल हो चुके होने चाहिए (server_username_uuid_cache.json)।",
@@ -72,10 +62,8 @@
   "command.player2npc.botlist.entry_by_id": "- %s (किरदार: id=%s)",
   "command.player2npc.botlist.entry_by_name": "- %s (किरदार: name=%s)",
   "command.player2npc.botlist.entry_by_id_and_name": "- %s (किरदार: id=%s, name=%s)",
-
   "command.player2npc.common.missing_username": "उपयोगकर्ता नाम गुम है।",
   "command.player2npc.common.save_failed": "सहेजने में विफल: %s",
-
   "command.player2npc.userwhitelist.list_empty": "आपकी उपयोगकर्ता व्हाइटलिस्ट खाली है।",
   "command.player2npc.userwhitelist.list_header": "आपकी उपयोगकर्ता व्हाइटलिस्ट (%s):",
   "command.player2npc.userwhitelist.entry": "- %s",
@@ -83,7 +71,6 @@
   "command.player2npc.userwhitelist.add_success": "उपयोगकर्ता व्हाइटलिस्ट में जोड़ा गया।",
   "command.player2npc.userwhitelist.remove_not_found": "कोई मेल खाती उपयोगकर्ता व्हाइटलिस्ट प्रविष्टि नहीं मिली।",
   "command.player2npc.userwhitelist.remove_success": "उपयोगकर्ता व्हाइटलिस्ट से हटाया गया।",
-
   "command.player2npc.userblacklist.list_empty": "आपकी उपयोगकर्ता ब्लैकलिस्ट खाली है।",
   "command.player2npc.userblacklist.list_header": "आपकी उपयोगकर्ता ब्लैकलिस्ट (%s):",
   "command.player2npc.userblacklist.entry": "- %s",
@@ -91,7 +78,6 @@
   "command.player2npc.userblacklist.add_success": "उपयोगकर्ता ब्लैकलिस्ट में जोड़ा गया।",
   "command.player2npc.userblacklist.remove_not_found": "कोई मेल खाती उपयोगकर्ता ब्लैकलिस्ट प्रविष्टि नहीं मिली।",
   "command.player2npc.userblacklist.remove_success": "उपयोगकर्ता ब्लैकलिस्ट से हटाया गया।",
-
   "command.player2npc.user_settings.show.user_list_mode_label": "userListMode: ",
   "command.player2npc.user_settings.show.bot_list_mode_label": "botListMode: ",
   "command.player2npc.user_settings.show.auto_equip_label": "autoEquipArmor (कवच + हथियार ऑटो-इक्विप): ",
@@ -120,7 +106,6 @@
   "command.player2npc.user_settings.bot_permadeath_set_player": "बॉट-परमाडेथ %s पर सेट किया गया (आपका प्रति-खिलाड़ी कॉन्फ़िगरेशन)",
   "command.player2npc.user_settings.server_override_set_on": "सर्वर-ओवरराइड चालू पर सेट किया गया (सर्वर कॉन्फ़िगरेशन प्रभावी होता है)",
   "command.player2npc.user_settings.server_override_set_off": "सर्वर-ओवरराइड बंद पर सेट किया गया (डेडिकेटेड सर्वर पर प्रति-खिलाड़ी कॉन्फ़िगरेशन लागू होता है)",
-
   "command.player2npc.storage.error.missing_id": "कैरेक्टर ID गुम है।",
   "command.player2npc.storage.delete_self.success_all": "आपके लिए सभी संग्रहीत कैरेक्टर डेटा हटा दिया गया।",
   "command.player2npc.storage.delete.error_io": "हटाना विफल: %s",
@@ -135,7 +120,6 @@
   "command.player2npc.storage.list.header_disk": "  कुल डिस्क (मालिक/%s): ",
   "command.player2npc.storage.list.row": "%1$s | %2$s | %3$s | %4$s",
   "command.player2npc.storage.list.empty": "(कोई कैरेक्टर फ़ोल्डर नहीं)",
-
   "command.player2npc.budget.soft.disabled": "AI कॉल सॉफ्ट लिमिट अक्षम है।",
   "command.player2npc.budget.soft.set": "सॉफ्ट लिमिट को प्रति विंडो %s कॉल पर सेट किया गया।",
   "command.player2npc.budget.hard.disabled": "AI कॉल हार्ड लिमिट अक्षम है।",
@@ -162,14 +146,12 @@
   "command.player2npc.budget.status.label_patron_tier": "पैट्रन टियर: ",
   "command.player2npc.budget.status.label_joules": "Joules: ",
   "command.player2npc.budget.status.joules_unfetched": "अभी तक प्राप्त नहीं हुआ (अगली AI कॉल पर रीफ्रेश होगा)",
-
   "help.player2npc.index_header": "Player2NPC कमांड्स — विवरण के लिए /player2npc help <command> का उपयोग करें",
   "help.player2npc.index_empty": "यहां आपके लिए कोई कमांड उपलब्ध नहीं है।",
   "help.player2npc.unknown": "अज्ञात सबकमांड। कमांड सूची के लिए /player2npc help आज़माएं।",
   "help.player2npc.help.short": "यह कमांड सूची दिखाएं, या किसी एक कमांड का विवरण दिखाएं।",
   "help.player2npc.help.arg.command": "वह कमांड पथ जिसके लिए विस्तृत सहायता दिखानी है।",
   "help.player2npc.help.arg.page": "दिखाने के लिए पृष्ठ संख्या।",
-
   "help.player2npc.storage-delete-id.short": "अपने संग्रहीत साथी किरदारों में से किसी एक को उसकी id द्वारा हटाएं।",
   "help.player2npc.storage-delete-id.arg.id": "हटाने के लिए सटीक किरदार id (फ़ोल्डर नाम)।",
   "help.player2npc.storage-delete-name.short": "अपने संग्रहीत साथी किरदारों में से किसी एक को पूरे नाम द्वारा हटाएं।",
@@ -177,7 +159,6 @@
   "help.player2npc.storage-delete-short.short": "अपने संग्रहीत साथी किरदारों में से किसी एक को छोटे नाम द्वारा हटाएं।",
   "help.player2npc.storage-delete-short.arg.short": "किरदार का छोटा नाम; यह ठीक एक संग्रहीत किरदार से मेल खाना चाहिए।",
   "help.player2npc.storage-delete-all.short": "अपने सभी संग्रहीत साथी किरदार डेटा को हटाएं।",
-
   "help.player2npc.storage-op-delete-id-player.short": "ऑपरेटर: id के आधार पर किसी अन्य खिलाड़ी का संग्रहीत चरित्र हटाएं।",
   "help.player2npc.storage-op-delete-id-player.arg.id": "लक्षित खिलाड़ी के लिए हटाए जाने वाले चरित्र की सटीक id।",
   "help.player2npc.storage-op-delete-id-player.arg.targets": "वह स्वामी खिलाड़ी जिसका संग्रहीत चरित्र हटाया जाता है।",
@@ -193,7 +174,6 @@
   "help.player2npc.storage-op-list-player.arg.targets": "वह स्वामी खिलाड़ी जिसके संग्रहीत चरित्र सूचीबद्ध किए जाते हैं।",
   "help.player2npc.storage-op-list-uuid.short": "ऑपरेटर: किसी खिलाड़ी UUID के लिए संग्रहीत चरित्रों को सूचीबद्ध करें।",
   "help.player2npc.storage-op-list-uuid.arg.uuid": "स्वामी का UUID, उन ऑफ़लाइन खिलाड़ियों के लिए जो प्रोफ़ाइल कैश में नहीं हैं।",
-
   "help.player2npc.botblacklist-list.short": "अपनी बॉट ब्लैकलिस्ट प्रविष्टियां सूचीबद्ध करें।",
   "help.player2npc.botblacklist-add.short": "किसी अन्य खिलाड़ी के साथियों को आपके साथ बातचीत करने से रोकें।",
   "help.player2npc.botblacklist-add.arg.username": "वह स्वामी खिलाड़ी का उपयोगकर्ता नाम जिसके साथियों को अवरुद्ध किया जाता है।",
@@ -201,7 +181,6 @@
   "help.player2npc.botblacklist-remove.short": "अपनी बॉट ब्लैकलिस्ट से एक प्रविष्टि हटाएं।",
   "help.player2npc.botblacklist-remove.arg.username": "जिस मालिक खिलाड़ी को अनब्लॉक करना है, उसका यूज़रनेम।",
   "help.player2npc.botblacklist-remove.arg.character": "वैकल्पिक: अनब्लॉक करने के लिए विशिष्ट कैरेक्टर आईडी या नाम; सभी साथियों की प्रविष्टि के लिए इसे छोड़ दें।",
-
   "help.player2npc.botwhitelist-list.short": "अपनी बॉट व्हाइटलिस्ट प्रविष्टियां सूचीबद्ध करें।",
   "help.player2npc.botwhitelist-add.short": "केवल सूचीबद्ध खिलाड़ियों के साथियों को आपके साथ इंटरैक्ट करने की अनुमति दें।",
   "help.player2npc.botwhitelist-add.arg.username": "उस मालिक खिलाड़ी का यूज़रनेम जिसके साथियों को अनुमति है।",
@@ -209,19 +188,16 @@
   "help.player2npc.botwhitelist-remove.short": "अपनी बॉट व्हाइटलिस्ट से एक प्रविष्टि हटाएं।",
   "help.player2npc.botwhitelist-remove.arg.username": "व्हाइटलिस्ट से हटाने के लिए मालिक खिलाड़ी का यूज़रनेम।",
   "help.player2npc.botwhitelist-remove.arg.character": "वैकल्पिक: हटाने के लिए विशिष्ट कैरेक्टर आईडी या नाम; सभी साथियों की प्रविष्टि के लिए इसे छोड़ दें।",
-
   "help.player2npc.userblacklist-list.short": "अपनी ब्लैकलिस्ट के उपयोगकर्ताओं को सूचीबद्ध करें।",
   "help.player2npc.userblacklist-add.short": "किसी खिलाड़ी के खाते को अपने साथियों से ब्लॉक करें।",
   "help.player2npc.userblacklist-add.arg.username": "अपनी उपयोगकर्ता ब्लैकलिस्ट में जोड़ने के लिए यूज़रनेम।",
   "help.player2npc.userblacklist-remove.short": "अपनी उपयोगकर्ता ब्लैकलिस्ट से किसी खिलाड़ी को हटाएं।",
   "help.player2npc.userblacklist-remove.arg.username": "अपनी उपयोगकर्ता ब्लैकलिस्ट से हटाने के लिए यूज़रनेम।",
-
   "help.player2npc.userwhitelist-list.short": "अपनी व्हाइटलिस्ट के उपयोगकर्ताओं को सूचीबद्ध करें।",
   "help.player2npc.userwhitelist-add.short": "केवल सूचीबद्ध खिलाड़ियों के खातों को आपके साथियों के साथ इंटरैक्ट करने की अनुमति दें।",
   "help.player2npc.userwhitelist-add.arg.username": "अपनी उपयोगकर्ता व्हाइटलिस्ट में जोड़ने के लिए यूज़रनेम।",
   "help.player2npc.userwhitelist-remove.short": "अपनी उपयोगकर्ता व्हाइटलिस्ट से किसी खिलाड़ी को हटाएं।",
   "help.player2npc.userwhitelist-remove.arg.username": "अपनी उपयोगकर्ता व्हाइटलिस्ट से हटाने के लिए यूज़रनेम।",
-
   "help.player2npc.user-settings-show.short": "अपनी वर्तमान साथी उपयोगकर्ता सेटिंग्स और उनका स्रोत दिखाएं।",
   "help.player2npc.user-settings-auto-equip-on.short": "अपने साथियों को स्वचालित रूप से कवच और हथियार पहनाना चालू करें।",
   "help.player2npc.user-settings-auto-equip-off.short": "अपने साथियों को स्वचालित रूप से कवच और हथियार पहनाना बंद करें।",
@@ -239,7 +215,6 @@
   "help.player2npc.user-settings-bot-permadeath-off.perm": "सर्वर-ओवरराइड सक्षम किसी समर्पित सर्वर पर यह केवल ऑपरेटर के लिए है; अन्यथा कोई भी खिलाड़ी इसे सेट कर सकता है।",
   "help.player2npc.user-settings-server-override-on.short": "ऑपरेटर: सर्वर कॉन्फ़िगरेशन को हर खिलाड़ी की जीवनचक्र सेटिंग्स को ओवरराइड करने दें।",
   "help.player2npc.user-settings-server-override-off.short": "ऑपरेटर: समर्पित सर्वरों पर प्रत्येक खिलाड़ी की अपनी जीवनचक्र सेटिंग्स लागू होने दें।",
-
   "help.player2npc.budget-soft.short": "प्रति-विंडो सॉफ्ट AI कॉल सीमा सेट करें (पहुंचने पर चेतावनी देता है)।",
   "help.player2npc.budget-soft.arg.calls": "सॉफ्ट चेतावनी से पहले अनुमत कॉलों की संख्या; 0 सॉफ्ट सीमा को अक्षम कर देता है।",
   "help.player2npc.budget-hard.short": "प्रति-विंडो हार्ड AI कॉल सीमा सेट करें (पहुंचने पर अवरुद्ध करता है)।",
@@ -253,10 +228,7 @@
   "help.player2npc.budget-joules_refresh.short": "संचित Joules बैलेंस के रीफ्रेश होने की आवृत्ति सेट करें।",
   "help.player2npc.budget-joules_refresh.arg.seconds": "सेकंड में रीफ्रेश अंतराल (60-86400)।",
   "help.player2npc.budget-reset.short": "अपनी बजट विंडो और कैश्ड Joules बैलेंस को रीसेट करें।",
-  "help.player2npc.budget-status.short": "अपनी वर्तमान बजट सीमाएं और उपयोग दिखाएं।"
-,
-
-
+  "help.player2npc.budget-status.short": "अपनी वर्तमान बजट सीमाएं और उपयोग दिखाएं।",
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "शुरुआत",
   "screen.player2npc.ui.tab.search": "खोज",
@@ -271,7 +243,6 @@
   "screen.player2npc.ui.tab.access_lists": "पहुँच सूचियाँ",
   "screen.player2npc.ui.tab.mod_intelligence": "मॉड बुद्धिमत्ता",
   "screen.player2npc.ui.tab.ai_memory": "AI और स्मृति",
-  "screen.player2npc.ui.tab.profiles_models": "प्रोफ़ाइल और मॉडल",
   "screen.player2npc.ui.action.refresh": "ताज़ा करें",
   "screen.player2npc.ui.action.authorize_mod": "मॉड को अधिकृत करें",
   "screen.player2npc.ui.action.player2_discord": "Player2 Discord",
@@ -463,35 +434,6 @@
   "screen.player2npc.ui.ai_memory.control.narration": "%1$s: %2$s",
   "screen.player2npc.ui.ai_memory.footer": "बदलाव तुरंत लागू होते हैं — कॉन्फ़िगरेशन फ़ाइल या चैट कमांड आवश्यक नहीं",
   "screen.player2npc.ui.ai_memory.source": "server_player2.json",
-  "screen.player2npc.ui.profiles.title": "प्रोफ़ाइल और मॉडल",
-  "screen.player2npc.ui.profiles.body": "नाम वाली प्रोफ़ाइल केवल Patron सुविधा है — Player2 ऐप से प्रबंधित होती है।",
-  "screen.player2npc.ui.profiles.loading.title": "प्रोफ़ाइल लोड हो रही हैं",
-  "screen.player2npc.ui.profiles.loading.body": "आपका Player2 कनेक्शन और प्रोफ़ाइल पहुँच जाँची जा रही है...",
-  "screen.player2npc.ui.profiles.auth_required.title": "Player2 कनेक्ट करें",
-  "screen.player2npc.ui.profiles.auth_required.body": "Player2NPC को अधिकृत करें, फिर प्रोफ़ाइल लोड करने के लिए ताज़ा करें।",
-  "screen.player2npc.ui.profiles.load_failed.title": "प्रोफ़ाइल उपलब्ध नहीं",
-  "screen.player2npc.ui.profiles.load_failed.body": "Player2 से प्रोफ़ाइल लोड नहीं हो सकीं। ऐप जाँचें और ताज़ा करें।",
-  "screen.player2npc.ui.profiles.patron_required.title": "Patron प्रोफ़ाइल उपलब्ध नहीं",
-  "screen.player2npc.ui.profiles.patron_required.body": "नाम वाली प्रोफ़ाइल का उपयोग करने के लिए Player2 Patron योजना आवश्यक है।",
-  "screen.player2npc.ui.profiles.second_profile_required.title": "दूसरी प्रोफ़ाइल बनाएँ",
-  "screen.player2npc.ui.profiles.second_profile_required.body": "Player2 ऐप में नाम वाली प्रोफ़ाइल बनाएँ, फिर इस पैनल को ताज़ा करें।",
-  "screen.player2npc.ui.profiles.default_name": "डिफ़ॉल्ट",
-  "screen.player2npc.ui.profiles.active": "सक्रिय",
-  "screen.player2npc.ui.profiles.default_description": "हल्की कॉल के लिए और नाम वाली रूटिंग उपलब्ध न होने पर सुरक्षित फ़ॉलबैक के रूप में उपयोग होती है।",
-  "screen.player2npc.ui.profiles.named_description": "योग्य योजना और निर्णय कॉल के लिए उपयोग होती है; इसका मॉडल Player2 ऐप में प्रबंधित होता है।",
-  "screen.player2npc.ui.profiles.soft_limit.title": "सॉफ्ट-लिमिट व्यवहार",
-  "screen.player2npc.ui.profiles.soft_limit.description": "हार्ड स्टॉप नई कॉल रोकता है; स्टेप डाउन चुनी गई फ़ॉलबैक प्रोफ़ाइल का उपयोग करता है।",
-  "screen.player2npc.ui.profiles.hard_stop": "हार्ड स्टॉप",
-  "screen.player2npc.ui.profiles.step_down": "स्टेप डाउन प्रोफ़ाइल",
-  "screen.player2npc.ui.profiles.fallback.title": "फ़ॉलबैक प्रोफ़ाइल",
-  "screen.player2npc.ui.profiles.fallback.description": "सॉफ्ट लिमिट के बाद उपयोग की जाने वाली प्रोफ़ाइल; डिफ़ॉल्ट नाम वाली प्रोफ़ाइल रूटिंग को बायपास करता है।",
-  "screen.player2npc.ui.profiles.fallback_unavailable": "सहेजी गई नाम वाली प्रोफ़ाइल इस Player2 खाते के लिए उपलब्ध नहीं है। डिफ़ॉल्ट या कोई दूसरी प्रोफ़ाइल चुनें।",
-  "screen.player2npc.ui.profiles.routing.title": "स्वचालित रूटिंग",
-  "screen.player2npc.ui.profiles.routing.body": "योग्य कार्य डिफ़ॉल्ट और नाम वाली प्रोफ़ाइल के बीच अपने-आप रूट हो सकते हैं। Player2 अपने मॉडल प्रबंधित करता है; यह API मॉडल सूची उपलब्ध नहीं कराती।",
-  "screen.player2npc.ui.profiles.operator_only": "केवल सर्वर एडमिन या सिंगलप्लेयर मालिक फ़ॉलबैक सेटिंग बदल सकता है।",
-  "screen.player2npc.ui.profiles.unsupported_proxy": "समर्पित क्लाइंट प्रॉक्सी मोड में नाम वाली प्रोफ़ाइल बदलना उपलब्ध नहीं है; डिफ़ॉल्ट फिर भी काम करता है।",
-  "screen.player2npc.ui.profiles.footer": "सर्वर फ़ॉलबैक बदलाव तुरंत लागू होते हैं — रीस्टार्ट आवश्यक नहीं।",
-  "screen.player2npc.ui.profiles.source": "server_player2.json",
   "screen.player2npc.ui.advanced.unavailable": "यह पैनल अभी केवल-पढ़ने के लिए है। Joules खर्च करने, इंडेक्स फिर बनाने, प्रोफ़ाइल संपादित करने या स्मृति छूने वाले नियंत्रण सुरक्षित सेवा अनुबंध उपलब्ध होने तक अक्षम हैं।",
   "screen.player2npc.ui.tab.automation_items": "ऑटोमेशन और आइटम",
   "screen.player2npc.ui.settings.section.general_limits": "सामान्य और सीमाएँ",
@@ -837,12 +779,10 @@
   "message.player2npc.companion.restore_identity_conflict": "%s के कई शरीर बहाल किए जा सकते हैं, लेकिन यह तय नहीं है कि सही इन्वेंटरी किसके पास है। इन्वेंटरी के पुराने रूप में लौट जाने का जोखिम लेने के बजाय उन सभी को सुरक्षित रखा गया।",
   "message.player2npc.companion.owner_handoff_degraded": "आपके पुनः स्पॉन होने के बाद साथी की बहाली में देरी हुई। स्थिति सुरक्षित रखी गई है और बहाली का प्रयास अपने-आप फिर होगा।",
   "message.player2npc.companion.noncanonical_death_quarantined": "इन्वेंटरी के टकराव के दौरान %s का एक वैकल्पिक शरीर मर गया। उसकी स्थिति मिटाने के बजाय अलग सुरक्षित रखी गई।",
-  "message.player2npc.companion.noncanonical_death_quarantine_failed": "इन्वेंटरी के टकराव के दौरान %s का एक वैकल्पिक शरीर मर गया, लेकिन उसे अलग सुरक्षित रखने का रिकॉर्ड सहेजा नहीं जा सका। मुख्य स्थिति पर कुछ नहीं लिखा गया।"
-  ,
+  "message.player2npc.companion.noncanonical_death_quarantine_failed": "इन्वेंटरी के टकराव के दौरान %s का एक वैकल्पिक शरीर मर गया, लेकिन उसे अलग सुरक्षित रखने का रिकॉर्ड सहेजा नहीं जा सका। मुख्य स्थिति पर कुछ नहीं लिखा गया।",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "साथियों को उनके डिस्कनेक्ट स्थान पर लौटाएँ",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "मैन्युअल डिस्कनेक्ट, मालिक के लॉग आउट और सुव्यवस्थित सर्वर शटडाउन की व्याख्या करता है; अक्षम करने पर साथी सामान्य रूप से मालिक के पास लौटेंगे।",
   "message.player2npc.companion.disconnect_return.capture_failed": "%s डिस्कनेक्ट हो गया, लेकिन उसका सटीक वापसी स्थान सहेजा नहीं जा सका।",
   "message.player2npc.companion.disconnect_return.deferred_capture_failed": "%s का पिछला डिस्कनेक्ट स्थान उपलब्ध नहीं था, इसलिए सामान्य वापसी व्यवहार का उपयोग किया गया।",
   "message.player2npc.companion.disconnect_return.fallback": "%s का सहेजा गया स्थान उपलब्ध नहीं था या असुरक्षित था, इसलिए साथी अपने मालिक के पास लौट आया।"
-
 }

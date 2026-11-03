@@ -5,6 +5,8 @@ import com.goodbird.player2npc.companion.gui.GuiActionResult;
 import com.player2.playerengine.PlayerEngineSettingsAdminService;
 import com.player2.playerengine.player2api.config.Player2ServerConfigAdminService;
 import com.player2.playerengine.player2api.config.Player2ServerConfigHolder;
+import com.player2.playerengine.player2api.routing.ModelSuggestionStore;
+import com.player2.playerengine.player2api.routing.ModelSuggestionStore.SuggestionSnapshot;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,6 +27,12 @@ public final class Player2NpcConfigService {
 
     public static void appendSnapshot(MinecraftServer server, ServerPlayer player, Player2NpcTab tab,
                                       Map<String, String> fields) {
+        appendSnapshot(server, player, tab, fields,
+                tab == Player2NpcTab.PROFILES_MODELS ? ModelSuggestionStore.snapshot() : null);
+    }
+
+    public static void appendSnapshot(MinecraftServer server, ServerPlayer player, Player2NpcTab tab,
+                                      Map<String, String> fields, SuggestionSnapshot suggestionSnapshot) {
         if (fields == null) {
             return;
         }
@@ -39,6 +47,9 @@ public final class Player2NpcConfigService {
 
         if (tab == null) {
             return;
+        }
+        if (tab == Player2NpcTab.PROFILES_MODELS) {
+            fields.putAll(AiModelsPresetFields.build(suggestionSnapshot));
         }
         List<GuiSettingDefinition> definitions = GuiSettingsCatalog.forTab(tab.wireName());
         PlayerEngineSettingsAdminService.SnapshotResult playerEngineSnapshot = null;
@@ -164,7 +175,7 @@ public final class Player2NpcConfigService {
         };
     }
 
-    private static GuiActionResult mapResult(Player2ServerConfigAdminService.UpdateResult result) {
+    static GuiActionResult mapResult(Player2ServerConfigAdminService.UpdateResult result) {
         return switch (result) {
             case OK -> GuiActionResult.ok();
             case INVALID_VALUE -> GuiActionResult.rejected("invalid_value");
@@ -172,6 +183,7 @@ public final class Player2NpcConfigService {
             case LOAD_FAILED -> GuiActionResult.rejected("load_failed");
             case SAVED_LIVE_APPLY_FAILED -> GuiActionResult.rejected("saved_live_apply_failed");
             case SAVE_FAILED -> GuiActionResult.rejected("save_failed");
+            case LIST_CHANGED -> GuiActionResult.rejected("list_changed");
         };
     }
 }

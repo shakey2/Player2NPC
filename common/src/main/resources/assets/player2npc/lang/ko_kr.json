@@ -3,7 +3,6 @@
   "key.player2npc.stt_toggle": "음성 인식(STT) 전환",
   "key.player2npc.tts_toggle": "텍스트 음성 변환(TTS) 전환",
   "category.player2npc.keys": "Player2NPC",
-
   "screen.player2npc.stt_consent.title": "음성 입력을 활성화하시겠습니까? (STT)",
   "screen.player2npc.stt_consent.line1": "STT 키를 누르고 있으면 Player2 앱에서 음성 인식이 시작됩니다.",
   "screen.player2npc.stt_consent.line2": "키를 누르고 있는 동안 Player2 앱은 음성 인식(STT)을 위해 마이크를 사용합니다.",
@@ -16,51 +15,42 @@
   "screen.player2npc.stt_consent.revoke": "동의 철회",
   "screen.player2npc.stt_consent.close": "닫기",
   "screen.player2npc.stt_consent.revoked_msg": "음성 입력(STT)이 비활성화되었습니다. 동의가 철회되었습니다.",
-
   "screen.player2npc.stt_settings.title": "음성 입력(STT) 설정",
   "screen.player2npc.stt_settings.status_on": "음성 입력이 활성화되어 있습니다.",
   "screen.player2npc.stt_settings.revoke_hint": "동의를 철회하면 STT가 비활성화되고 동의 여부가 초기화됩니다.",
   "screen.player2npc.stt_settings.revoke_hint2": "STT 키를 다시 누르고 있으면 활성화할 수 있습니다.",
-
   "screen.player2npc.character_selection.voice_settings": "음성 설정",
   "screen.player2npc.character_selection.title": "사용 가능한 캐릭터",
   "screen.player2npc.character_selection.reauthenticate": "재인증",
   "screen.player2npc.character_selection.loading": "불러오는 중...",
-
   "screen.player2npc.character_detail.title": "캐릭터 상세 정보",
   "screen.player2npc.character_detail.summon": "소환",
   "screen.player2npc.character_detail.despawn": "제거",
   "screen.player2npc.character_detail.back": "뒤로",
-
   "message.player2npc.welcome.greeting": "Player2NPC에 오신 것을 환영합니다!",
   "message.player2npc.welcome.spawn_hint": "동료를 소환하려면 H 키를 누르세요. (player2.game에서 캐릭터를 하나 이상 선택했는지 확인하세요)",
   "message.player2npc.welcome.tts_hint": "텍스트 음성 변환(TTS)을 켜거나 끄려면 %1$s 키를 누르세요",
   "message.player2npc.tts.enabled": "TTS 활성화됨",
   "message.player2npc.tts.disabled": "TTS 비활성화됨",
-
   "message.player2npc.companion.died_permadeath": "동료 %s이(가) 영구적으로 사망했습니다 (하드코어). 이 월드에서는 더 이상 소환할 수 없습니다.",
   "message.player2npc.companion.died_no_respawn": "동료 %s이(가) 사망했습니다. 자동 리스폰이 꺼져 있습니다 — 동료 메뉴를 사용하거나 다시 소환하여 되돌리세요.",
   "message.player2npc.companion.died": "동료 %s이(가) 사망했습니다!",
   "message.player2npc.companion.respawned_near": "근처에 다시 소환되었습니다!",
   "message.player2npc.companion.relocate_failed": "%s이(가) 돌아오지 못했습니다 — 다시 소환해 보세요.",
-
   "message.player2npc.spawn.denied_permadeath": "동료 %s이(가) 이 월드에서 영구적으로 사망하여 더 이상 소환할 수 없습니다.",
   "message.player2npc.spawn.denied_active_limit": "동료를 소환할 수 없습니다: 서버의 활성 동료 제한인 %s명에 도달했습니다.",
   "message.player2npc.spawn.denied_storage_limit": "동료를 소환할 수 없습니다: 새 캐릭터에 대한 서버 캐릭터 저장 한도(%s개 ID)에 도달했습니다.",
   "message.player2npc.spawn.skipped_permadeath": "동료 %s은(는) 소환되지 않았습니다 — 이 세계에서 영구적으로 사망했습니다.",
-
   "command.player2npc.botwhitelist.list_empty": "봇 화이트리스트가 비어 있습니다.",
   "command.player2npc.botwhitelist.list_header": "봇 화이트리스트 (%s개 항목):",
   "command.player2npc.botwhitelist.no_match": "일치하는 화이트리스트 항목이 없습니다.",
   "command.player2npc.botwhitelist.added": "화이트리스트 항목을 추가했습니다.",
   "command.player2npc.botwhitelist.removed": "화이트리스트 항목을 삭제했습니다.",
-
   "command.player2npc.botblacklist.list_empty": "봇 블랙리스트가 비어 있습니다.",
   "command.player2npc.botblacklist.list_header": "봇 블랙리스트 (%s개 항목):",
   "command.player2npc.botblacklist.no_match": "일치하는 블랙리스트 항목이 없습니다.",
   "command.player2npc.botblacklist.added": "블랙리스트 항목을 추가했습니다.",
   "command.player2npc.botblacklist.removed": "블랙리스트 항목을 삭제했습니다.",
-
   "command.player2npc.botlist.missing_username": "사용자 이름이 누락되었습니다.",
   "command.player2npc.botlist.missing_username_or_character": "사용자 이름 또는 캐릭터가 누락되었습니다.",
   "command.player2npc.botlist.uuid_resolve_fail_detailed": "'%s'에 대한 플레이어 UUID를 확인할 수 없습니다. 해당 플레이어가 온라인 상태이거나, 프로필 캐시에 있거나, 이전에 이 세계에 접속한 적이 있어야 합니다(server_username_uuid_cache.json).",
@@ -73,10 +63,8 @@
   "command.player2npc.botlist.entry_by_id": "- %s (캐릭터: id=%s)",
   "command.player2npc.botlist.entry_by_name": "- %s (캐릭터: name=%s)",
   "command.player2npc.botlist.entry_by_id_and_name": "- %s (캐릭터: id=%s, name=%s)",
-
   "command.player2npc.common.missing_username": "사용자 이름이 없습니다.",
   "command.player2npc.common.save_failed": "저장 실패: %s",
-
   "command.player2npc.userwhitelist.list_empty": "사용자 화이트리스트가 비어 있습니다.",
   "command.player2npc.userwhitelist.list_header": "사용자 화이트리스트 (%s):",
   "command.player2npc.userwhitelist.entry": "- %s",
@@ -84,7 +72,6 @@
   "command.player2npc.userwhitelist.add_success": "사용자 화이트리스트에 추가되었습니다.",
   "command.player2npc.userwhitelist.remove_not_found": "일치하는 사용자 화이트리스트 항목이 없습니다.",
   "command.player2npc.userwhitelist.remove_success": "사용자 화이트리스트에서 제거되었습니다.",
-
   "command.player2npc.userblacklist.list_empty": "사용자 블랙리스트가 비어 있습니다.",
   "command.player2npc.userblacklist.list_header": "사용자 블랙리스트 (%s):",
   "command.player2npc.userblacklist.entry": "- %s",
@@ -92,7 +79,6 @@
   "command.player2npc.userblacklist.add_success": "사용자 블랙리스트에 추가되었습니다.",
   "command.player2npc.userblacklist.remove_not_found": "일치하는 사용자 블랙리스트 항목이 없습니다.",
   "command.player2npc.userblacklist.remove_success": "사용자 블랙리스트에서 제거되었습니다.",
-
   "command.player2npc.user_settings.show.user_list_mode_label": "userListMode: ",
   "command.player2npc.user_settings.show.bot_list_mode_label": "botListMode: ",
   "command.player2npc.user_settings.show.auto_equip_label": "autoEquipArmor (갑옷과 무기 자동 장착): ",
@@ -121,7 +107,6 @@
   "command.player2npc.user_settings.bot_permadeath_set_player": "봇 영구사망이 %s(으)로 설정되었습니다 (사용자별 설정)",
   "command.player2npc.user_settings.server_override_set_on": "서버 재정의가 켜짐으로 설정되었습니다 (서버 설정이 우선 적용됨)",
   "command.player2npc.user_settings.server_override_set_off": "서버 재정의가 꺼짐으로 설정되었습니다 (전용 서버에서는 사용자별 설정이 적용됨)",
-
   "command.player2npc.storage.error.missing_id": "캐릭터 ID가 누락되었습니다.",
   "command.player2npc.storage.delete_self.success_all": "저장된 캐릭터 데이터를 모두 삭제했습니다.",
   "command.player2npc.storage.delete.error_io": "삭제 실패: %s",
@@ -136,14 +121,12 @@
   "command.player2npc.storage.list.header_disk": "  총 디스크 용량 (소유자/%s): ",
   "command.player2npc.storage.list.row": "%1$s | %2$s | %3$s | %4$s",
   "command.player2npc.storage.list.empty": "(캐릭터 폴더 없음)",
-
   "command.player2npc.cleanup.success_none": "중복된 동료 복제본이 발견되지 않았습니다.",
   "command.player2npc.cleanup.success_removed": "중복된 동료 복제본 %s개를 제거했습니다.",
   "command.player2npc.cleanup.success_removed_named": "%2$s의 중복된 동료 복제본 %1$s개를 제거했습니다.",
   "command.player2npc.cleanup.success_all_summary": "온라인 플레이어 %1$s명의 중복된 동료 복제본을 정리했습니다. 총 %2$s개를 제거했습니다.",
   "command.player2npc.cleanup.error_no_server": "서버가 없습니다.",
   "command.player2npc.cleanup.error_offline": "해당 플레이어가 온라인 상태가 아닙니다. 오프라인 상태에서는 동료 상태를 안전하게 확인할 수 없습니다.",
-
   "command.player2npc.budget.soft.disabled": "AI 호출 소프트 제한이 비활성화되었습니다.",
   "command.player2npc.budget.soft.set": "소프트 제한이 기간당 호출 %s회로 설정되었습니다.",
   "command.player2npc.budget.hard.disabled": "AI 호출 하드 제한이 비활성화되었습니다.",
@@ -170,14 +153,12 @@
   "command.player2npc.budget.status.label_patron_tier": "후원자 등급: ",
   "command.player2npc.budget.status.label_joules": "Joules: ",
   "command.player2npc.budget.status.joules_unfetched": "아직 가져오지 않음 (다음 AI 호출 시 갱신됨)",
-
   "help.player2npc.index_header": "Player2NPC 명령어 — 자세한 내용은 /player2npc help <command>를 사용하십시오",
   "help.player2npc.index_empty": "여기서 사용할 수 있는 명령어가 없습니다.",
   "help.player2npc.unknown": "알 수 없는 하위 명령어입니다. 명령어 목록을 보려면 /player2npc help를 사용해 보십시오.",
   "help.player2npc.help.short": "이 명령어 목록 또는 특정 명령어의 세부 정보를 표시합니다.",
   "help.player2npc.help.arg.command": "자세한 도움말을 표시할 명령어 경로입니다.",
   "help.player2npc.help.arg.page": "표시할 페이지 번호입니다.",
-
   "help.player2npc.storage-delete-id.short": "저장된 동료 캐릭터 중 하나를 ID로 삭제합니다.",
   "help.player2npc.storage-delete-id.arg.id": "삭제할 캐릭터의 정확한 ID(폴더 이름)입니다.",
   "help.player2npc.storage-delete-name.short": "저장된 동료 캐릭터 중 하나를 전체 이름으로 삭제합니다.",
@@ -185,7 +166,6 @@
   "help.player2npc.storage-delete-short.short": "저장된 동료 캐릭터 중 하나를 짧은 이름으로 삭제합니다.",
   "help.player2npc.storage-delete-short.arg.short": "캐릭터의 짧은 이름입니다. 저장된 캐릭터 중 정확히 하나와 일치해야 합니다.",
   "help.player2npc.storage-delete-all.short": "저장된 동료 캐릭터 데이터를 모두 삭제합니다.",
-
   "help.player2npc.storage-op-delete-id-player.short": "운영자용: 다른 플레이어의 저장된 캐릭터를 ID로 삭제합니다.",
   "help.player2npc.storage-op-delete-id-player.arg.id": "대상 플레이어에 대해 삭제할 정확한 캐릭터 ID입니다.",
   "help.player2npc.storage-op-delete-id-player.arg.targets": "저장된 캐릭터를 삭제할 대상 플레이어입니다.",
@@ -201,7 +181,6 @@
   "help.player2npc.storage-op-list-player.arg.targets": "저장된 캐릭터를 표시할 대상 플레이어입니다.",
   "help.player2npc.storage-op-list-uuid.short": "운영자: 플레이어 UUID로 저장된 캐릭터를 나열합니다.",
   "help.player2npc.storage-op-list-uuid.arg.uuid": "프로필 캐시에 없는 오프라인 플레이어를 위한 소유자의 UUID입니다.",
-
   "help.player2npc.botblacklist-list.short": "봇 차단 목록의 항목을 나열합니다.",
   "help.player2npc.botblacklist-add.short": "다른 플레이어의 동료가 본인과 상호작용하지 못하도록 차단합니다.",
   "help.player2npc.botblacklist-add.arg.username": "동료를 차단할 소유 플레이어의 사용자 이름입니다.",
@@ -209,7 +188,6 @@
   "help.player2npc.botblacklist-remove.short": "봇 차단 목록에서 항목을 제거합니다.",
   "help.player2npc.botblacklist-remove.arg.username": "차단을 해제할 소유 플레이어의 사용자 이름입니다.",
   "help.player2npc.botblacklist-remove.arg.character": "선택 사항: 차단을 해제할 특정 캐릭터의 ID 또는 이름. 모든 동료 항목의 경우 생략하세요.",
-
   "help.player2npc.botwhitelist-list.short": "봇 허용 목록의 항목을 나열합니다.",
   "help.player2npc.botwhitelist-add.short": "목록에 있는 플레이어의 동료만 본인과 상호작용하도록 허용합니다.",
   "help.player2npc.botwhitelist-add.arg.username": "동료를 허용할 소유 플레이어의 사용자 이름입니다.",
@@ -217,19 +195,16 @@
   "help.player2npc.botwhitelist-remove.short": "봇 허용 목록에서 항목을 제거합니다.",
   "help.player2npc.botwhitelist-remove.arg.username": "허용 목록에서 제거할 소유 플레이어의 사용자 이름입니다.",
   "help.player2npc.botwhitelist-remove.arg.character": "선택 사항: 제거할 특정 캐릭터의 ID 또는 이름. 모든 동료 항목의 경우 생략하세요.",
-
   "help.player2npc.userblacklist-list.short": "차단 목록에 있는 사용자를 나열합니다.",
   "help.player2npc.userblacklist-add.short": "플레이어의 계정이 본인의 동료와 상호작용하지 못하도록 차단합니다.",
   "help.player2npc.userblacklist-add.arg.username": "사용자 차단 목록에 추가할 사용자 이름입니다.",
   "help.player2npc.userblacklist-remove.short": "사용자 차단 목록에서 플레이어를 제거합니다.",
   "help.player2npc.userblacklist-remove.arg.username": "사용자 블랙리스트에서 제거할 사용자 이름입니다.",
-
   "help.player2npc.userwhitelist-list.short": "화이트리스트에 있는 사용자 목록을 표시합니다.",
   "help.player2npc.userwhitelist-add.short": "목록에 있는 플레이어의 계정만 동료와 함께 사용할 수 있도록 허용합니다.",
   "help.player2npc.userwhitelist-add.arg.username": "사용자 화이트리스트에 추가할 사용자 이름입니다.",
   "help.player2npc.userwhitelist-remove.short": "사용자 화이트리스트에서 플레이어를 제거합니다.",
   "help.player2npc.userwhitelist-remove.arg.username": "사용자 화이트리스트에서 제거할 사용자 이름입니다.",
-
   "help.player2npc.user-settings-show.short": "현재 동료 사용자 설정과 그 출처를 표시합니다.",
   "help.player2npc.user-settings-auto-equip-on.short": "동료의 갑옷과 무기 자동 장착 기능을 켭니다.",
   "help.player2npc.user-settings-auto-equip-off.short": "동료의 갑옷과 무기 자동 장착 기능을 끕니다.",
@@ -247,7 +222,6 @@
   "help.player2npc.user-settings-bot-permadeath-off.perm": "서버 재정의가 활성화된 전용 서버에서는 이 설정을 운영자만 변경할 수 있으며, 그렇지 않으면 모든 플레이어가 직접 설정할 수 있습니다.",
   "help.player2npc.user-settings-server-override-on.short": "운영자: 서버 설정이 모든 플레이어의 수명 주기 설정을 재정의하도록 합니다.",
   "help.player2npc.user-settings-server-override-off.short": "운영자: 전용 서버에서 각 플레이어 자신의 수명 주기 설정이 적용되도록 합니다.",
-
   "help.player2npc.budget-soft.short": "기간당 AI 호출 소프트 한도를 설정합니다 (도달 시 경고).",
   "help.player2npc.budget-soft.arg.calls": "소프트 경고가 뜨기 전까지 허용되는 호출 수입니다. 0으로 설정하면 소프트 한도가 비활성화됩니다.",
   "help.player2npc.budget-hard.short": "기간당 AI 호출 하드 한도를 설정합니다 (도달 시 차단).",
@@ -262,17 +236,13 @@
   "help.player2npc.budget-joules_refresh.arg.seconds": "새로고침 간격(초 단위, 60-86400)입니다.",
   "help.player2npc.budget-reset.short": "예산 기간과 캐시된 줄(에너지) 잔액을 초기화합니다.",
   "help.player2npc.budget-status.short": "현재 예산 한도와 사용량을 표시합니다.",
-
   "help.player2npc.cleanup-clones.short": "차원 이동 버그로 인해 남은 자신의 중복 동료 복제본을 제거합니다.",
   "help.player2npc.cleanup-clones.long": "차원을 이동할 때 실수로 소환된 동료의 복제본이 있는지 모든 로드된 차원을 검사합니다. 로드되어 있고, 현재 활성 동료가 아님이 확인되었으며, 작업을 실행 중이지 않은 복제본만 제거됩니다 — 실제 동료나 단순히 로드되지 않은 청크에 있는 동료는 절대 건드리지 않습니다.",
   "help.player2npc.cleanup-clones-player.short": "운영자: 다른 플레이어의 중복 동료 복제본을 제거합니다.",
   "help.player2npc.cleanup-clones-player.long": "자기 자신을 대상으로 하는 버전과 동일한 안전 규칙이 적용되며, 본인이 아닌 지정된 플레이어의 동료 그룹을 대상으로 합니다. 대상 플레이어는 온라인 상태여야 합니다.",
   "help.player2npc.cleanup-clones-player.arg.targets": "중복 생성된 동료 복제본을 제거할 대상 플레이어입니다.",
   "help.player2npc.cleanup-clones-all.short": "운영자용: 접속 중인 모든 플레이어의 중복 동료 복제본을 제거합니다.",
-  "help.player2npc.cleanup-clones-all.long": "현재 접속 중인 플레이어마다 한 번씩 복제본 정리를 실행합니다. 오프라인 플레이어는 건너뜁니다(오프라인 상태에서는 해당 플레이어의 정식 동료 매핑을 안전하게 확인할 수 없기 때문입니다)."
-,
-
-
+  "help.player2npc.cleanup-clones-all.long": "현재 접속 중인 플레이어마다 한 번씩 복제본 정리를 실행합니다. 오프라인 플레이어는 건너뜁니다(오프라인 상태에서는 해당 플레이어의 정식 동료 매핑을 안전하게 확인할 수 없기 때문입니다).",
   "screen.player2npc.ui.title": "Player2NPC",
   "screen.player2npc.ui.tab.getting_started": "시작하기",
   "screen.player2npc.ui.tab.search": "검색",
@@ -287,7 +257,6 @@
   "screen.player2npc.ui.tab.access_lists": "접근 목록",
   "screen.player2npc.ui.tab.mod_intelligence": "모드 지능",
   "screen.player2npc.ui.tab.ai_memory": "AI 및 메모리",
-  "screen.player2npc.ui.tab.profiles_models": "프로필 및 모델",
   "screen.player2npc.ui.action.refresh": "새로 고침",
   "screen.player2npc.ui.action.authorize_mod": "모드 승인",
   "screen.player2npc.ui.action.player2_discord": "Player2 Discord",
@@ -479,35 +448,6 @@
   "screen.player2npc.ui.ai_memory.control.narration": "%1$s: %2$s",
   "screen.player2npc.ui.ai_memory.footer": "변경 사항은 즉시 적용됩니다 — 설정 파일이나 채팅 명령이 필요하지 않습니다",
   "screen.player2npc.ui.ai_memory.source": "server_player2.json",
-  "screen.player2npc.ui.profiles.title": "프로필 및 모델",
-  "screen.player2npc.ui.profiles.body": "이름 있는 프로필은 Patron 전용 기능이며 Player2 앱에서 관리합니다.",
-  "screen.player2npc.ui.profiles.loading.title": "프로필을 불러오는 중",
-  "screen.player2npc.ui.profiles.loading.body": "Player2 연결 및 프로필 접근 권한을 확인하는 중...",
-  "screen.player2npc.ui.profiles.auth_required.title": "Player2 연결",
-  "screen.player2npc.ui.profiles.auth_required.body": "Player2NPC를 승인한 다음 새로 고침하여 프로필을 불러오세요.",
-  "screen.player2npc.ui.profiles.load_failed.title": "프로필을 사용할 수 없음",
-  "screen.player2npc.ui.profiles.load_failed.body": "Player2에서 프로필을 불러오지 못했습니다. 앱을 확인하고 새로 고침하세요.",
-  "screen.player2npc.ui.profiles.patron_required.title": "Patron 프로필을 사용할 수 없음",
-  "screen.player2npc.ui.profiles.patron_required.body": "이름 있는 프로필을 사용하려면 Player2 Patron 요금제가 필요합니다.",
-  "screen.player2npc.ui.profiles.second_profile_required.title": "두 번째 프로필 만들기",
-  "screen.player2npc.ui.profiles.second_profile_required.body": "Player2 앱에서 이름 있는 프로필을 만든 다음 이 패널을 새로 고치세요.",
-  "screen.player2npc.ui.profiles.default_name": "기본값",
-  "screen.player2npc.ui.profiles.active": "활성",
-  "screen.player2npc.ui.profiles.default_description": "가벼운 호출과 이름 있는 라우팅을 사용할 수 없을 때 안전한 대체 프로필로 사용됩니다.",
-  "screen.player2npc.ui.profiles.named_description": "적합한 계획 및 결정 호출에 사용되며 모델은 Player2 앱에서 관리됩니다.",
-  "screen.player2npc.ui.profiles.soft_limit.title": "소프트 제한 동작",
-  "screen.player2npc.ui.profiles.soft_limit.description": "하드 중지는 새 호출을 차단하고, 단계 낮추기는 선택한 대체 프로필을 사용합니다.",
-  "screen.player2npc.ui.profiles.hard_stop": "하드 중지",
-  "screen.player2npc.ui.profiles.step_down": "단계 낮추기 프로필",
-  "screen.player2npc.ui.profiles.fallback.title": "대체 프로필",
-  "screen.player2npc.ui.profiles.fallback.description": "소프트 제한 후 사용하는 프로필입니다. 기본값은 이름 있는 프로필 라우팅을 우회합니다.",
-  "screen.player2npc.ui.profiles.fallback_unavailable": "저장된 이름 있는 프로필을 이 Player2 계정에서 사용할 수 없습니다. 기본값이나 다른 프로필을 선택하세요.",
-  "screen.player2npc.ui.profiles.routing.title": "자동 라우팅",
-  "screen.player2npc.ui.profiles.routing.body": "적합한 작업은 기본 프로필과 이름 있는 프로필 사이에서 자동으로 라우팅될 수 있습니다. 모델은 Player2가 관리하며 이 API는 모델 목록을 노출하지 않습니다.",
-  "screen.player2npc.ui.profiles.operator_only": "서버 관리자 또는 싱글플레이 소유자만 대체 설정을 변경할 수 있습니다.",
-  "screen.player2npc.ui.profiles.unsupported_proxy": "전용 클라이언트 프록시 모드에서는 이름 있는 프로필 전환을 사용할 수 없으며 기본값은 계속 작동합니다.",
-  "screen.player2npc.ui.profiles.footer": "서버 대체 프로필 변경은 즉시 적용되며 재시작이 필요하지 않습니다.",
-  "screen.player2npc.ui.profiles.source": "server_player2.json",
   "screen.player2npc.ui.advanced.unavailable": "현재 이 패널은 읽기 전용입니다. Joules를 사용하거나 인덱스를 재구축하거나 프로필 및 메모리를 편집하는 제어 기능은 안전한 서비스 계약이 마련될 때까지 비활성화됩니다.",
   "screen.player2npc.ui.tab.automation_items": "자동화 및 아이템",
   "screen.player2npc.ui.settings.section.general_limits": "일반 및 제한",
@@ -897,12 +837,10 @@
   "screen.player2npc.ui.default_state.tooltip.follow_owner": "동료의 주인을 따라갑니다. 현재: %s",
   "screen.player2npc.ui.default_state.tooltip.hero": "기준점을 벗어나지 않고 주변 지역을 지킵니다. 현재: %s",
   "screen.player2npc.ui.default_state.tooltip.idle": "안전을 위해 행동해야 할 때를 제외하고 제자리에 머뭅니다. 현재: %s",
-  "screen.player2npc.ui.default_state.tooltip.unavailable": "%s을(를) 사용할 수 없음: %s"
-  ,
+  "screen.player2npc.ui.default_state.tooltip.unavailable": "%s을(를) 사용할 수 없음: %s",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "동료를 연결이 끊긴 위치로 돌려보내기",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "수동 연결 해제, 소유자 로그아웃 및 정상적인 서버 종료를 설명합니다. 비활성화하면 동료는 평소처럼 소유자 근처로 돌아옵니다.",
   "message.player2npc.companion.disconnect_return.capture_failed": "%s의 연결이 끊겼지만 정확한 복귀 위치를 저장하지 못했습니다.",
   "message.player2npc.companion.disconnect_return.deferred_capture_failed": "%s의 이전 연결 해제 위치를 사용할 수 없어 일반 복귀 동작을 사용했습니다.",
   "message.player2npc.companion.disconnect_return.fallback": "%s의 저장된 위치를 사용할 수 없거나 안전하지 않아 동료가 소유자 근처로 돌아왔습니다."
-
 }
