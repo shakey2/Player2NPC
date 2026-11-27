@@ -1,5 +1,6 @@
 package com.goodbird.player2npc.client.gui;
 
+import com.goodbird.player2npc.client.gui.telemetry.TelemetryFeature;
 import java.util.Arrays;
 
 public enum Player2NpcTab {
@@ -14,7 +15,9 @@ public enum Player2NpcTab {
     AI_MEMORY(6, "ai_memory", "screen.player2npc.ui.tab.ai_memory"),
     PROFILES_MODELS(7, "profiles_models", "screen.player2npc.ui.tab.ai_models"),
     AUTOMATION_ITEMS(8, "automation_items", "screen.player2npc.ui.tab.automation_items"),
-    BUILDING(10, "building", "screen.player2npc.ui.tab.building");
+    BUILDING(10, "building", "screen.player2npc.ui.tab.building"),
+    /** Client-only (nothing is sent to or stored on the server); controls are hand-wired in the hub. */
+    TELEMETRY(11, "telemetry", "screen.player2npc.ui.tab.telemetry");
 
     private final int id;
     private final String wireName;
@@ -39,7 +42,7 @@ public enum Player2NpcTab {
     }
 
     public boolean isServerBacked() {
-        return this != UNKNOWN && this != SEARCH;
+        return this != UNKNOWN && this != SEARCH && this != TELEMETRY;
     }
 
     public static Player2NpcTab fromId(int id) {
@@ -59,6 +62,7 @@ public enum Player2NpcTab {
     public static Player2NpcTab[] visibleTabs() {
         return Arrays.stream(values())
                 .filter(tab -> tab != UNKNOWN)
+                .filter(tab -> tab != TELEMETRY || TelemetryFeature.uiEnabled())
                 .toArray(Player2NpcTab[]::new);
     }
 }

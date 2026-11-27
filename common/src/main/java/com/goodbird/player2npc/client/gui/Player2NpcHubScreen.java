@@ -4,6 +4,7 @@ import com.goodbird.player2npc.Player2NPC;
 import com.goodbird.player2npc.client.gui.search.GuiSearchEntry;
 import com.goodbird.player2npc.client.gui.search.Player2NpcSearchPanel;
 import com.goodbird.player2npc.client.gui.settings.Player2NpcSettingsPanel;
+import com.goodbird.player2npc.client.gui.telemetry.TelemetryTabPanel;
 import com.goodbird.player2npc.client.util.SkinManager;
 import com.goodbird.player2npc.companion.gui.settings.GuiSettingsCatalog;
 import com.goodbird.player2npc.network.AutomatoneDespawnRequestPacket;
@@ -235,6 +236,7 @@ public class Player2NpcHubScreen extends Screen {
     private final Set<Player2NpcTab> settingsSubviewTabs = EnumSet.noneOf(Player2NpcTab.class);
     private Player2NpcSettingsPanel settingsPanel;
     private Player2NpcSearchPanel searchPanel;
+    private TelemetryTabPanel telemetryPanel;
     private GuiSearchEntry pendingSearchTarget;
     private Player2NpcSliderWidget aiMemoryToolTopKSlider;
     private Player2NpcSliderWidget aiMemoryCallsSlider;
@@ -375,6 +377,10 @@ public class Player2NpcHubScreen extends Screen {
             searchPanel = new Player2NpcSearchPanel(
                     font, this::openSearchResult, this::rebuildHubWidgets);
         }
+        if (telemetryPanel == null) {
+            telemetryPanel = new TelemetryTabPanel(font, this, this::rebuildHubWidgets);
+        }
+        telemetryPanel.onOpened();
         refreshAuthorizeModState();
         extension.onInit();
         rebuildHubWidgets();
@@ -390,6 +396,9 @@ public class Player2NpcHubScreen extends Screen {
         if (settingsPanel != null) {
             settingsPanel.commitInputs();
         }
+        if (telemetryPanel != null) {
+            telemetryPanel.onClosed();
+        }
         for (Player2NpcNumberInputWidget input : new ArrayList<>(numericInputs.values())) {
             input.commit();
         }
@@ -401,6 +410,9 @@ public class Player2NpcHubScreen extends Screen {
     public void tick() {
         super.tick();
         extension.tick();
+        if (selectedTab == Player2NpcTab.TELEMETRY && telemetryPanel != null && telemetryPanel.consumeDirty()) {
+            rebuildHubWidgets();
+        }
         long stateUiVersion = defaultStateUi.changeVersion();
         for (CompanionDefaultStateUiReducer.PendingAction retry : defaultStateUi.tick()) {
             sendDefaultStateAction(retry);
@@ -501,7 +513,7 @@ public class Player2NpcHubScreen extends Screen {
                         false,
                         this::toggleSettingsView));
             }
-            if (selectedTab != Player2NpcTab.SEARCH) {
+            if (selectedTab != Player2NpcTab.SEARCH && selectedTab != Player2NpcTab.TELEMETRY) {
                 addRenderableWidget(new Player2NpcButtonWidget(topRight, frame.y() + 7, 72, 18,
                         Component.translatable("screen.player2npc.ui.action.refresh"), true, () -> {
                     if (selectedTab == Player2NpcTab.COMPANIONS) {
@@ -653,6 +665,13 @@ public class Player2NpcHubScreen extends Screen {
 
     private boolean revealOverviewTarget(String targetId) {
         UiLayoutRect content = content().inset(14);
+        if (selectedTab == Player2NpcTab.TELEMETRY) {
+            if (telemetryPanel == null) {
+                return false;
+            }
+            telemetryPanel.updateContext(content);
+            return telemetryPanel.reveal(targetId);
+        }
         if (selectedTab == Player2NpcTab.BEHAVIOR) {
             return "autoEquip".equals(targetId)
                     || "autoRespawn".equals(targetId)
@@ -753,6 +772,11 @@ public class Player2NpcHubScreen extends Screen {
             searchPanel.buildWidgets(
                     widget -> addRenderableWidget(widget),
                     widget -> setFocused(widget));
+            return;
+        }
+        if (selectedTab == Player2NpcTab.TELEMETRY && telemetryPanel != null) {
+            telemetryPanel.updateContext(content().inset(14));
+            telemetryPanel.buildWidgets(widget -> addRenderableWidget(widget));
             return;
         }
         if (!globalSnapshotState.isEmpty()) {
@@ -1978,6 +2002,11 @@ public class Player2NpcHubScreen extends Screen {
             searchPanel.render(graphics, lastMouseX, lastMouseY, 0.0F);
             return;
         }
+        if (selectedTab == Player2NpcTab.TELEMETRY && telemetryPanel != null) {
+            telemetryPanel.updateContext(content().inset(14));
+            telemetryPanel.render(graphics, lastMouseX, lastMouseY, 0.0F);
+            return;
+        }
         if (!globalSnapshotState.isEmpty()) {
             renderGlobalSnapshotState(graphics);
             return;
@@ -1999,6 +2028,7 @@ public class Player2NpcHubScreen extends Screen {
             case PROFILES_MODELS -> renderAiModels(graphics);
             case AUTOMATION_ITEMS -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
             case BUILDING -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
+            case TELEMETRY -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
             case UNKNOWN -> renderUnavailable(graphics, "screen.player2npc.ui.state.unsupported_tab");
         }
     }
@@ -3956,6 +3986,12 @@ public class Player2NpcHubScreen extends Screen {
         if (selectedTab == Player2NpcTab.SEARCH) {
             return mouseClickedThroughWidgetContainer(mouseX, mouseY, button);
         }
+        if (selectedTab == Player2NpcTab.TELEMETRY && telemetryPanel != null) {
+            if (telemetryPanel.mouseClicked(mouseX, mouseY, button)) {
+                return true;
+            }
+            return mouseClickedThroughWidgetContainer(mouseX, mouseY, button);
+        }
         if (isSettingsView() && settingsPanel != null
                 && settingsPanel.mouseClicked(mouseX, mouseY, button)) {
             return true;
@@ -4022,6 +4058,12 @@ public class Player2NpcHubScreen extends Screen {
         if (selectedTab == Player2NpcTab.SEARCH) {
             return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
         }
+        if (selectedTab == Player2NpcTab.TELEMETRY && telemetryPanel != null) {
+            if (telemetryPanel.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
+                return true;
+            }
+            return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        }
         if (isSettingsView() && settingsPanel != null
                 && settingsPanel.mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
             return true;
@@ -4071,6 +4113,12 @@ public class Player2NpcHubScreen extends Screen {
             return true;
         }
         if (selectedTab == Player2NpcTab.SEARCH) {
+            return super.mouseReleased(mouseX, mouseY, button);
+        }
+        if (selectedTab == Player2NpcTab.TELEMETRY && telemetryPanel != null) {
+            if (telemetryPanel.mouseReleased(mouseX, mouseY, button)) {
+                return true;
+            }
             return super.mouseReleased(mouseX, mouseY, button);
         }
         if (settingsPanel != null && settingsPanel.mouseReleased(mouseX, mouseY, button)) {
@@ -4125,6 +4173,12 @@ public class Player2NpcHubScreen extends Screen {
             return true;
         }
         if (selectedTab == Player2NpcTab.SEARCH) {
+            return super.mouseScrolled(mouseX, mouseY, scrollY);
+        }
+        if (selectedTab == Player2NpcTab.TELEMETRY && telemetryPanel != null) {
+            if (telemetryPanel.mouseScrolled(mouseX, mouseY, scrollY)) {
+                return true;
+            }
             return super.mouseScrolled(mouseX, mouseY, scrollY);
         }
         if (isSettingsView() && settingsPanel != null

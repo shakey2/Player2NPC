@@ -26,6 +26,13 @@ tasks.register('guiSearchCatalogSelfTest', JavaExec) {
     enableAssertions = true
 }
 
+tasks.register('telemetryGuiSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.client.gui.telemetry.TelemetryGuiSelfTest'
+    enableAssertions = true
+}
+
 tasks.register('buildingSettingsUiSelfTest', JavaExec) {
     dependsOn classes
     classpath = sourceSets.main.runtimeClasspath
@@ -177,6 +184,7 @@ tasks.withType(JavaExec).configureEach {
 tasks.named('check') {
     dependsOn tasks.named('farmingSettingsUiSelfTest')
     dependsOn tasks.named('guiSearchCatalogSelfTest')
+    dependsOn tasks.named('telemetryGuiSelfTest')
     dependsOn tasks.named('buildingSettingsUiSelfTest')
     dependsOn tasks.named('companionIdentityReconciliationPolicySelfTest')
     dependsOn tasks.named('companionLifecycleReceiptPolicySelfTest')

@@ -1,6 +1,8 @@
 package com.goodbird.player2npc.client.gui.search;
 
 import com.goodbird.player2npc.client.gui.Player2NpcTab;
+import com.goodbird.player2npc.client.gui.telemetry.TelemetryFeature;
+import com.goodbird.player2npc.client.gui.telemetry.TelemetryTabPanel;
 import com.goodbird.player2npc.companion.gui.settings.GuiSettingDefinition;
 import com.goodbird.player2npc.companion.gui.settings.GuiSettingsCatalog;
 import java.util.ArrayList;
@@ -108,12 +110,22 @@ public final class GuiSearchCatalog {
                             definition.source().name().toLowerCase(Locale.ROOT).replace('_', ' '),
                             definition.section().key().replace('_', ' '))));
         }
-        entries.addAll(OVERVIEW_ENTRIES);
+        for (GuiSearchEntry entry : OVERVIEW_ENTRIES) {
+            // Telemetry entries are searchable only while its tab is shown (feature.json ui_enabled).
+            if (isTelemetryTab(entry.tabWireName()) && !TelemetryFeature.uiEnabled()) {
+                continue;
+            }
+            entries.add(entry);
+        }
         return List.copyOf(entries);
     }
 
+    private static boolean isTelemetryTab(String tabWireName) {
+        return Player2NpcTab.TELEMETRY.wireName().equals(tabWireName);
+    }
+
     private static List<GuiSearchEntry> buildOverviewEntries() {
-        ArrayList<GuiSearchEntry> entries = new ArrayList<>(28);
+        ArrayList<GuiSearchEntry> entries = new ArrayList<>(36);
 
         entries.add(overview("behavior", "autoEquip",
                 "screen.player2npc.ui.behavior.auto_equip", "", "automatic equipment"));
@@ -172,10 +184,47 @@ public final class GuiSearchCatalog {
         addDescribedOverview(entries, "ai_memory", "memoryCallsPerWindow",
                 "screen.player2npc.ui.ai_memory.memory_calls", "memory call budget");
 
-        if (entries.size() != 26) {
-            throw new IllegalStateException("Overview search catalog must contain exactly 26 controls");
+        addTelemetryOverviews(entries);
+
+        if (entries.size() != 36) {
+            throw new IllegalStateException("Overview search catalog must contain exactly 36 controls");
         }
         return List.copyOf(entries);
+    }
+
+    /** The ten hand-wired Telemetry tab controls (plan 14.5); each target is revealed by {@code TelemetryTabPanel}. */
+    private static void addTelemetryOverviews(List<GuiSearchEntry> entries) {
+        String key = "screen.player2npc.ui.telemetry.";
+        entries.add(overview("telemetry", TelemetryTabPanel.TARGET_OVERVIEW,
+                key + "intro", key + "default_off",
+                "telemetry", "usage data", "privacy", "opt-in", "consent", "analytics"));
+        entries.add(overview("telemetry", TelemetryTabPanel.TARGET_CATEGORY_PREFIX + "diagnostics",
+                key + "category.diagnostics.title", key + "category.diagnostics.summary",
+                "telemetry", "usage data", "privacy", "opt-in", "crash reports", "logs", "error log"));
+        entries.add(overview("telemetry", TelemetryTabPanel.TARGET_CATEGORY_PREFIX + "ai_usage",
+                key + "category.ai_usage.title", key + "category.ai_usage.summary",
+                "telemetry", "usage data", "privacy", "opt-in", "ai calls", "tokens", "joules"));
+        entries.add(overview("telemetry", TelemetryTabPanel.TARGET_CATEGORY_PREFIX + "language",
+                key + "category.language.title", key + "category.language.summary",
+                "telemetry", "usage data", "privacy", "opt-in", "translations", "locale"));
+        entries.add(overview("telemetry", TelemetryTabPanel.TARGET_CATEGORY_PREFIX + "feature_outcomes",
+                key + "category.feature_outcomes.title", key + "category.feature_outcomes.summary",
+                "telemetry", "usage data", "privacy", "opt-in", "commands", "tasks", "features"));
+        entries.add(overview("telemetry", TelemetryTabPanel.TARGET_STATUS,
+                key + "status.idle", key + "status.waiting",
+                "telemetry", "usage data", "upload", "sending", "queue"));
+        entries.add(overview("telemetry", TelemetryTabPanel.TARGET_VIEW_DATA,
+                key + "data.title", key + "data.open_folder",
+                "telemetry", "usage data", "collected data", "outbox", "folder"));
+        entries.add(overview("telemetry", TelemetryTabPanel.TARGET_EXPORT,
+                key + "data.export", key + "data.exported",
+                "telemetry", "usage data", "readable copy", "export"));
+        entries.add(overview("telemetry", TelemetryTabPanel.TARGET_DELETE,
+                key + "deletion.button", key + "deletion.dialog.window",
+                "telemetry", "usage data", "delete", "deletion", "privacy", "this instance", "all instances"));
+        entries.add(overview("telemetry", TelemetryTabPanel.TARGET_MANUAL_DELETION,
+                key + "manual.title", key + "manual.reply",
+                "telemetry", "usage data", "delete", "email", "account ID", "UUID", "copy"));
     }
 
     private static void addDescribedOverview(

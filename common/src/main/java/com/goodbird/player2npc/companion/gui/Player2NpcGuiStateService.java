@@ -170,7 +170,7 @@ public final class Player2NpcGuiStateService {
             case GETTING_STARTED -> gettingStartedSnapshot(fields);
             case AUTOMATION_ITEMS -> fields.put("state", "ready");
             case BUILDING -> fields.put("state", "ready");
-            case SEARCH, UNKNOWN -> fields.put("state", "unsupported_tab");
+            case SEARCH, TELEMETRY, UNKNOWN -> fields.put("state", "unsupported_tab");
         }
         Player2NpcConfigService.appendSnapshot(server, player, tab, fields, suggestionSnapshot);
         // Experience is appended after all tab/config fields so its row budget sees the actual
