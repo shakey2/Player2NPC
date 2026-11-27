@@ -1,11 +1,15 @@
 package com.goodbird.player2npc.client.gui.search;
 
 import com.goodbird.player2npc.client.gui.Player2NpcTab;
+import com.goodbird.player2npc.client.gui.telemetry.TelemetryFeature;
+import com.goodbird.player2npc.client.gui.telemetry.TelemetryTabPanel;
+import com.goodbird.player2npc.client.gui.telemetry.TelemetryUiState;
 import com.goodbird.player2npc.companion.gui.settings.GuiSettingDefinition;
 import com.goodbird.player2npc.companion.gui.settings.GuiSettingsCatalog;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.player2.playerengine.telemetry.TelemetryClientApi;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -47,7 +51,17 @@ public final class GuiSearchCatalogSelfTest {
             "toolRetrievalTopK",
             "graphMemory",
             "companionMood",
-            "memoryCallsPerWindow");
+            "memoryCallsPerWindow",
+            "telemetry.overview",
+            "telemetry.category.diagnostics",
+            "telemetry.category.ai_usage",
+            "telemetry.category.language",
+            "telemetry.category.feature_outcomes",
+            "telemetry.status",
+            "telemetry.view_data",
+            "telemetry.export",
+            "telemetry.delete",
+            "telemetry.manual_deletion");
 
     private static final Map<String, String> EXPECTED_OVERVIEW_TABS = Map.ofEntries(
             Map.entry("autoEquip", "behavior"),
@@ -75,7 +89,17 @@ public final class GuiSearchCatalogSelfTest {
             Map.entry("toolRetrievalTopK", "ai_memory"),
             Map.entry("graphMemory", "ai_memory"),
             Map.entry("companionMood", "ai_memory"),
-            Map.entry("memoryCallsPerWindow", "ai_memory"));
+            Map.entry("memoryCallsPerWindow", "ai_memory"),
+            Map.entry("telemetry.overview", "telemetry"),
+            Map.entry("telemetry.category.diagnostics", "telemetry"),
+            Map.entry("telemetry.category.ai_usage", "telemetry"),
+            Map.entry("telemetry.category.language", "telemetry"),
+            Map.entry("telemetry.category.feature_outcomes", "telemetry"),
+            Map.entry("telemetry.status", "telemetry"),
+            Map.entry("telemetry.view_data", "telemetry"),
+            Map.entry("telemetry.export", "telemetry"),
+            Map.entry("telemetry.delete", "telemetry"),
+            Map.entry("telemetry.manual_deletion", "telemetry"));
 
     private static final List<String> NEW_SEARCH_KEYS = List.of(
             "screen.player2npc.ui.tab.search",
@@ -100,6 +124,7 @@ public final class GuiSearchCatalogSelfTest {
         ellieGpsSearchContract();
         ownerCommandLanguageSearchContract();
         overviewCoverageContract();
+        telemetryAnchorContract();
         tabContract();
         filterContract();
         englishLocaleContract();
@@ -108,7 +133,14 @@ public final class GuiSearchCatalogSelfTest {
     private static void metadataContract() {
         check(!GuiSearchCatalog.all().isEmpty(), "catalog is not empty");
         Set<String> ids = new HashSet<>();
-        for (GuiSearchEntry entry : GuiSearchCatalog.all()) {
+        // Raw entries too: Telemetry entries are hidden from all() while ui_enabled is false, but must still be valid.
+        List<GuiSearchEntry> rawEntries = new ArrayList<>(GuiSearchCatalog.all());
+        for (GuiSearchEntry entry : GuiSearchCatalog.overviewEntries()) {
+            if (!rawEntries.contains(entry)) {
+                rawEntries.add(entry);
+            }
+        }
+        for (GuiSearchEntry entry : rawEntries) {
             check(!entry.id().isBlank(), "entry id is nonblank");
             check(ids.add(entry.id()), "entry id is unique: " + entry.id());
             check(!entry.tabWireName().isBlank(), "tab is nonblank: " + entry.id());
@@ -122,8 +154,10 @@ public final class GuiSearchCatalogSelfTest {
                 check(!keyword.isBlank() && keyword.length() <= 64,
                         "keyword is valid: " + entry.id());
             }
-            check(GuiSearchCatalog.find(entry.id()).orElseThrow() == entry,
-                    "find returns canonical entry: " + entry.id());
+            if (GuiSearchCatalog.all().contains(entry)) {
+                check(GuiSearchCatalog.find(entry.id()).orElseThrow() == entry,
+                        "find returns canonical entry: " + entry.id());
+            }
             check(!GuiSearchCatalog.isExcludedTab(entry.tabWireName()),
                     "entry avoids excluded tab: " + entry.id());
         }
@@ -179,8 +213,8 @@ public final class GuiSearchCatalogSelfTest {
     }
 
     private static void overviewCoverageContract() {
-        check(GuiSearchCatalog.overviewEntries().size() == 26,
-                "overview catalog contains exactly 26 controls");
+        check(GuiSearchCatalog.overviewEntries().size() == 36,
+                "overview catalog contains exactly 36 controls");
         Set<String> actualTargets = new HashSet<>();
         for (GuiSearchEntry entry : GuiSearchCatalog.overviewEntries()) {
             check(entry.view() == GuiSearchEntry.View.OVERVIEW,
@@ -195,6 +229,45 @@ public final class GuiSearchCatalogSelfTest {
         }
         check(actualTargets.equals(EXPECTED_OVERVIEW_TARGETS),
                 "overview target set is exact: " + actualTargets);
+    }
+
+    /**
+     * Runs on the raw overview list, so it holds while {@code ui_enabled} hides the entries from search, and on the
+     * anchors the real tab layout produces (not a second declared list).
+     */
+    private static void telemetryAnchorContract() {
+        TelemetryUiState.Snapshot available = new TelemetryUiState.Snapshot(
+                true,
+                new TelemetryClientApi.AccountView(true, true, false, "00000000-0000-0000-0000-000000000000", "Test"),
+                true, Map.of(), Set.of(),
+                new TelemetryClientApi.StatusView(0, null, 0, 0, null, false, false, false, false),
+                new TelemetryClientApi.AccountFileView(TelemetryClientApi.AccountFileState.OK,
+                        java.nio.file.Path.of("account"), null, false),
+                new TelemetryClientApi.DeletionView(TelemetryClientApi.DeletionState.NONE, null, null, null, false));
+        TelemetryUiState.Snapshot unavailable = new TelemetryUiState.Snapshot(
+                false, null, false, Map.of(), Set.of(), null, null, null);
+        Set<String> entryTargets = new HashSet<>();
+        for (GuiSearchEntry entry : GuiSearchCatalog.overviewEntries()) {
+            if (entry.tabWireName().equals(Player2NpcTab.TELEMETRY.wireName())) {
+                entryTargets.add(entry.targetId());
+            }
+        }
+        Set<String> produced = TelemetryTabPanel.layoutAnchors(available);
+        check(produced.equals(entryTargets),
+                "available Telemetry layout produces exactly the search targets: " + produced + " vs " + entryTargets);
+        Set<String> fallbackLayout = TelemetryTabPanel.layoutAnchors(unavailable);
+        check(fallbackLayout.equals(Set.of(TelemetryTabPanel.TARGET_OVERVIEW)),
+                "unavailable Telemetry layout produces only the overview anchor: " + fallbackLayout);
+        for (String target : entryTargets) {
+            check(TelemetryTabPanel.revealTarget(available, target),
+                    "available Telemetry layout reveals: " + target);
+            check(TelemetryTabPanel.revealTarget(unavailable, target),
+                    "unavailable Telemetry layout falls back to the top and reveals: " + target);
+        }
+        check(!TelemetryTabPanel.revealTarget(available, "telemetry.unknown"),
+                "unknown Telemetry target is not revealed");
+        check(!TelemetryTabPanel.revealTarget(unavailable, "telemetry.unknown"),
+                "unknown Telemetry target is not revealed when unavailable");
     }
 
     private static void ellieGpsSearchContract() {
@@ -242,6 +315,9 @@ public final class GuiSearchCatalogSelfTest {
                 "Search is immediately below Getting Started");
         check(Player2NpcTab.SEARCH.id() == 9, "Search keeps its new wire id 9");
         check(!Player2NpcTab.SEARCH.isServerBacked(), "Search is client-only");
+        check(Player2NpcTab.TELEMETRY.id() == 11, "Telemetry takes the next free wire id 11");
+        check(!Player2NpcTab.TELEMETRY.isServerBacked(), "Telemetry is client-only");
+        check(Player2NpcTab.TELEMETRY.wireName().equals("telemetry"), "Telemetry wire name is stable");
 
         Map<Player2NpcTab, Integer> stableIds = Map.ofEntries(
                 Map.entry(Player2NpcTab.UNKNOWN, -1),
@@ -254,13 +330,23 @@ public final class GuiSearchCatalogSelfTest {
                 Map.entry(Player2NpcTab.AI_MEMORY, 6),
                 Map.entry(Player2NpcTab.PROFILES_MODELS, 7),
                 Map.entry(Player2NpcTab.AUTOMATION_ITEMS, 8),
-                Map.entry(Player2NpcTab.BUILDING, 10));
+                Map.entry(Player2NpcTab.BUILDING, 10),
+                Map.entry(Player2NpcTab.TELEMETRY, 11));
         for (Map.Entry<Player2NpcTab, Integer> stable : stableIds.entrySet()) {
             check(stable.getKey().id() == stable.getValue(),
                     "existing tab id stays stable: " + stable.getKey());
-            if (stable.getKey() != Player2NpcTab.UNKNOWN) {
+            if (stable.getKey() != Player2NpcTab.UNKNOWN && stable.getKey() != Player2NpcTab.TELEMETRY) {
                 check(stable.getKey().isServerBacked(),
                         "existing visible tab remains server-backed: " + stable.getKey());
+            }
+        }
+        boolean telemetryShown = TelemetryFeature.uiEnabled();
+        check(Arrays.asList(visible).contains(Player2NpcTab.TELEMETRY) == telemetryShown,
+                "Telemetry tab visibility follows the release flag");
+        for (GuiSearchEntry entry : GuiSearchCatalog.overviewEntries()) {
+            if (entry.tabWireName().equals(Player2NpcTab.TELEMETRY.wireName())) {
+                check(GuiSearchCatalog.find(entry.id()).isPresent() == telemetryShown,
+                        "Telemetry search entry visibility follows the release flag: " + entry.id());
             }
         }
         check(Arrays.stream(visible).filter(tab -> tab == Player2NpcTab.SEARCH).count() == 1,
@@ -334,6 +420,15 @@ public final class GuiSearchCatalogSelfTest {
             Player2NpcTab tab = Player2NpcTab.fromWireName(entry.tabWireName());
             check(tab != Player2NpcTab.UNKNOWN, "entry tab is recognized: " + entry.id());
             requireNonblank(english, tab.translationKey(), "entry tab");
+        }
+        // Telemetry entries stay out of all() while the release flag hides the tab; their keys are still required.
+        for (GuiSearchEntry entry : GuiSearchCatalog.overviewEntries()) {
+            requireNonblank(english, entry.titleKey(), "overview entry title");
+            if (!entry.descriptionKey().isBlank()) {
+                requireNonblank(english, entry.descriptionKey(), "overview entry description");
+            }
+            requireNonblank(english, Player2NpcTab.fromWireName(entry.tabWireName()).translationKey(),
+                    "overview entry tab");
         }
         for (String key : NEW_SEARCH_KEYS) {
             requireNonblank(english, key, "Search UI");
