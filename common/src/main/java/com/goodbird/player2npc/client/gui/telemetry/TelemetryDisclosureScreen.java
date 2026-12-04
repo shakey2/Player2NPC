@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * The per-category disclosure (opt-in) screen, modelled on {@code SttConsentScreen}: fixed sections with concrete
- * examples, then "Keep on this computer" / "Keep and send" / Cancel. It is the only place where a category is
+ * details (structured text, see {@link TelemetryText}), then "Send" / Cancel. It is the only place where a category is
  * turned on; nothing is preselected and nothing is saved before a button is pressed. Text C precedes the sections
  * when the account has a recent "All instances" deletion, text D appears when the account file cannot be used.
  */
@@ -74,16 +74,28 @@ public final class TelemetryDisclosureScreen extends TelemetryDialogScreen {
         }
         String c = name(category);
         l.paragraph(Component.translatable(KEY + "category." + c + ".summary"), Player2NpcUiTheme.TEXT);
-        for (String section : new String[] {"what", "examples", "why", "contains"}) {
-            l.paragraph(Component.translatable(KEY + "disclosure." + c + "." + section), Player2NpcUiTheme.TEXT_MUTED);
+        for (String section : sections(c)) {
+            structured(l, "disclosure." + c + "." + section);
         }
-        l.paragraph(Component.translatable(KEY + "disclosure." + c + ".where"), Player2NpcUiTheme.TEXT_MUTED);
-        l.paragraph(Component.translatable(KEY + "disclosure.recipients"), Player2NpcUiTheme.TEXT_MUTED);
-        l.paragraph(Component.translatable(KEY + "disclosure." + c + ".retention"), Player2NpcUiTheme.TEXT_MUTED);
+        structured(l, "disclosure.recipients");
+        structured(l, "disclosure." + c + ".retention");
+        // Pinned owner text (rule 7): not structured, drawn as before.
         l.paragraph(Component.translatable(KEY + "disclosure.id_note"), Player2NpcUiTheme.TEXT_MUTED);
-        l.paragraph(Component.translatable(KEY + "disclosure.nothing_while_playing"), Player2NpcUiTheme.TEXT_MUTED);
-        l.paragraph(Component.translatable(KEY + "disclosure." + c + ".controls"), Player2NpcUiTheme.TEXT_MUTED);
-        l.paragraph(Component.translatable(KEY + "deletion.exception_note"), Player2NpcUiTheme.TEXT_MUTED);
+        structured(l, "disclosure.nothing_while_playing");
+        structured(l, "disclosure." + c + ".controls");
+        structured(l, "deletion.exception_note");
+    }
+
+    private static String[] sections(String category) {
+        return switch (category) {
+            case "diagnostics" -> new String[] {"what", "contains", "where"};
+            default -> new String[] {"what", "contains"};
+        };
+    }
+
+    /** A structured explanation value (headings, bullets, bold span, or a dropped section); see TelemetryText. */
+    private static void structured(TelemetryLayout l, String suffix) {
+        TelemetryText.add(l, KEY + suffix, Player2NpcUiTheme.TEXT, Player2NpcUiTheme.TEXT_MUTED);
     }
 
     @Override
@@ -96,18 +108,14 @@ public final class TelemetryDisclosureScreen extends TelemetryDialogScreen {
         boolean canChange = snapshot.canChange() && !saving;
         boolean canSend = canChange && snapshot.sendAvailable();
         TelemetryMode current = snapshot.available() ? snapshot.choice(category) : TelemetryMode.OFF;
-        Player2NpcButtonWidget local = footerButton(footer, 0, 3, Component.translatable(KEY + "choice.local"), false,
-                () -> save(TelemetryMode.LOCAL)).withSelected(current == TelemetryMode.LOCAL);
-        local.active = canChange;
-        Player2NpcButtonWidget send = footerButton(footer, 1, 3, Component.translatable(KEY + "choice.send"), false,
+        Player2NpcButtonWidget send = footerButton(footer, 0, 2, Component.translatable(KEY + "choice.send"), false,
                 () -> save(TelemetryMode.SEND)).withSelected(current == TelemetryMode.SEND);
         send.active = canSend;
         if (snapshot.available() && !snapshot.sendAvailable()) {
             send.setTooltip(Tooltip.create(Component.translatable(KEY + "choice.send_unavailable")));
         }
-        Player2NpcButtonWidget cancel = footerButton(footer, 2, 3, CommonComponents.GUI_CANCEL, false, this::onClose);
+        Player2NpcButtonWidget cancel = footerButton(footer, 1, 2, CommonComponents.GUI_CANCEL, false, this::onClose);
         cancel.active = !saving;
-        addRenderableWidget(local);
         addRenderableWidget(send);
         addRenderableWidget(cancel);
     }

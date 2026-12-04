@@ -37,7 +37,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class TelemetryUiState {
     /** Lowest {@code TelemetryClientApi.API_VERSION} this UI is written for (plan 19 WS1, 24). */
-    public static final int REQUIRED_API_VERSION = 2;
+    public static final int REQUIRED_API_VERSION = 3;
 
     /** Fixed manual-deletion contact (owner text F); passed to the translation as arguments, never translated. */
     static final String MANUAL_DELETION_EMAIL = "zardovdev@gmail.com";
@@ -101,12 +101,16 @@ public final class TelemetryUiState {
 
     /**
      * Reads the API. A missing class, a missing method (older PlayerEngine) or an unexpected failure all mean "no
-     * usable telemetry engine": the tab then shows only {@code status.engine_unavailable}. {@code API_VERSION} is a
-     * compile-time constant (inlined), so an older engine is detected by the linkage error, not by comparing it.
+     * usable telemetry engine": the tab then shows only {@code status.engine_unavailable}. The handshake is the
+     * method name {@code isAvailableV3}: an older engine does not have it and fails with a linkage error here, and a
+     * newer engine no longer has the {@code isAvailable} an older UI would call. {@code API_VERSION} is a
+     * compile-time constant (inlined) that is never compared; {@link #REQUIRED_API_VERSION} is only shown in
+     * {@code status.engine_unavailable}. Every {@code TelemetryMode} / {@code ItemState} constant must be reached
+     * only after this returned an available snapshot, so a missing constant can never escape this catch.
      */
     public static Snapshot read() {
         try {
-            if (!TelemetryClientApi.isAvailable()) {
+            if (!TelemetryClientApi.isAvailableV3()) {
                 return Snapshot.UNAVAILABLE;
             }
             Map<TelemetryCategory, TelemetryMode> choices = new EnumMap<>(TelemetryCategory.class);

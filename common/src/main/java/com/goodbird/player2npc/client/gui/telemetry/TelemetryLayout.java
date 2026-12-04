@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -22,9 +24,11 @@ import net.minecraft.util.FormattedCharSequence;
 final class TelemetryLayout {
     static final int LINE_HEIGHT = 10;
     static final int PARAGRAPH_GAP = 5;
+    /** Gap after a line that is part of a structured value (see {@link TelemetryText}); the last line gets a paragraph gap. */
+    static final int ITEM_GAP = 2;
     static final int BUTTON_HEIGHT = 18;
     private static final int BUTTON_GAP = 4;
-    private static final int BULLET_INDENT = 8;
+    static final int BULLET_INDENT = 8;
 
     /** One button of a row; {@code width <= 0} shares the row's remaining width equally. */
     record ButtonSpec(Component label, int width, boolean selected, boolean active, Component tooltip,
@@ -34,9 +38,11 @@ final class TelemetryLayout {
         }
     }
 
-    private record TextBlock(List<FormattedCharSequence> lines, int color, int x, int y, boolean bullet) {
-        int height() {
-            return lines.size() * LINE_HEIGHT;
+    /** {@code scale} is 1 except for a larger heading, which is one line drawn through the pose stack. */
+    private record TextBlock(List<FormattedCharSequence> lines, int color, int x, int y, boolean bullet,
+                             float scale, int height) {
+        TextBlock(List<FormattedCharSequence> lines, int color, int x, int y, boolean bullet) {
+            this(lines, color, x, y, bullet, 1.0F, lines.size() * LINE_HEIGHT);
         }
     }
 
@@ -96,18 +102,70 @@ final class TelemetryLayout {
         cursor += pixels;
     }
 
+    /** True without a font (the self-test layout): nothing is measured or drawn. */
+    boolean headless() {
+        return font == null;
+    }
+
     void paragraph(Component text, int color) {
-        addText(text, color, 0, false);
+        paragraph(text, color, PARAGRAPH_GAP);
+    }
+
+    void paragraph(Component text, int color, int gapAfter) {
+        addText(text, color, 0, false, gapAfter);
     }
 
     void bullet(Component text, int color) {
-        addText(text, color, BULLET_INDENT, true);
+        bullet(text, color, PARAGRAPH_GAP);
     }
 
-    private void addText(Component text, int color, int indent, boolean bullet) {
+    void bullet(Component text, int color, int gapAfter) {
+        addText(text, color, BULLET_INDENT, true, gapAfter);
+    }
+
+    /** A bold line at the normal size (category row titles; headings inside the tab's narrow column). */
+    void boldHeading(Component text, int color) {
+        boldHeading(text, color, PARAGRAPH_GAP);
+    }
+
+    void boldHeading(Component text, int color, int gapAfter) {
+        addText(text.copy().withStyle(ChatFormatting.BOLD), color, 0, false, gapAfter);
+    }
+
+    /** A bold heading at the larger size (owner choice O2); the normal size when it does not fit on one line. */
+    void heading(Component text, int color) {
+        heading(text, color, PARAGRAPH_GAP);
+    }
+
+    void heading(Component text, int color, int gapAfter) {
+        Component bold = text.copy().withStyle(ChatFormatting.BOLD);
+        if (font != null) {
+            float scale = headingScale();
+            List<FormattedCharSequence> lines = font.split(bold, Math.max(20, Math.round(width / scale)));
+            if (scale > 1.0F && lines.size() == 1) {
+                TextBlock block = new TextBlock(lines, color, 0, cursor, false, scale,
+                        (int) Math.ceil(LINE_HEIGHT * scale));
+                texts.add(block);
+                cursor += block.height() + gapAfter;
+                return;
+            }
+        }
+        addText(bold, color, 0, false, gapAfter);
+    }
+
+    /**
+     * The factor for larger headings, {@code (g + 1) / g} for the current GUI scale {@code g}: 1.5 at scale 2,
+     * 1.33 at 3, 1.25 at 4. The font is made of pixels, so these factors land on whole screen pixels.
+     */
+    static float headingScale() {
+        double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
+        return guiScale < 1.0 ? 1.0F : (float) ((guiScale + 1.0) / guiScale);
+    }
+
+    private void addText(Component text, int color, int indent, boolean bullet, int gapAfter) {
         if (font == null) {
             // Headless (self-test): no measuring, one line per paragraph; anchors and their order stay real.
-            cursor += LINE_HEIGHT + PARAGRAPH_GAP;
+            cursor += LINE_HEIGHT + gapAfter;
             return;
         }
         List<FormattedCharSequence> lines = font.split(text, Math.max(20, width - indent));
@@ -116,7 +174,7 @@ final class TelemetryLayout {
         }
         TextBlock block = new TextBlock(lines, color, indent, cursor, bullet);
         texts.add(block);
-        cursor += block.height() + PARAGRAPH_GAP;
+        cursor += block.height() + gapAfter;
     }
 
     /** One table row: single-line cells at the given x offsets, each cut to its column width. */
@@ -155,18 +213,31 @@ final class TelemetryLayout {
         cursor += height + BUTTON_GAP;
     }
 
+    /** For callers that still pass a bullet colour: each bullet is drawn in its own block's colour. */
     void render(GuiGraphics graphics, UiLayoutRect viewport, int scroll, int defaultBulletColor) {
+        render(graphics, viewport, scroll);
+    }
+
+    void render(GuiGraphics graphics, UiLayoutRect viewport, int scroll) {
         graphics.enableScissor(viewport.x(), viewport.y(), viewport.right(), viewport.bottom());
         for (TextBlock block : texts) {
             int top = viewport.y() + block.y() - scroll;
             if (top + block.height() <= viewport.y() || top >= viewport.bottom()) {
                 continue;
             }
+            if (block.scale() != 1.0F) {
+                graphics.pose().pushPose();
+                graphics.pose().translate((float) (viewport.x() + block.x()), (float) top, 0.0F);
+                graphics.pose().scale(block.scale(), block.scale(), 1.0F);
+                graphics.drawString(font, block.lines().get(0), 0, 0, block.color(), false);
+                graphics.pose().popPose();
+                continue;
+            }
             for (int i = 0; i < block.lines().size(); i++) {
                 int lineY = top + i * LINE_HEIGHT;
                 if (block.bullet() && i == 0) {
                     graphics.drawString(font, "•", viewport.x() + block.x() - BULLET_INDENT + 1, lineY,
-                            defaultBulletColor, false);
+                            block.color(), false);
                 }
                 graphics.drawString(font, block.lines().get(i), viewport.x() + block.x(), lineY, block.color(), false);
             }

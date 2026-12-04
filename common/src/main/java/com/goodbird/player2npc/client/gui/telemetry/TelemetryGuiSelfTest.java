@@ -34,6 +34,7 @@ public final class TelemetryGuiSelfTest {
         dialogOwnership();
         tabOwnership();
         deletionFallback();
+        structuredText();
     }
 
     // ------------------------------------------------------------------ S6
@@ -135,6 +136,46 @@ public final class TelemetryGuiSelfTest {
                 check(actions.isEmpty(), "tab opens no folder and rebuilds nothing after " + scenario + ": " + actions);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ structured text (Appendix T)
+
+    private static void structuredText() {
+        List<TelemetryText.Line> all = TelemetryText.parse(
+                "# Heading\n- Bullet one\n- §lKey:§r detail\n\nPlain closing line");
+        check(all.equals(List.of(
+                        new TelemetryText.Line(TelemetryText.Role.HEADING, "Heading"),
+                        new TelemetryText.Line(TelemetryText.Role.BULLET, "Bullet one"),
+                        new TelemetryText.Line(TelemetryText.Role.BULLET, "§lKey:§r detail"),
+                        new TelemetryText.Line(TelemetryText.Role.GAP, ""),
+                        new TelemetryText.Line(TelemetryText.Role.PLAIN, "Plain closing line"))),
+                "each role, GAP and the bold span kept inside the text: " + all);
+        List<TelemetryText.Line> plain = TelemetryText.parse("Just one sentence, no markers.");
+        check(plain.equals(List.of(new TelemetryText.Line(TelemetryText.Role.PLAIN, "Just one sentence, no markers."))),
+                "a value without markers is one PLAIN line: " + plain);
+        List<TelemetryText.Line> crlf = TelemetryText.parse("# Heading\r\n- Bullet\r\n\r\nPlain\r");
+        check(crlf.equals(List.of(
+                        new TelemetryText.Line(TelemetryText.Role.HEADING, "Heading"),
+                        new TelemetryText.Line(TelemetryText.Role.BULLET, "Bullet"),
+                        new TelemetryText.Line(TelemetryText.Role.GAP, ""),
+                        new TelemetryText.Line(TelemetryText.Role.PLAIN, "Plain"))),
+                "CRLF line ends are tolerated: " + crlf);
+        for (String notAtStart : List.of(" # Heading", " - Bullet", "text # not a heading", "x- y")) {
+            List<TelemetryText.Line> lines = TelemetryText.parse(notAtStart);
+            check(lines.equals(List.of(new TelemetryText.Line(TelemetryText.Role.PLAIN, notAtStart))),
+                    "a marker not at the line start is PLAIN: " + lines);
+        }
+        for (String unknown : List.of("#Heading", "## Heading", "-Bullet", "* Bullet", "#")) {
+            check(TelemetryText.parse(unknown).get(0).role() == TelemetryText.Role.PLAIN,
+                    "an unknown or extra marker is PLAIN: " + unknown);
+        }
+        List<TelemetryText.Line> percent = TelemetryText.parse("- Kept for 100 % of the time\nand 5% more");
+        check(percent.equals(List.of(
+                        new TelemetryText.Line(TelemetryText.Role.BULLET, "Kept for 100 % of the time"),
+                        new TelemetryText.Line(TelemetryText.Role.PLAIN, "and 5% more"))),
+                "a literal % is kept as written: " + percent);
+        check(TelemetryText.parse(null).isEmpty(), "a null value parses to nothing");
+        check(TelemetryText.DROPPED.equals("~"), "the dropped-section value is exactly ~");
     }
 
     // ------------------------------------------------------------------ R12
