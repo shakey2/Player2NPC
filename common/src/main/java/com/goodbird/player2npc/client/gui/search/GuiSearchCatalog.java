@@ -196,7 +196,7 @@ public final class GuiSearchCatalog {
     private static void addTelemetryOverviews(List<GuiSearchEntry> entries) {
         String key = "screen.player2npc.ui.telemetry.";
         entries.add(overview("telemetry", TelemetryTabPanel.TARGET_OVERVIEW,
-                key + "intro", key + "default_off",
+                "screen.player2npc.ui.tab.telemetry", key + "default_off",
                 "telemetry", "usage data", "privacy", "opt-in", "consent", "analytics"));
         entries.add(overview("telemetry", TelemetryTabPanel.TARGET_CATEGORY_PREFIX + "diagnostics",
                 key + "category.diagnostics.title", key + "category.diagnostics.summary",

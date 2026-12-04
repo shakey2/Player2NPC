@@ -20,7 +20,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * The Telemetry hub tab: overview, one row per category (Off / Keep on this computer / Keep and send), status,
+ * The Telemetry hub tab: overview, one row per category (Off / Send), status,
  * data view and export, and the deletion section with the manual-deletion text. Client-only and hand-wired in the
  * hub (it has no server-applied settings); every control is reachable from Search through the {@code TARGET_*}
  * anchors. Text is rebuilt from a fresh {@link Snapshot} on every widget rebuild; "received" is shown only from
@@ -111,7 +111,7 @@ public final class TelemetryTabPanel {
         if (layout == null || bounds.width() <= 0 || bounds.height() <= 0) {
             return;
         }
-        layout.render(graphics, bounds, scroll.offset(), Player2NpcUiTheme.TEXT_MUTED);
+        layout.render(graphics, bounds, scroll.offset());
         scroll.drawScrollbar(graphics);
     }
 
@@ -196,8 +196,8 @@ public final class TelemetryTabPanel {
     private TelemetryLayout layout(Snapshot s) {
         TelemetryLayout l = new TelemetryLayout(font, bounds.width() - TelemetryScroll.SCROLLBAR_WIDTH - 6);
         l.anchor(TARGET_OVERVIEW);
-        l.paragraph(Component.translatable("screen.player2npc.ui.tab.telemetry"), Player2NpcUiTheme.TEXT);
-        l.paragraph(Component.translatable(KEY + "intro"), Player2NpcUiTheme.TEXT_MUTED);
+        l.heading(Component.translatable("screen.player2npc.ui.tab.telemetry"), Player2NpcUiTheme.TEXT);
+        TelemetryText.addCompact(l, KEY + "intro", Player2NpcUiTheme.TEXT, Player2NpcUiTheme.TEXT_MUTED);
         l.paragraph(Component.translatable(KEY + "default_off"), Player2NpcUiTheme.TEXT_MUTED);
         if (!s.available()) {
             l.paragraph(Component.translatable(KEY + "status.engine_unavailable",
@@ -274,15 +274,12 @@ public final class TelemetryTabPanel {
         TelemetryMode current = s.choice(category);
         boolean canChange = s.canChange();
         l.anchor(anchor);
-        l.paragraph(Component.translatable(KEY + "category." + name + ".title"), Player2NpcUiTheme.TEXT);
+        l.boldHeading(Component.translatable(KEY + "category." + name + ".title"), Player2NpcUiTheme.TEXT);
         l.paragraph(Component.translatable(KEY + "category." + name + ".summary"), Player2NpcUiTheme.TEXT_MUTED);
         boolean sendAllowed = canChange && s.sendAvailable();
         l.buttons(TelemetryLayout.BUTTON_HEIGHT,
                 new ButtonSpec(Component.translatable(KEY + "choice.off"), OFF_BUTTON_WIDTH,
                         current == TelemetryMode.OFF, canChange, null, () -> setOff(category)),
-                new ButtonSpec(Component.translatable(KEY + "choice.local"), 0,
-                        current == TelemetryMode.LOCAL, canChange, null,
-                        () -> openDisclosure(category, current, TelemetryMode.LOCAL)),
                 new ButtonSpec(Component.translatable(KEY + "choice.send"), 0,
                         current == TelemetryMode.SEND, sendAllowed,
                         s.sendAvailable() ? null : Component.translatable(KEY + "choice.send_unavailable"),
@@ -382,7 +379,7 @@ public final class TelemetryTabPanel {
         });
     }
 
-    /** Any change to Local or Send is made from the disclosure screen only. */
+    /** Turning a category on (Send) is made from the disclosure screen only. */
     private void openDisclosure(TelemetryCategory category, TelemetryMode current, TelemetryMode wanted) {
         if (current == wanted) {
             return;
