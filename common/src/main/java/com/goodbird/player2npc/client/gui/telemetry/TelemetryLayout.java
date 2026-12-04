@@ -28,6 +28,8 @@ final class TelemetryLayout {
     static final int ITEM_GAP = 2;
     static final int BUTTON_HEIGHT = 18;
     private static final int BUTTON_GAP = 4;
+    /** Space around a label: the button widget keeps 4 px free at each edge. */
+    private static final int LABEL_PADDING = 12;
     static final int BULLET_INDENT = 8;
 
     /** One button of a row; {@code width <= 0} shares the row's remaining width equally. */
@@ -189,6 +191,12 @@ final class TelemetryLayout {
             texts.add(new TextBlock(List.of(line), color, xs[i], cursor, false));
         }
         cursor += LINE_HEIGHT + 3;
+    }
+
+    /** The width a label needs, at least {@code min}, at most what is left of the row beside {@code besides} pixels. */
+    int buttonWidth(Component label, int min, int besides) {
+        int wanted = font == null ? min : Math.max(min, font.width(label) + LABEL_PADDING);
+        return Math.max(24, Math.min(wanted, width - besides - BUTTON_GAP));
     }
 
     /** A row of buttons side by side; widths come from the specs. */

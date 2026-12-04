@@ -205,8 +205,6 @@ public final class TelemetryTabPanel {
             l.endAnchor(TARGET_OVERVIEW);
             return l;
         }
-        l.paragraph(Component.translatable(KEY + "privacy.account_file",
-                TelemetryUiState.folderText(s.accountFile())), Player2NpcUiTheme.TEXT_MUTED);
         accountLines(l, s);
         l.endAnchor(TARGET_OVERVIEW);
         l.gap(4);
@@ -277,10 +275,12 @@ public final class TelemetryTabPanel {
         l.boldHeading(Component.translatable(KEY + "category." + name + ".title"), Player2NpcUiTheme.TEXT);
         l.paragraph(Component.translatable(KEY + "category." + name + ".summary"), Player2NpcUiTheme.TEXT_MUTED);
         boolean sendAllowed = canChange && s.sendAvailable();
+        Component send = Component.translatable(KEY + "choice.send");
+        int sendWidth = l.buttonWidth(send, OFF_BUTTON_WIDTH, OFF_BUTTON_WIDTH); // as Off, or as wide as its label needs
         l.buttons(TelemetryLayout.BUTTON_HEIGHT,
                 new ButtonSpec(Component.translatable(KEY + "choice.off"), OFF_BUTTON_WIDTH,
                         current == TelemetryMode.OFF, canChange, null, () -> setOff(category)),
-                new ButtonSpec(Component.translatable(KEY + "choice.send"), 0,
+                new ButtonSpec(send, sendWidth,
                         current == TelemetryMode.SEND, sendAllowed,
                         s.sendAvailable() ? null : Component.translatable(KEY + "choice.send_unavailable"),
                         () -> openDisclosure(category, current, TelemetryMode.SEND)));
