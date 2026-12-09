@@ -36,3 +36,8 @@ graphify-out/
 .architectury-transformer/
 **/bin/
 **/logs/
+
+# Telemetry receiver addresses never go in a repository (backlog M11): the address file and the generated
+# built-in address the build scripts pack into the jars.
+receivers.json
+.build-receiver/
