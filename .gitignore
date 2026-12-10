@@ -41,3 +41,5 @@ graphify-out/
 # built-in address the build scripts pack into the jars.
 receivers.json
 .build-receiver/
+# PlayerEngine jars the build copies in to compile Player2NPC; they carry a receiver address (M11).
+libs/playerengine-*.jar
