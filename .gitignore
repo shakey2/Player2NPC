@@ -43,3 +43,6 @@ receivers.json
 .build-receiver/
 # PlayerEngine jars the build copies in to compile Player2NPC; they carry a receiver address (M11).
 libs/playerengine-*.jar
+
+# Staging-only code (tester-build features) is its own private repository, never part of this one (M12).
+staging-only/
