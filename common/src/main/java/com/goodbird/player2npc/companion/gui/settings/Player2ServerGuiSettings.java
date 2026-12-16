@@ -45,6 +45,7 @@ final class Player2ServerGuiSettings {
                     1, 1440, true, GuiSettingZeroMeaning.NONE),
             percent("deepCheckWeakTokenCoverage", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT),
             bool("enableCommandDecisions", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT, LIVE),
+            bool("enableCommandDecisionRecovery", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT, LIVE),
             integer("decisionCallsPerWindow", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT,
                     0, 500, false, GuiSettingZeroMeaning.OFF),
             integer("decisionDeadlineMs", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT,
