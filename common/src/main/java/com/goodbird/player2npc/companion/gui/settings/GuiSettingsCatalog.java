@@ -13,9 +13,9 @@ import java.util.regex.Pattern;
 
 /** Immutable, validated catalog of every setting exposed by the companion settings protocol. */
 public final class GuiSettingsCatalog {
-    private static final int EXPECTED_TOTAL = 118;
+    private static final int EXPECTED_TOTAL = 119;
     private static final int EXPECTED_PLAYER_ENGINE = 70;
-    private static final int EXPECTED_PLAYER2_SERVER = 44;
+    private static final int EXPECTED_PLAYER2_SERVER = 45;
     private static final int EXPECTED_OWNER_USER = 4;
     private static final int COMMON_SNAPSHOT_FIELD_OVERHEAD = 12;
     private static final int MAX_SAFE_SNAPSHOT_FIELDS_PER_TAB = 176;
@@ -140,6 +140,7 @@ public final class GuiSettingsCatalog {
             "deepCheckWindowMinutes",
             "deepCheckWeakTokenCoverage",
             "enableCommandDecisions",
+            "enableCommandDecisionRecovery",
             "decisionCallsPerWindow",
             "decisionDeadlineMs",
             "decisionMaxInputTokens",

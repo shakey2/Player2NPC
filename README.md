@@ -22,7 +22,9 @@ You will witness an AI agent that doesn't just respond with text but **acts** wi
 
 Before a companion chooses a command, the mod can ask Player2 to rank possible commands. The companion makes the final choice and runs the command itself.
 
-Command decisions are off by default in the release. A server owner can turn on **Command decisions** (`enableCommandDecisions`) in the AI & Memory settings.
+**Jev command decisions** (`enableCommandDecisions`) and **Full-list recovery** default to on in staging and release. Server owners can turn either off in AI & Memory. Turning off Jev also stops recovery.
+
+**Full-list recovery** (`enableCommandDecisionRecovery`) lets the companion ask for the complete command list once if it picks a command shown by name only. This adds one companion chat that can cost Joules. It requires the same payer, enough budget and time, and a current turn. You can turn off recovery while keeping Jev on.
 
 When used, the request sends the player's instruction, relevant recent exchanges, task context, selected game facts and command options to Player2. It does not send logs or other players' data as decision context.
 
