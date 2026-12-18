@@ -54,7 +54,6 @@ final class Player2ServerGuiSettings {
                     500, 32_000, true, GuiSettingZeroMeaning.NONE),
             enumerated("decisionModel", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT,
                     LIVE, "jev-1.14.0", "jev-1.13.0"),
-            bool("decisionOnStrongHits", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT, LIVE),
             bool("forceDeepCheckOnEmpty", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT, LIVE),
             integer("memoryWindowMinutes", AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT,
                     1, 1440, true, GuiSettingZeroMeaning.NONE),
