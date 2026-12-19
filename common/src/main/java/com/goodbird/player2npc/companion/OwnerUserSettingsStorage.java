@@ -36,6 +36,8 @@ public final class OwnerUserSettingsStorage {
     public static final String KEY_COMMAND_LANGUAGE = "commandLanguage";
     public static final String KEY_SUGGESTION_PRESET = "suggestionPreset";
     public static final String KEY_SURGE_ROUTING = "surgeRouting";
+    public static final String KEY_COMMAND_DECISIONS = "commandDecisions";
+    public static final String DEFAULT_COMMAND_DECISIONS = "follow_server";
     public static final String DEFAULT_SUGGESTION_PRESET = "server_default";
     public static final String DEFAULT_COMMAND_LANGUAGE = "follow_minecraft";
     private static final Set<String> SUPPORTED_COMMAND_LANGUAGES = Set.of(
@@ -149,6 +151,29 @@ public final class OwnerUserSettingsStorage {
         }
     }
 
+    /** Per-player command-decision preference. Unknown or missing values safely follow the server. */
+    public static String loadCommandDecisions(Path path) {
+        if (!Files.exists(path)) return DEFAULT_COMMAND_DECISIONS;
+        if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
+            LOGGER.warn("owner_settings_command_decisions_unreadable");
+            return "off";
+        }
+        try {
+            JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+            if (!root.has(KEY_COMMAND_DECISIONS)) return DEFAULT_COMMAND_DECISIONS;
+            if (root.get(KEY_COMMAND_DECISIONS).isJsonPrimitive()
+                    && root.getAsJsonPrimitive(KEY_COMMAND_DECISIONS).isString()) {
+                String preference = root.get(KEY_COMMAND_DECISIONS).getAsString();
+                if (DEFAULT_COMMAND_DECISIONS.equals(preference) || "off".equals(preference)) return preference;
+            }
+            LOGGER.warn("owner_settings_command_decisions_invalid");
+            return "off";
+        } catch (Exception ignored) {
+            LOGGER.warn("owner_settings_command_decisions_malformed");
+            return "off";
+        }
+    }
+
     /**
      * Reads existing JSON (if any), updates known keys, preserves unknown keys, writes atomically via replace.
      */
@@ -181,11 +206,14 @@ public final class OwnerUserSettingsStorage {
     }
 
     public static void savePlainKey(Path path, String key, JsonPrimitive value) throws IOException {
-        if ((!KEY_SUGGESTION_PRESET.equals(key) && !KEY_SURGE_ROUTING.equals(key)) || value == null) {
+        if ((!KEY_SUGGESTION_PRESET.equals(key) && !KEY_SURGE_ROUTING.equals(key)
+                && !KEY_COMMAND_DECISIONS.equals(key)) || value == null) {
             throw new IOException("invalid_value");
         }
         if (KEY_SUGGESTION_PRESET.equals(key) && !value.isString()
-                || KEY_SURGE_ROUTING.equals(key) && !value.isBoolean()) {
+                || KEY_SURGE_ROUTING.equals(key) && !value.isBoolean()
+                || KEY_COMMAND_DECISIONS.equals(key) && (!value.isString()
+                || !DEFAULT_COMMAND_DECISIONS.equals(value.getAsString()) && !"off".equals(value.getAsString()))) {
             throw new IOException("invalid_value");
         }
         updateJson(path, root -> root.add(key, value));

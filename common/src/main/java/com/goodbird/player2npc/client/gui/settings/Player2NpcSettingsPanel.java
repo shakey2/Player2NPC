@@ -42,9 +42,13 @@ public final class Player2NpcSettingsPanel {
     private static final int SCROLLBAR_WIDTH = 4;
     private static final int SECTION_HEIGHT = 22;
     private static final int SETTING_HEIGHT = 82;
+    private static final int COMMAND_DECISIONS_SETTING_HEIGHT = 118;
+    private static final int COMMAND_DECISIONS_RELAY_SETTING_HEIGHT = 150;
     private static final int ROW_GAP = 4;
     private static final int CONTROL_HEIGHT = 18;
     private static final int CONTROL_Y_OFFSET = 46;
+    private static final int COMMAND_DECISIONS_CONTROL_Y_OFFSET = 96;
+    private static final int COMMAND_DECISIONS_RELAY_CONTROL_Y_OFFSET = 116;
     private static final int WHEEL_STEP = 36;
     private static final int NUMBER_INPUT_WIDTH = 56;
     private static final int CONTROL_GAP = 6;
@@ -367,7 +371,7 @@ public final class Player2NpcSettingsPanel {
         String draft = numericDrafts.get(definition.id());
         int currentValue = parseDraftOrValue(definition, draft, snapshotValue);
         int inputX = row.right() - 8 - NUMBER_INPUT_WIDTH;
-        int controlY = row.y() + CONTROL_Y_OFFSET;
+        int controlY = row.y() + controlYOffset(definition);
         int sliderWidth = Math.max(24, inputX - CONTROL_GAP - (row.x() + 8));
         Component title = Component.translatable(definition.titleKey());
 
@@ -436,7 +440,7 @@ public final class Player2NpcSettingsPanel {
                 state);
         Player2NpcToggleWidget toggle = new Player2NpcToggleWidget(
                 row.x() + 8,
-                row.y() + CONTROL_Y_OFFSET,
+                row.y() + controlYOffset(definition),
                 38,
                 CONTROL_HEIGHT,
                 narration,
@@ -465,7 +469,7 @@ public final class Player2NpcSettingsPanel {
         int width = Math.min(190, Math.max(70, row.width() - 16));
         Player2NpcButtonWidget button = new Player2NpcButtonWidget(
                 row.x() + 8,
-                row.y() + CONTROL_Y_OFFSET,
+                row.y() + controlYOffset(definition),
                 width,
                 CONTROL_HEIGHT,
                 currentLabel,
@@ -491,7 +495,7 @@ public final class Player2NpcSettingsPanel {
             UiLayoutRect viewport,
             Consumer<AbstractWidget> addWidget,
             Consumer<AbstractWidget> focusWidget) {
-        int controlY = row.y() + CONTROL_Y_OFFSET;
+        int controlY = row.y() + controlYOffset(definition);
         int inputWidth = Math.max(36, row.width() - 16 - TEXT_SAVE_WIDTH - CONTROL_GAP);
         Player2NpcTextInputWidget input = new Player2NpcTextInputWidget(
                 font,
@@ -529,7 +533,7 @@ public final class Player2NpcSettingsPanel {
             Consumer<AbstractWidget> addWidget) {
         Player2NpcButtonWidget edit = new Player2NpcButtonWidget(
                 row.x() + 8,
-                row.y() + CONTROL_Y_OFFSET,
+                row.y() + controlYOffset(definition),
                 Math.min(190, Math.max(90, row.width() - 16)),
                 CONTROL_HEIGHT,
                 Component.translatable("screen.player2npc.ui.settings.action.edit"),
@@ -547,7 +551,7 @@ public final class Player2NpcSettingsPanel {
         int width = Math.min(190, Math.max(100, row.width() / 2));
         Player2NpcButtonWidget button = new Player2NpcButtonWidget(
                 row.right() - 8 - width,
-                row.y() + CONTROL_Y_OFFSET,
+                row.y() + controlYOffset(definition),
                 width,
                 CONTROL_HEIGHT,
                 Component.translatable("screen.player2npc.ui.settings.action.set_current_position"),
@@ -696,7 +700,18 @@ public final class Player2NpcSettingsPanel {
                 row.y() + 20,
                 Math.max(20, row.width() - 16),
                 Player2NpcUiTheme.TEXT_MUTED,
-                2);
+                isCommandDecisionsDefinition(definition) ? 7 : 2);
+
+        if (isCommandDecisionsDefinition(definition) && dedicatedClientProxyEnabled()) {
+            drawWrapped(
+                    graphics,
+                    Component.translatable("gui.player2npc.settings.command_decisions.relay_note"),
+                    row.x() + 8,
+                    row.y() + 92,
+                    Math.max(20, row.width() - 16),
+                    Player2NpcUiTheme.TEXT_MUTED,
+                    2);
+        }
 
         if (definition.type() == GuiSettingType.BOOLEAN) {
             boolean current = Boolean.parseBoolean(snapshotValue(definition));
@@ -706,7 +721,7 @@ public final class Player2NpcSettingsPanel {
                             ? "screen.player2npc.ui.settings.value.on"
                             : "screen.player2npc.ui.settings.value.off"),
                     row.x() + 54,
-                    row.y() + CONTROL_Y_OFFSET + 5,
+                    row.y() + controlYOffset(definition) + 5,
                     Math.max(20, row.width() - 62),
                     Player2NpcUiTheme.TEXT);
         } else if (definition.type() == GuiSettingType.BLOCK_POS) {
@@ -716,7 +731,7 @@ public final class Player2NpcSettingsPanel {
                         graphics,
                         Component.literal(position),
                         row.x() + 8,
-                        row.y() + CONTROL_Y_OFFSET + 5,
+                        row.y() + controlYOffset(definition) + 5,
                         Math.max(20, row.width() / 2 - 16),
                         Player2NpcUiTheme.TEXT);
             }
@@ -1042,8 +1057,13 @@ public final class Player2NpcSettingsPanel {
             y += SECTION_HEIGHT + ROW_GAP;
             if (!isCollapsed(group.getKey())) {
                 for (GuiSettingDefinition definition : group.getValue()) {
-                    rows.add(new LayoutRow(null, definition, y, SETTING_HEIGHT));
-                    y += SETTING_HEIGHT + ROW_GAP;
+                    int height = isCommandDecisionsDefinition(definition)
+                            ? dedicatedClientProxyEnabled()
+                                    ? COMMAND_DECISIONS_RELAY_SETTING_HEIGHT
+                                    : COMMAND_DECISIONS_SETTING_HEIGHT
+                            : SETTING_HEIGHT;
+                    rows.add(new LayoutRow(null, definition, y, height));
+                    y += height + ROW_GAP;
                 }
             }
         }
@@ -1228,6 +1248,26 @@ public final class Player2NpcSettingsPanel {
 
     private String snapshotValue(GuiSettingDefinition definition) {
         return currentSnapshot().getOrDefault(definition.snapshotField(), "");
+    }
+
+    private int controlYOffset(GuiSettingDefinition definition) {
+        if (!isCommandDecisionsDefinition(definition)) return CONTROL_Y_OFFSET;
+        return dedicatedClientProxyEnabled()
+                ? COMMAND_DECISIONS_RELAY_CONTROL_Y_OFFSET
+                : COMMAND_DECISIONS_CONTROL_Y_OFFSET;
+    }
+
+    private boolean dedicatedClientProxyEnabled() {
+        return Boolean.parseBoolean(currentSnapshot().getOrDefault("dedicatedClientProxy", "false"));
+    }
+
+    private static boolean isCommandDecisionsDefinition(GuiSettingDefinition definition) {
+        return definition != null && definition.source() == GuiSettingSource.PLAYER2_SERVER
+                && "enableCommandDecisions".equals(definition.configKey());
+    }
+
+    public static boolean isCommandDecisionsMasterDefinition(GuiSettingDefinition definition) {
+        return isCommandDecisionsDefinition(definition);
     }
 
     private boolean canManageGlobal() {
