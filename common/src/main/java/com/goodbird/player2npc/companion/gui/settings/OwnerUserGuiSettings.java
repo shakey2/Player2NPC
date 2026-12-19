@@ -21,6 +21,7 @@ final class OwnerUserGuiSettings {
     private static final String COMMAND_LANGUAGE = OwnerUserSettingsStorage.KEY_COMMAND_LANGUAGE;
     private static final String SUGGESTION_PRESET = OwnerUserSettingsStorage.KEY_SUGGESTION_PRESET;
     private static final String SURGE_ROUTING = OwnerUserSettingsStorage.KEY_SURGE_ROUTING;
+    private static final String COMMAND_DECISIONS = OwnerUserSettingsStorage.KEY_COMMAND_DECISIONS;
 
     static final List<GuiSettingDefinition> ALL = List.of(
             enumerated(COMMAND_LANGUAGE, AI_MEMORY, GuiSettingSections.COMMAND_INPUT, NEXT_TASK,
@@ -29,7 +30,9 @@ final class OwnerUserGuiSettings {
                     GuiSettingEffect.LIVE, "server_default", "budget-a", "budget-b", "budget-c", "balance-a",
                     "balance-b", "balance-c", "performance-a", "performance-b", "performance-c"),
             GuiSettingDefinition.bool(SOURCE, SURGE_ROUTING, "profiles_models",
-                    GuiSettingSections.MODEL_SUGGESTIONS, GuiSettingEffect.LIVE));
+                    GuiSettingSections.MODEL_SUGGESTIONS, GuiSettingEffect.LIVE),
+            enumerated(COMMAND_DECISIONS, AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT,
+                    GuiSettingEffect.LIVE, "follow_server", "off"));
 
     private OwnerUserGuiSettings() {
     }
@@ -46,6 +49,7 @@ final class OwnerUserGuiSettings {
         OwnerUserSettingsStorage.RoutingSettings routing = OwnerUserSettingsStorage.loadRoutingSettings(path);
         values.put(SUGGESTION_PRESET, routing.suggestionPreset());
         values.put(SURGE_ROUTING, String.valueOf(routing.surgeRouting()));
+        values.put(COMMAND_DECISIONS, OwnerUserSettingsStorage.loadCommandDecisions(path));
         return new SnapshotResult(
                 Map.copyOf(values),
                 loaded.loadFailed(),
@@ -93,6 +97,12 @@ final class OwnerUserGuiSettings {
                 return GuiActionResult.rejected("invalid_value");
             }
             return savePlainKey(path, configKey, new JsonPrimitive(Boolean.parseBoolean(rawValue)));
+        }
+        if (COMMAND_DECISIONS.equals(configKey)) {
+            if (!OwnerUserSettingsStorage.DEFAULT_COMMAND_DECISIONS.equals(rawValue) && !"off".equals(rawValue)) {
+                return GuiActionResult.rejected("invalid_value");
+            }
+            return savePlainKey(path, configKey, new JsonPrimitive(rawValue));
         }
         if (!COMMAND_LANGUAGE.equals(configKey)) {
             return GuiActionResult.rejected("unsupported_action");

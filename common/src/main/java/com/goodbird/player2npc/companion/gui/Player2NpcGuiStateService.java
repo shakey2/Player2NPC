@@ -1008,6 +1008,7 @@ public final class Player2NpcGuiStateService {
         fields.put("canManageDeepsearch", String.valueOf(
                 Player2NpcConfigService.canManageServerConfig(player.getServer(), player)));
         fields.put("deepsearchRetry", String.valueOf(cfg.isEnableDeepCheckRephrase()));
+        fields.put("dedicatedClientProxy", String.valueOf(cfg.isDedicatedClientProxy()));
         fields.put("aliasLearning", String.valueOf(cfg.isEnableAliasLearning()));
         fields.put("deepsearchChatNotice", String.valueOf(cfg.isEnableDeepCheckMessage()));
         fields.put("toolRetrievalTopK", String.valueOf(cfg.getRagTopKClamped()));

@@ -29,7 +29,7 @@ public final class OwnerUserGuiSettingsSelfTest {
     }
 
     private static void definitionContract() {
-        check(OwnerUserGuiSettings.ALL.size() == 3, "three owner settings are declared");
+        check(OwnerUserGuiSettings.ALL.size() == 4, "four owner settings are declared");
         GuiSettingDefinition definition = OwnerUserGuiSettings.ALL.get(0);
         check(definition.source() == GuiSettingSource.OWNER_USER, "owner source is explicit");
         check("commandLanguage".equals(definition.configKey()), "command-language key is stable");

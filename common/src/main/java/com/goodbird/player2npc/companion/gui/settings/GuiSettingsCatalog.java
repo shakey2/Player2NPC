@@ -13,10 +13,10 @@ import java.util.regex.Pattern;
 
 /** Immutable, validated catalog of every setting exposed by the companion settings protocol. */
 public final class GuiSettingsCatalog {
-    private static final int EXPECTED_TOTAL = 111;
+    private static final int EXPECTED_TOTAL = 118;
     private static final int EXPECTED_PLAYER_ENGINE = 70;
-    private static final int EXPECTED_PLAYER2_SERVER = 38;
-    private static final int EXPECTED_OWNER_USER = 3;
+    private static final int EXPECTED_PLAYER2_SERVER = 44;
+    private static final int EXPECTED_OWNER_USER = 4;
     private static final int COMMON_SNAPSHOT_FIELD_OVERHEAD = 12;
     private static final int MAX_SAFE_SNAPSHOT_FIELDS_PER_TAB = 176;
     private static final int MAX_WIRE_NAME_LENGTH = 64;
@@ -139,6 +139,12 @@ public final class GuiSettingsCatalog {
             "deepCheckCallsPerWindow",
             "deepCheckWindowMinutes",
             "deepCheckWeakTokenCoverage",
+            "enableCommandDecisions",
+            "decisionCallsPerWindow",
+            "decisionDeadlineMs",
+            "decisionMaxInputTokens",
+            "decisionModel",
+            "decisionOnStrongHits",
             "forceDeepCheckOnEmpty",
             "memoryWindowMinutes",
             "memoryExtractionBatchMin",
@@ -162,7 +168,7 @@ public final class GuiSettingsCatalog {
             "defaultSuggestionPreset");
 
     private static final Set<String> EXPECTED_OWNER_USER_KEYS = Set.of(
-            "commandLanguage", "suggestionPreset", "surgeRouting");
+            "commandLanguage", "suggestionPreset", "surgeRouting", "commandDecisions");
 
     private static final List<GuiSettingDefinition> ALL = buildAll();
     private static final Map<String, List<GuiSettingDefinition>> BY_TAB = buildByTab();
