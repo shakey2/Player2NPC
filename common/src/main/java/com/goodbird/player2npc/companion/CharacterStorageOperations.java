@@ -416,6 +416,11 @@ public final class CharacterStorageOperations {
                     continue;
                 }
                 String mapKey = auto.character.name();
+                if (auto.controller != null) {
+                    // 1d: the character is being deleted; skip-save is selected before discard so no later
+                    // remove, prune, stop or despawn can write its history or recreate the deleted folder.
+                    auto.controller.unregisterFromGlobalRegistryWithoutHistorySave();
+                }
                 auto.discard();
                 if (ownerOnline != null) {
                     CompanionManager.get(ownerOnline).removeCompanionMapping(mapKey);

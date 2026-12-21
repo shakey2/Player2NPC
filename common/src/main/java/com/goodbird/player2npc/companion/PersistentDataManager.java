@@ -4,6 +4,7 @@ import com.player2.playerengine.FollowMode;
 import com.player2.playerengine.automaton.api.entity.LivingEntityHungerManager;
 import com.player2.playerengine.automaton.api.entity.LivingEntityInventory;
 import com.player2.playerengine.player2api.Character;
+import com.player2.playerengine.player2api.ConversationHistory;
 import com.player2.playerengine.player2api.utils.CharacterUtils;
 import com.player2.playerengine.enchanting.EnchantingInventoryPlan;
 import java.io.DataInputStream;
@@ -19,6 +20,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
@@ -82,6 +85,11 @@ public final class PersistentDataManager {
     }
 
     public static boolean saveInventoryNowWithReceipt(AutomatoneEntity entity) {
+        return saveInventoryNowWithReceipt(entity, null);
+    }
+
+    private static boolean saveInventoryNowWithReceipt(
+            AutomatoneEntity entity, RelocationHistoryAttempt relocationAttempt) {
         CompanionExperienceKey canonical = CompanionManager.canonicalExperienceKeyFor(entity);
         if (canonical != null && CompanionExperienceRegistry.isRecoveryBlocked(
                 entity, CompanionEnchantRecoveryGate.Domain.ORDINARY_SAVE)) {
@@ -91,7 +99,112 @@ public final class PersistentDataManager {
         if (!captured.ready() || captured.state() == null) {
             return false;
         }
-        return saveStateInternal(entity, captured.state());
+        return saveStateInternal(entity, captured.state(), relocationAttempt);
+    }
+
+    /** Relocation (1d): the existing combined state-save result and the one checked history result, separately. */
+    public record RelocationSaveOutcome(boolean stateSaved, ConversationHistory.SaveResult historyResult) {
+    }
+
+    /**
+     * Relocation (1d): the existing inventory -> display metadata -> history -> mood save, with exactly one
+     * non-closing checked history save. The invocation-local attempt is the only history-attempt owner: the nested
+     * history position makes it; an early exit before that position makes it once in finally. Inventory, display
+     * and mood are never retried, and no attempt is repeated after an exception or a later mood failure.
+     */
+    static RelocationSaveOutcome saveForRelocationWithHistoryOutcome(AutomatoneEntity entity) {
+        return saveForRelocation(() -> checkedHistorySave(entity), attempt -> saveInventoryNowWithReceipt(entity, attempt));
+    }
+
+    /**
+     * One relocation save: a fresh invocation-local attempt around {@code checkedHistorySave}, the combined state save
+     * given that attempt, then the fallback attempt in {@link #runRelocationSave}.
+     */
+    static RelocationSaveOutcome saveForRelocation(Supplier<ConversationHistory.SaveResult> checkedHistorySave,
+            java.util.function.Predicate<RelocationHistoryAttempt> combinedSave) {
+        RelocationHistoryAttempt attempt = new RelocationHistoryAttempt(checkedHistorySave);
+        return runRelocationSave(attempt, () -> combinedSave.test(attempt));
+    }
+
+    static RelocationSaveOutcome runRelocationSave(
+            RelocationHistoryAttempt attempt, BooleanSupplier combinedSave) {
+        boolean stateSaved = false;
+        try {
+            stateSaved = combinedSave.getAsBoolean();
+        } catch (RuntimeException failure) {
+            LOGGER.warn("Relocation state save failed: {}", failure.getClass().getSimpleName());
+        } finally {
+            attempt.attemptOnce();
+        }
+        ConversationHistory.SaveResult result = attempt.result();
+        if (result == ConversationHistory.SaveResult.SAVED) {
+            LOGGER.info("conversation_history_flush reason=relocation result={}", result);
+        } else {
+            LOGGER.warn("conversation_history_flush reason=relocation result={}", result);
+        }
+        return new RelocationSaveOutcome(stateSaved, result);
+    }
+
+    private static ConversationHistory.SaveResult checkedHistorySave(AutomatoneEntity entity) {
+        if (entity == null || entity.controller == null || entity.controller.getAIPersistantData() == null) {
+            return ConversationHistory.SaveResult.NO_HISTORY;
+        }
+        return entity.controller.getAIPersistantData().saveHistoryNowChecked();
+    }
+
+    /** Invocation-local owner of the relocation history save: no global flag, no ThreadLocal. */
+    static final class RelocationHistoryAttempt {
+        private final Supplier<ConversationHistory.SaveResult> checkedSave;
+        private boolean attempted;
+        private int attempts;
+        private ConversationHistory.SaveResult result = ConversationHistory.SaveResult.NO_HISTORY;
+
+        RelocationHistoryAttempt(Supplier<ConversationHistory.SaveResult> checkedSave) {
+            this.checkedSave = Objects.requireNonNull(checkedSave, "checkedSave");
+        }
+
+        /** Marks the attempt before the save, so an exception after a possible write never causes a second one. */
+        ConversationHistory.SaveResult attemptOnce() {
+            if (attempted) {
+                return result;
+            }
+            attempted = true;
+            attempts++;
+            try {
+                ConversationHistory.SaveResult saved = checkedSave.get();
+                result = saved == null ? ConversationHistory.SaveResult.WRITE_FAILED : saved;
+            } catch (RuntimeException failed) {
+                result = ConversationHistory.SaveResult.WRITE_FAILED;
+            }
+            return result;
+        }
+
+        boolean attempted() {
+            return attempted;
+        }
+
+        int attempts() {
+            return attempts;
+        }
+
+        ConversationHistory.SaveResult result() {
+            return result;
+        }
+    }
+
+    /**
+     * 1d removal close: an explicit discard, or an unload the existing canonical-persistence policy rejects, uses the
+     * non-persisting close; every other removal reason (for example {@code CHANGED_DIMENSION}) keeps the preserving
+     * close whatever the policy says. Only {@code UNLOADED_TO_CHUNK} and {@code UNLOADED_WITH_PLAYER} are unloads.
+     */
+    static boolean preservesHistoryOnRemoval(net.minecraft.world.entity.Entity.RemovalReason reason,
+            boolean canonicalPersistenceAllowed) {
+        if (reason == net.minecraft.world.entity.Entity.RemovalReason.DISCARDED) {
+            return false;
+        }
+        boolean unload = reason == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK
+                || reason == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_WITH_PLAYER;
+        return !unload || canonicalPersistenceAllowed;
     }
 
     /** Builds the complete canonical inventory after-image without mutating the live body. */
@@ -673,29 +786,49 @@ public final class PersistentDataManager {
     }
 
     private static boolean saveStateInternal(AutomatoneEntity entity, CompoundTag capturedState) {
+        return saveStateInternal(entity, capturedState, null);
+    }
+
+    private static boolean saveStateInternal(AutomatoneEntity entity, CompoundTag capturedState,
+            RelocationHistoryAttempt relocationAttempt) {
         String characterId = getCharacterIdOrNull(entity);
         if (characterId == null) {
             return false;
         }
         try {
             Path inventoryFile = getInventoryFileForSave(entity, characterId);
-            Path lockKey = lockKey(inventoryFile);
-            synchronized (PATH_LOCKS.computeIfAbsent(lockKey, ignored -> new Object())) {
-                Files.createDirectories(inventoryFile.getParent());
-                writeNbtAtomically(inventoryFile, capturedState);
-                OwnerCharacterStoragePaths.writeDisplayJson(
-                        inventoryFile.getParent(), entity.character);
-                if (!saveConversationNow(entity)) {
-                    return false;
-                }
-                LOGGER.info("Saved per-world companion state ownerPath={} characterId={}",
-                        inventoryFile.getParent(), characterId);
-                return true;
-            }
+            return writeCombinedState(inventoryFile, capturedState,
+                    folder -> OwnerCharacterStoragePaths.writeDisplayJson(folder, entity.character),
+                    () -> saveConversationNow(entity, relocationAttempt), characterId);
         } catch (Exception writeFailure) {
             LOGGER.error("Error saving persisted companion state for characterId={}",
                     characterId, writeFailure);
             return false;
+        }
+    }
+
+    /** Display-metadata writer of the combined save (production: {@code OwnerCharacterStoragePaths#writeDisplayJson}). */
+    interface DisplayWriter {
+        void write(Path characterFolder) throws Exception;
+    }
+
+    /**
+     * The combined state save under the per-path lock, in its fixed order: inventory NBT, display metadata, then the
+     * conversation step (history position, then mood). A failure before the conversation step skips it, so a
+     * relocation's history attempt is then made once by the fallback in {@link #runRelocationSave}.
+     */
+    static boolean writeCombinedState(Path inventoryFile, CompoundTag capturedState, DisplayWriter writeDisplay,
+            BooleanSupplier conversationStep, String characterId) throws Exception {
+        synchronized (PATH_LOCKS.computeIfAbsent(lockKey(inventoryFile), ignored -> new Object())) {
+            Files.createDirectories(inventoryFile.getParent());
+            writeNbtAtomically(inventoryFile, capturedState);
+            writeDisplay.write(inventoryFile.getParent());
+            if (!conversationStep.getAsBoolean()) {
+                return false;
+            }
+            LOGGER.info("Saved per-world companion state ownerPath={} characterId={}",
+                    inventoryFile.getParent(), characterId);
+            return true;
         }
     }
 
@@ -804,18 +937,44 @@ public final class PersistentDataManager {
     }
 
     private static boolean saveConversationNow(AutomatoneEntity entity) {
+        return saveConversationNow(entity, null);
+    }
+
+    private static boolean saveConversationNow(AutomatoneEntity entity, RelocationHistoryAttempt relocationAttempt) {
         try {
             if (entity == null || entity.controller == null) {
+                if (relocationAttempt != null) {
+                    relocationAttempt.attemptOnce();
+                }
                 return true;
             }
-            entity.controller.getAIPersistantData().saveHistoryNow();
-            entity.controller.getAIPersistantData().saveMoodNow();
-            return true;
+            return saveConversationFor(entity.controller.getAIPersistantData(), relocationAttempt);
         } catch (Exception failure) {
             LOGGER.error("Error saving conversation history for characterId={}",
                     getCharacterIdOrNull(entity), failure);
             return false;
         }
+    }
+
+    /**
+     * The conversation step for one body's persistent data. A closed history (stop fence, removal, discard) does no
+     * I/O here; it keeps its cached close result. A null data object fails like the old direct call did.
+     */
+    static boolean saveConversationFor(
+            com.player2.playerengine.player2api.AIPersistantData data, RelocationHistoryAttempt relocationAttempt) {
+        return saveConversationStep(relocationAttempt, data::saveHistoryNow, data::saveMoodNow);
+    }
+
+    /** The history position of the combined save, then mood; when relocating, the one checked attempt. */
+    static boolean saveConversationStep(
+            RelocationHistoryAttempt relocationAttempt, Runnable ordinaryHistorySave, Runnable moodSave) {
+        if (relocationAttempt != null) {
+            relocationAttempt.attemptOnce();
+        } else {
+            ordinaryHistorySave.run();
+        }
+        moodSave.run();
+        return true;
     }
 
     private static boolean loadConversation(AutomatoneEntity entity) {

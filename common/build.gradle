@@ -181,7 +181,29 @@ tasks.withType(JavaExec).configureEach {
     }
 }
 
+// 1d chat-history lifecycle: discard, hand-over and relocation history rules (offline; no game, no Player2 call).
+tasks.register('conversationHistoryLifecycleSelfTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    // The common project retains the SRG Forge dependency. A plain JavaExec needs
+    // the named engine artifact that the Forge project's Loom compile path provides.
+    doFirst {
+        def namedEngine = project(':forge').configurations.compileClasspath.filter {
+            it.name.startsWith('playerengine-forge-') && it.parentFile.name != 'libs'
+        }
+        if (namedEngine.isEmpty()) {
+            throw new GradleException('History lifecycle self-test requires Loom-mapped PlayerEngine classes')
+        }
+        classpath = namedEngine + sourceSets.test.runtimeClasspath.filter {
+            !it.name.startsWith('playerengine-forge-')
+        }
+    }
+    mainClass = 'com.goodbird.player2npc.companion.ConversationHistoryLifecycleSelfTest'
+    enableAssertions = true
+}
+
 tasks.named('check') {
+    dependsOn tasks.named('conversationHistoryLifecycleSelfTest')
     dependsOn tasks.named('farmingSettingsUiSelfTest')
     dependsOn tasks.named('guiSearchCatalogSelfTest')
     dependsOn tasks.named('telemetryGuiSelfTest')

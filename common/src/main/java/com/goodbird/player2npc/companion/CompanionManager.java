@@ -6,9 +6,12 @@
 package com.goodbird.player2npc.companion;
 
 import com.goodbird.player2npc.mixins.IEntityPersistentData;
+import com.player2.playerengine.PlayerEngineController;
 import com.player2.playerengine.agentic.AgenticRunRegistry;
 import com.player2.playerengine.player2api.Character;
+import com.player2.playerengine.player2api.AgentConversationData;
 import com.player2.playerengine.player2api.AiConversationFeedback;
+import com.player2.playerengine.player2api.ConversationHistory;
 import com.player2.playerengine.player2api.manager.ConversationManager;
 import com.player2.playerengine.player2api.utils.CharacterUtils;
 import com.player2.playerengine.player2api.config.Player2ServerConfigHolder;
@@ -102,8 +105,6 @@ public class CompanionManager {
     private static final int MAX_SNAPSHOT_RESTORE_ATTEMPTS = 3;
     private static final int IDENTITY_RESCAN_INTERVAL_TICKS = 40;
     private static final int MAX_IDENTITY_RESCAN_ATTEMPTS = 2;
-    private static final int MAX_RETURN_RETIREMENT_RETRY_ATTEMPTS = 3;
-    private static final int RETURN_RETIREMENT_RETRY_TICKS = 20;
     private static final int PASSIVE_MANUAL_DISMISS_POLL_TICKS = 20;
     private static final String DEATH_TASK_CANCELLED_MODEL_NOTE =
             "A companion instance died while a task was running. That task was cancelled during"
@@ -299,35 +300,15 @@ public class CompanionManager {
         }
     }
 
-    private enum ReturnRetirementStage {
-        RETIRE_OLD_BODY,
-        INITIALIZE_REPLACEMENT_CONTROLLER,
-        AUTHORIZE_REPLACEMENT_BINDING,
-        READY_FOR_CHECKPOINT_B,
-        TYPED_RECOVERY
-    }
-
-    private static final class PendingReturnRetirement {
-        final Character character;
-        final AutomatoneEntity oldBody;
-        final UUID replacementUuid;
-        final CompanionRestoreContext restoreContext;
-        UUID canonicalUuid;
-        boolean recoveryConflictReported;
-        ReturnRetirementStage stage = ReturnRetirementStage.RETIRE_OLD_BODY;
-        int ticksLeft = RETURN_RETIREMENT_RETRY_TICKS;
-        int attemptsLeft = MAX_RETURN_RETIREMENT_RETRY_ATTEMPTS;
-
+    /** The stages, retry budget and transitions live in {@link ReturnRetirementTransitions}. */
+    private static final class PendingReturnRetirement
+            extends ReturnRetirementTransitions.Record<AutomatoneEntity, Character, CompanionRestoreContext> {
         PendingReturnRetirement(
                 Character character,
                 AutomatoneEntity oldBody,
                 UUID replacementUuid,
                 CompanionRestoreContext restoreContext) {
-            this.character = Objects.requireNonNull(character, "character");
-            this.oldBody = Objects.requireNonNull(oldBody, "oldBody");
-            this.replacementUuid = Objects.requireNonNull(replacementUuid, "replacementUuid");
-            this.restoreContext = Objects.requireNonNull(restoreContext, "restoreContext");
-            this.canonicalUuid = replacementUuid;
+            super(character, oldBody, replacementUuid, restoreContext);
         }
     }
 
@@ -1686,7 +1667,7 @@ public class CompanionManager {
         boolean bindingConfirmed = controllerInitialized
                 && canonical.controller.hasCanonicalDefaultStateBinding();
         if (retirement != null
-                && retirement.stage == ReturnRetirementStage.READY_FOR_CHECKPOINT_B
+                && retirement.stage == ReturnRetirementTransitions.Stage.READY_FOR_CHECKPOINT_B
                 && retirementRecordRemovalAllowed(
                         canonicalLive,
                         controllerInitialized,
@@ -1697,241 +1678,194 @@ public class CompanionManager {
         }
     }
 
-    /** Retires a superseded cross-level body only after checkpoint A has admitted its replacement. */
+    /**
+     * Retires a superseded cross-level body only after checkpoint A has admitted its replacement. The stage machine,
+     * typed recovery and quarantine run in {@link ReturnRetirementTransitions} with this manager's live operations.
+     */
     private boolean retireAdmittedReturnBody(
             String characterId, CompanionRestoreContext restoreContext) {
         PendingReturnRetirement retirement = this._pendingReturnRetirements.get(characterId);
         if (retirement == null) {
             return true;
         }
-        if (retirement.stage == ReturnRetirementStage.TYPED_RECOVERY) {
-            return this.recoverPendingReturnRetirement(retirement, "staged_recovery");
-        }
-        Character character = retirement.character;
-        UUID expectedCanonicalUuid = retirement.canonicalUuid;
-        boolean checkpointBAlreadyCommitted = retirement.stage == ReturnRetirementStage.READY_FOR_CHECKPOINT_B
-                && this._disconnectReturnStore.receipt(characterId).isEmpty();
-        if ((!checkpointBAlreadyCommitted && !this.returnAttemptCurrent(character, restoreContext))
-                || !expectedCanonicalUuid.equals(this._companionMap.get(character.name()))) {
-            return false;
-        }
-        Located replacement = this.resolveLoadedCompanion(expectedCanonicalUuid);
-        if (replacement == null || !replacement.entity().isAlive()
-                || replacement.entity().isRemoved()) {
-            return false;
-        }
-        AutomatoneEntity oldBody = retirement.oldBody;
-        try {
-            switch (retirement.stage) {
-                case RETIRE_OLD_BODY -> {
-                    if (!this.returnAttemptCurrent(character, restoreContext)) {
-                        return false;
-                    }
-                    if (oldBody.controller != null) {
-                        oldBody.controller.stop();
-                        oldBody.controller.unregisterFromGlobalRegistry();
-                    }
-                    ConversationManager.despwnCompanion(oldBody.getUUID());
-                    CompanionLocationTracker.clear(oldBody.getUUID());
-                    if (!oldBody.isRemoved()) {
-                        oldBody.discard();
-                    }
-                    if (!oldBody.isRemoved()) {
-                        return false;
-                    }
-                    // The old body is now terminal and no longer a registry authority. Clearing the
-                    // Java reference also makes later retries idempotent if vanilla invokes remove hooks.
-                    oldBody.controller = null;
-                    retirement.stage = ReturnRetirementStage.INITIALIZE_REPLACEMENT_CONTROLLER;
-                    return this.retireAdmittedReturnBody(characterId, restoreContext);
-                }
-                case INITIALIZE_REPLACEMENT_CONTROLLER -> {
-                    if (!this.returnAttemptCurrent(character, restoreContext)) {
-                        return false;
-                    }
-                    if (replacement.entity().controller == null) {
-                        replacement.entity().initializeManagedController(this._player);
-                    }
-                    if (replacement.entity().controller == null) {
-                        return false;
-                    }
-                    try {
-                        // Controller construction is the durable phase boundary. A lifecycle greeting
-                        // failure after construction must not recreate/register a second controller.
-                        replacement.entity().finishManagedSpawnInitialization(
-                                restoreContext.spawnReason(), null, this._player);
-                    } catch (RuntimeException lifecycleFailure) {
-                        LOGGER.warn("Replacement lifecycle message failed after controller init owner={} characterId={}",
-                                this._player.getUUID(), characterId);
-                        this.reportPostCommitLifecycleDegradation(
-                                replacement.entity(), retirement.character);
-                    }
-                    retirement.stage = ReturnRetirementStage.AUTHORIZE_REPLACEMENT_BINDING;
-                    return this.retireAdmittedReturnBody(characterId, restoreContext);
-                }
-                case AUTHORIZE_REPLACEMENT_BINDING -> {
-                    if (!this.returnAttemptCurrent(character, restoreContext)
-                            || replacement.entity().controller == null) {
-                        return false;
-                    }
-                    if (!replacement.entity().controller.authorizeCompanionDefaultStateBinding(
-                            this._player.getUUID(), this._player.getGameProfile().getName())) {
-                        return false;
-                    }
-                    // All three phases have succeeded. Keep the record until checkpoint B commits.
-                    retirement.canonicalUuid = expectedCanonicalUuid;
-                    retirement.stage = ReturnRetirementStage.READY_FOR_CHECKPOINT_B;
-                    return true;
-                }
-                case READY_FOR_CHECKPOINT_B -> {
-                    if (replacement.entity().controller == null
-                            || !replacement.entity().isAlive()
-                            || replacement.entity().isRemoved()) {
-                        return false;
-                    }
-                    if (!replacement.entity().controller.hasCanonicalDefaultStateBinding()
-                            && !replacement.entity().controller.authorizeCompanionDefaultStateBinding(
-                                    this._player.getUUID(), this._player.getGameProfile().getName())) {
-                        return false;
-                    }
-                    // Binding is confirmed by the controller authorization API; no record removal
-                    // occurs here because checkpoint B still owns receipt/claim retirement.
-                    return replacement.entity().controller.hasCanonicalDefaultStateBinding();
-                }
-                case TYPED_RECOVERY -> {
-                    return this.recoverPendingReturnRetirement(retirement, "staged_recovery");
-                }
-            }
-            return false;
-        } catch (RuntimeException retirementFailure) {
-            LOGGER.warn("Deferred retirement of superseded disconnect-return body owner={} characterId={}",
-                    this._player.getUUID(), characterId);
-            return false;
-        }
+        return ReturnRetirementTransitions.advance(retirement, restoreContext, this._returnRetirementEnv);
     }
 
     /**
-     * Typed recovery for a retirement whose canonical UUID changed or whose bounded phase retries
-     * were exhausted. The record is not dropped as a side effect: reconciliation first chooses a
-     * current canonical (or queues a typed unresolved/conflict outcome), then every recorded body is
-     * either retained as an explicitly controller-less quarantine or discarded as a noncanonical.
+     * Live operations for {@link ReturnRetirementTransitions}: body lookup, controller construction, quiescence,
+     * disposal, typed reconciliation and checkpoint-B completion on this owner's companions.
      */
-    private boolean recoverPendingReturnRetirement(
-            PendingReturnRetirement retirement, String reason) {
-        String characterId = stableCharacterId(retirement.character);
-        if (characterId == null) {
-            return false;
+    private final ReturnRetirementTransitions.Env<AutomatoneEntity, PlayerEngineController, Character,
+            CompanionRestoreContext> _returnRetirementEnv = new ReturnRetirementTransitions.Env<>() {
+        @Override
+        public ConversationHandover.ControllerOps<PlayerEngineController> historyOps() {
+            return CONTROLLER_HISTORY_OPS;
         }
-        Character character = retirement.character;
-        CompanionRestoreContext ordinaryContext = this.ineligibleRestoreContext(
-                character,
-                CompanionRestoreContext.RestoreTrigger.ORDINARY_RECONCILIATION,
-                SpawnReason.RETURNING);
-        if (ordinaryContext == null) {
-            return false;
-        }
-        UUID mappedUuid = this._companionMap.get(character.name());
-        Located mapped = this.resolveLoadedCompanion(mappedUuid);
-        ReconciliationOutcome outcome;
-        try {
-            // Keep the retirement record installed while this typed pass runs: executeReconciliation
-            // will not authorize a second controller until the recorded bodies are reconciled below.
-            outcome = this.reconcileCompanion(
-                    character, mappedUuid, mapped, false, true, true, ordinaryContext);
-        } catch (RuntimeException reconciliationFailure) {
-            LOGGER.warn("Typed retirement recovery failed owner={} characterId={} reason={}",
-                    this._player.getUUID(), characterId, boundedSingleLine(reason, 64));
-            return false;
-        }
-        AutomatoneEntity canonical = outcome.canonical();
-        List<Located> identityMatches = this.resolveLoadedCompanionsByIdentity(character);
-        if (canonical == null) {
-            // No body was admitted. Stop both recorded controllers and leave their stable identities
-            // loaded but quarantined for the next typed reconciliation; retain this record as the
-            // recovery owner so quarantining cannot create a zero-authority/drop-record terminal path.
-            if (!retirement.recoveryConflictReported) {
-                this.reportIdentityConflict(character, mapped, identityMatches);
-                retirement.recoveryConflictReported = true;
-            }
-            boolean oldQuarantined = this.quarantineReturnBody(retirement.oldBody);
-            Located replacement = this.resolveLoadedCompanion(retirement.replacementUuid);
-            boolean replacementQuarantined = replacement == null
-                    || this.quarantineReturnBody(replacement.entity());
-            if (!oldQuarantined || !replacementQuarantined) {
-                return false;
-            }
-            retirement.stage = ReturnRetirementStage.TYPED_RECOVERY;
-            retirement.ticksLeft = RETURN_RETIREMENT_RETRY_TICKS;
-            return false;
-        }
-        try {
-            if (!this.quarantineReturnBodyIfNoncanonical(retirement.oldBody, canonical)
-                    || !this.quarantineReturnBodyIfNoncanonical(
-                            this.resolveLoadedCompanion(retirement.replacementUuid) == null
-                                    ? null
-                                    : this.resolveLoadedCompanion(retirement.replacementUuid).entity(),
-                            canonical)) {
-                return false;
-            }
-            boolean controllerCreated = canonical.controller == null;
-            if (controllerCreated) {
-                canonical.initializeManagedController(this._player);
-            }
-            if (canonical.controller == null
-                    || !canonical.isAlive() || canonical.isRemoved()) {
-                return false;
-            }
-            if (controllerCreated) {
-                try {
-                    canonical.finishManagedSpawnInitialization(
-                            retirement.restoreContext.spawnReason(), null, this._player);
-                } catch (RuntimeException lifecycleFailure) {
-                    this.reportPostCommitLifecycleDegradation(canonical, character);
-                }
-            }
-            canonical.reattachOwner(this._player);
-            canonical.setLifecycleQuiescent(false);
-            if (!canonical.controller.authorizeCompanionDefaultStateBinding(
-                    this._player.getUUID(), this._player.getGameProfile().getName())) {
-                return false;
-            }
-            retirement.canonicalUuid = canonical.getUUID();
-            retirement.stage = ReturnRetirementStage.READY_FOR_CHECKPOINT_B;
-            return true;
-        } catch (RuntimeException recoveryFailure) {
-            LOGGER.warn("Typed retirement canonical recovery failed owner={} characterId={} reason={}",
-                    this._player.getUUID(), characterId, boundedSingleLine(reason, 64));
-            return false;
-        }
-    }
 
-    /** Quarantines a body without deleting its inventory receipt or stable identity. */
-    private boolean quarantineReturnBody(AutomatoneEntity body) {
-        if (body == null || body.isRemoved()) {
-            return true;
+        @Override
+        public boolean attemptCurrent(Character character, CompanionRestoreContext restoreContext) {
+            return returnAttemptCurrent(character, restoreContext);
         }
-        try {
-            body.setLifecycleQuiescent(true);
-            if (body.controller != null) {
-                body.controller.stop();
-                body.controller.unregisterFromGlobalRegistry();
-                body.controller = null;
+
+        @Override
+        public boolean receiptConsumed(Character character) {
+            String characterId = stableCharacterId(character);
+            return characterId != null && _disconnectReturnStore.receipt(characterId).isEmpty();
+        }
+
+        @Override
+        public UUID mappedUuid(Character character) {
+            return _companionMap.get(character.name());
+        }
+
+        @Override
+        public AutomatoneEntity resolveLoaded(UUID uuid) {
+            Located located = resolveLoadedCompanion(uuid);
+            return located == null ? null : located.entity();
+        }
+
+        @Override
+        public String characterId(Character character) {
+            return stableCharacterId(character);
+        }
+
+        @Override
+        public ReturnRetirementTransitions.Reconciled<AutomatoneEntity> reconcile(Character character, String reason) {
+            CompanionRestoreContext ordinaryContext = ineligibleRestoreContext(
+                    character,
+                    CompanionRestoreContext.RestoreTrigger.ORDINARY_RECONCILIATION,
+                    SpawnReason.RETURNING);
+            if (ordinaryContext == null) {
+                return null;
             }
+            UUID mappedUuid = _companionMap.get(character.name());
+            Located mapped = resolveLoadedCompanion(mappedUuid);
+            ReconciliationOutcome outcome;
+            try {
+                // Keep the retirement record installed while this typed pass runs: executeReconciliation
+                // will not authorize a second controller until the recorded bodies are reconciled.
+                outcome = reconcileCompanion(
+                        character, mappedUuid, mapped, false, true, true, ordinaryContext);
+            } catch (RuntimeException reconciliationFailure) {
+                LOGGER.warn("Typed retirement recovery failed owner={} characterId={} reason={}",
+                        _player.getUUID(), stableCharacterId(character), boundedSingleLine(reason, 64));
+                return null;
+            }
+            List<Located> identityMatches = resolveLoadedCompanionsByIdentity(character);
+            return new ReturnRetirementTransitions.Reconciled<>(outcome.canonical(),
+                    () -> reportIdentityConflict(character, mapped, identityMatches));
+        }
+
+        @Override
+        public boolean completeRestoreRetryable(
+                ReturnRetirementTransitions.Record<AutomatoneEntity, Character, CompanionRestoreContext> record,
+                AutomatoneEntity canonical) {
+            DisconnectReturnCompletion completion = completeDisconnectReturnRestore(
+                    record.character, record.restoreContext.automaticJoin(), canonical, record.restoreContext);
+            return completion.status() == DisconnectReturnCompletionStatus.RETRYABLE;
+        }
+
+        @Override
+        public UUID uuid(AutomatoneEntity body) {
+            return body.getUUID();
+        }
+
+        @Override
+        public boolean live(AutomatoneEntity body) {
+            return body.isAlive() && !body.isRemoved();
+        }
+
+        @Override
+        public boolean removed(AutomatoneEntity body) {
+            return body.isRemoved();
+        }
+
+        @Override
+        public PlayerEngineController controller(AutomatoneEntity body) {
+            return body.controller;
+        }
+
+        @Override
+        public void clearController(AutomatoneEntity body) {
+            body.controller = null;
+        }
+
+        @Override
+        public void initializeController(AutomatoneEntity body) {
+            body.initializeManagedController(_player);
+        }
+
+        @Override
+        public void finishSpawnInitialization(AutomatoneEntity body, CompanionRestoreContext restoreContext) {
+            body.finishManagedSpawnInitialization(restoreContext.spawnReason(), null, _player);
+        }
+
+        @Override
+        public void reportLifecycleDegradation(AutomatoneEntity body, Character character) {
+            reportPostCommitLifecycleDegradation(body, character);
+        }
+
+        @Override
+        public void reattachOwner(AutomatoneEntity body) {
+            body.reattachOwner(_player);
+        }
+
+        @Override
+        public void setQuiescent(AutomatoneEntity body, boolean quiescent) {
+            body.setLifecycleQuiescent(quiescent);
+        }
+
+        @Override
+        public void despawn(AutomatoneEntity body) {
             ConversationManager.despwnCompanion(body.getUUID());
-            CompanionLocationTracker.record(
-                    body.getUUID(), body.level().dimension(), body.blockPosition());
-            return true;
-        } catch (RuntimeException quarantineFailure) {
-            LOGGER.warn("Could not quarantine retirement body owner={} uuid={}",
-                    this._player.getUUID(), body.getUUID());
-            return false;
         }
-    }
 
-    private boolean quarantineReturnBodyIfNoncanonical(
-            AutomatoneEntity body, AutomatoneEntity canonical) {
-        return body == null || body == canonical || this.quarantineReturnBody(body);
-    }
+        @Override
+        public void clearLocation(AutomatoneEntity body) {
+            CompanionLocationTracker.clear(body.getUUID());
+        }
+
+        @Override
+        public void recordLocation(AutomatoneEntity body) {
+            CompanionLocationTracker.record(body.getUUID(), body.level().dimension(), body.blockPosition());
+        }
+
+        @Override
+        public void discard(AutomatoneEntity body) {
+            body.discard();
+        }
+
+        @Override
+        public void stop(PlayerEngineController controller) {
+            controller.stop();
+        }
+
+        @Override
+        public boolean authorizeBinding(PlayerEngineController controller) {
+            return controller.authorizeCompanionDefaultStateBinding(
+                    _player.getUUID(), _player.getGameProfile().getName());
+        }
+
+        @Override
+        public boolean hasBinding(PlayerEngineController controller) {
+            return controller.hasCanonicalDefaultStateBinding();
+        }
+
+        @Override
+        public void warn(String message, Character character, String reason) {
+            if (reason == null) {
+                LOGGER.warn(message + " owner={} characterId={}", _player.getUUID(), stableCharacterId(character));
+            } else {
+                LOGGER.warn(message + " owner={} characterId={} reason={}",
+                        _player.getUUID(), stableCharacterId(character), boundedSingleLine(reason, 64));
+            }
+        }
+
+        @Override
+        public void warnBody(String message, AutomatoneEntity body) {
+            LOGGER.warn(message + " owner={} uuid={}", _player.getUUID(), body.getUUID());
+        }
+    };
 
     private CompanionReturnPositionResolver.Result resolveReturnTarget(
             DisconnectReturnReceipt receipt) {
@@ -3719,7 +3653,8 @@ public class CompanionManager {
             // The duplicate's queue is deleted below; report any cancellation to the retained
             // canonical model instead of enqueueing information onto a doomed queue.
             orphan.controller.stop();
-            orphan.controller.unregisterFromGlobalRegistry();
+            // 1d: a duplicate body never writes history over the canonical file.
+            orphan.controller.unregisterFromGlobalRegistryWithoutHistorySave();
         }
         ConversationManager.despwnCompanion(orphan.getUUID());
         CompanionLocationTracker.clear(orphan.getUUID());
@@ -3822,44 +3757,120 @@ public class CompanionManager {
             }
             return null;
         }
-        if (!PersistentDataManager.saveInventoryNowWithReceipt(oldCompanion)) {
-            LOGGER.warn("Relocation inventory could not be persisted synchronously for owner={} characterId={};"
-                            + " using acknowledged in-memory transfer",
-                    this._player.getUUID(), stableCharacterId(character));
-        }
-        CompoundTag relocationState = this.carryCurrentLineage(
-                character, oldCompanion.getUUID(), inventoryState.state());
-        AutomatoneEntity replacement;
+        // 1d: the fence, save, failure/success reporting and A's retirement mode live in ConversationHandover#relocate;
+        // the fence starts there, after the inventory-readiness check above and immediately before the state save.
+        PlayerEngineController oldController = oldCompanion.controller;
+        AgentConversationData oldConversation = oldController == null ? null
+                : ConversationManager.lifecycleConversationFor(oldCompanion.getUUID(), oldController);
+        return ConversationHandover.relocate(oldConversation, oldController, CONTROLLER_HISTORY_OPS,
+                new ConversationHandover.RelocationSteps<PlayerEngineController, CompoundTag, AutomatoneEntity>() {
+                    @Override
+                    public PersistentDataManager.RelocationSaveOutcome save() {
+                        PersistentDataManager.RelocationSaveOutcome saved =
+                                PersistentDataManager.saveForRelocationWithHistoryOutcome(oldCompanion);
+                        if (!saved.stateSaved()) {
+                            LOGGER.warn("Relocation inventory could not be persisted synchronously for owner={}"
+                                            + " characterId={}; using acknowledged in-memory transfer",
+                                    _player.getUUID(), stableCharacterId(character));
+                        }
+                        return saved;
+                    }
+
+                    @Override
+                    public CompoundTag carryLineage() {
+                        return carryCurrentLineage(character, oldCompanion.getUUID(), inventoryState.state());
+                    }
+
+                    @Override
+                    public AutomatoneEntity spawnReplacement(CompoundTag lineageState) {
+                        return spawnCompanionVerified(
+                                character, SpawnReason.DIMENSION_RELOCATE, null, lineageState).entity();
+                    }
+
+                    @Override
+                    public PlayerEngineController replacementController(AutomatoneEntity replacement) {
+                        return replacement.controller;
+                    }
+
+                    @Override
+                    public void reportSpawnFailure(RuntimeException failure) {
+                        reportCompanionSpawnFailure(character, failure);
+                    }
+
+                    @Override
+                    public void noteOldStayed(PlayerEngineController controller) {
+                        AiConversationFeedback.deferInfo(controller,
+                                "You could not relocate to your owner, so you remained in your original dimension."
+                                        + " The owner can try summoning you again.");
+                    }
+
+                    @Override
+                    public void stopOld(PlayerEngineController controller) {
+                        controller.stopWithRespawnNotification(_player);
+                    }
+
+                    @Override
+                    public void removeOldBody() {
+                        ConversationManager.despwnCompanion(oldCompanion.getUUID());
+                        CompanionLocationTracker.clear(oldCompanion.getUUID());
+                        oldCompanion.discard();
+                    }
+
+                    @Override
+                    public void noteReplacement(AutomatoneEntity replacement) {
+                        if (interruptedTask && replacement.controller != null) {
+                            AiConversationFeedback.deferInfo(replacement.controller,
+                                    "You were relocated across dimensions while a task was running. That task was"
+                                            + " cancelled and did not complete.");
+                        }
+                    }
+
+                    @Override
+                    public void complete(AutomatoneEntity replacement) {
+                        writeToNbt();
+                        System.out.println("Relocated companion across dimension: " + character.name()
+                                + " for player " + _player.getName().getString());
+                    }
+                });
+    }
+
+    /**
+     * Live controller operations for {@link ConversationHandover}: the preserving close is the ordered removal with
+     * the given reason token, the other is the sticky non-persisting close; both return the first close result.
+     */
+    static final ConversationHandover.ControllerOps<PlayerEngineController> CONTROLLER_HISTORY_OPS =
+            new ConversationHandover.ControllerOps<>() {
+                @Override
+                public ConversationHistory.SaveResult close(
+                        PlayerEngineController controller, boolean preserveHistory, String reasonToken) {
+                    if (preserveHistory) {
+                        controller.unregisterFromGlobalRegistryWithReason(reasonToken);
+                    } else {
+                        controller.unregisterFromGlobalRegistryWithoutHistorySave();
+                    }
+                    ConversationHistory.SaveResult result = controller.lifecycleCloseResult();
+                    return result != null ? result : cachedHistoryResult(controller);
+                }
+
+                @Override
+                public boolean isClosed(PlayerEngineController controller) {
+                    return controller.isLifecycleClosed();
+                }
+
+                @Override
+                public boolean report(PlayerEngineController receiver, ConversationHistory.SaveResult result) {
+                    return receiver.reportConversationHistoryNotSaved(result);
+                }
+            };
+
+    /** 1d: A's cached close result after its preserving close (a closed history makes no I/O here). */
+    static ConversationHistory.SaveResult cachedHistoryResult(com.player2.playerengine.PlayerEngineController controller) {
         try {
-            replacement = this.spawnCompanionVerified(
-                    character,
-                    SpawnReason.DIMENSION_RELOCATE,
-                    null,
-                    relocationState).entity();
-        } catch (RuntimeException spawnFailure) {
-            this.reportCompanionSpawnFailure(character, spawnFailure);
-            if (oldCompanion.controller != null) {
-                AiConversationFeedback.deferInfo(oldCompanion.controller,
-                        "You could not relocate to your owner, so you remained in your original dimension."
-                                + " The owner can try summoning you again.");
-            }
-            return null;
+            return controller == null || controller.getAIPersistantData() == null
+                    ? null : controller.getAIPersistantData().saveHistoryNowChecked();
+        } catch (RuntimeException unavailable) {
+            return ConversationHistory.SaveResult.WRITE_FAILED;
         }
-        if (oldCompanion.controller != null) {
-            oldCompanion.controller.stopWithRespawnNotification(this._player);
-            oldCompanion.controller.unregisterFromGlobalRegistry();
-        }
-        ConversationManager.despwnCompanion(oldCompanion.getUUID());
-        CompanionLocationTracker.clear(oldCompanion.getUUID());
-        oldCompanion.discard();
-        if (interruptedTask && replacement.controller != null) {
-            AiConversationFeedback.deferInfo(replacement.controller,
-                    "You were relocated across dimensions while a task was running. That task was cancelled"
-                            + " and did not complete.");
-        }
-        writeToNbt();
-        System.out.println("Relocated companion across dimension: " + character.name() + " for player " + this._player.getName().getString());
-        return replacement;
     }
 
     public void spawnCompanion(Character character){
@@ -4070,7 +4081,8 @@ public class CompanionManager {
     private void teardownRejectedSpawn(AutomatoneEntity rejected) {
         if (rejected.controller != null) {
             rejected.controller.stop();
-            rejected.controller.unregisterFromGlobalRegistry();
+            // 1d: a rejected spawn never writes history (it may already hold the canonical path authority).
+            rejected.controller.unregisterFromGlobalRegistryWithoutHistorySave();
         }
         ConversationManager.despwnCompanion(rejected.getUUID());
         CompanionLocationTracker.clear(rejected.getUUID());
@@ -4518,64 +4530,8 @@ public class CompanionManager {
 
     /** Bounded server-thread retry for a superseded body whose post-A retirement previously failed. */
     private void processPendingReturnRetirements() {
-        for (Map.Entry<String, PendingReturnRetirement> entry
-                : this._pendingReturnRetirements.entrySet()) {
-            PendingReturnRetirement pending = entry.getValue();
-            if (--pending.ticksLeft > 0) {
-                continue;
-            }
-            String characterName = pending.character.name();
-            UUID canonicalUuid = this._companionMap.get(characterName);
-            if (!retirementRetryCanonicalMatches(pending.canonicalUuid, canonicalUuid)) {
-                // A later reconciliation superseded the replacement. Enter typed recovery while the
-                // record still fences controller binding; never drop the old/replacement bodies or
-                // record merely because the UUID changed.
-                pending.stage = ReturnRetirementStage.TYPED_RECOVERY;
-                if (this.recoverPendingReturnRetirement(pending, "canonical_mismatch")) {
-                    Located recovered = this.resolveLoadedCompanion(
-                            this._companionMap.get(characterName));
-                    if (recovered != null) {
-                        DisconnectReturnCompletion completion = this.completeDisconnectReturnRestore(
-                                pending.character,
-                                pending.restoreContext.automaticJoin(),
-                                recovered.entity(), pending.restoreContext);
-                        if (completion.status() == DisconnectReturnCompletionStatus.RETRYABLE) {
-                            pending.ticksLeft = RETURN_RETIREMENT_RETRY_TICKS;
-                        }
-                    }
-                } else {
-                    pending.ticksLeft = RETURN_RETIREMENT_RETRY_TICKS;
-                }
-                continue;
-            }
-            if (this.retireAdmittedReturnBody(entry.getKey(), pending.restoreContext)) {
-                // Recovery may intentionally adopt a canonical UUID different from the original
-                // replacement. Complete B only against the mapping that survived typed recovery.
-                Located canonical = this.resolveLoadedCompanion(
-                        this._companionMap.get(pending.character.name()));
-                if (canonical != null) {
-                    DisconnectReturnCompletion completion = this.completeDisconnectReturnRestore(
-                            pending.character,
-                            pending.restoreContext.automaticJoin(),
-                            canonical.entity(), pending.restoreContext);
-                    if (completion.status() == DisconnectReturnCompletionStatus.RETRYABLE) {
-                        pending.ticksLeft = RETURN_RETIREMENT_RETRY_TICKS;
-                    }
-                } else {
-                    pending.ticksLeft = RETURN_RETIREMENT_RETRY_TICKS;
-                }
-                continue;
-            }
-            if (--pending.attemptsLeft <= 0) {
-                // Exhaustion is a transition into typed recovery, not permission to discard the
-                // record. Recovery either establishes one canonical authority or quarantines both
-                // recorded bodies and removes the record only after that cleanup succeeds.
-                pending.stage = ReturnRetirementStage.TYPED_RECOVERY;
-                pending.attemptsLeft = MAX_RETURN_RETIREMENT_RETRY_ATTEMPTS;
-                pending.ticksLeft = 1;
-            } else {
-                pending.ticksLeft = RETURN_RETIREMENT_RETRY_TICKS;
-            }
+        for (PendingReturnRetirement pending : this._pendingReturnRetirements.values()) {
+            ReturnRetirementTransitions.tick(pending, this._returnRetirementEnv);
         }
     }
 
