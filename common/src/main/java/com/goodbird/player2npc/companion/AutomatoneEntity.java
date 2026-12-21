@@ -224,7 +224,8 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
                     // Containment below still clears the entity-side authority reference.
                 }
                 try {
-                    candidate.unregisterFromGlobalRegistry();
+                    // 1d: a rejected controller candidate never writes history.
+                    candidate.unregisterFromGlobalRegistryWithoutHistorySave();
                 } catch (RuntimeException ignored) {
                     // The PlayerEngine constructor may not have published this candidate yet.
                 }
@@ -1139,10 +1140,19 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
                 PersistentDataManager.saveInventory(this);
             }
             if (this.controller != null) {
+                // 1d: choose the close by removal reason. DISCARDED and an unload the canonical-persistence policy
+                // rejects skip the history save; an eligible unload and every other reason keep the preserving
+                // close (save inside PlayerEngine). A history already closed keeps its first result either way.
+                boolean preserveHistory = PersistentDataManager.preservesHistoryOnRemoval(
+                        reason, CompanionManager.mayPersistCanonicalUnload(this));
                 Player ownerPlayer = this.controller.getOwner();
                 this.controller.stopWithRespawnNotification(
                         ownerPlayer instanceof ServerPlayer ownerSp ? ownerSp : null);
-                this.controller.unregisterFromGlobalRegistry();
+                if (preserveHistory) {
+                    this.controller.unregisterFromGlobalRegistry();
+                } else {
+                    this.controller.unregisterFromGlobalRegistryWithoutHistorySave();
+                }
             }
             ConversationManager.despwnCompanion(this.getUUID());
         }

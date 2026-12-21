@@ -246,7 +246,8 @@ public final class CompanionCleanupCommands {
     private static void discardOrphan(AutomatoneEntity orphan, ServerPlayer owner) {
         if (orphan.controller != null) {
             orphan.controller.stopWithRespawnNotification(owner);
-            orphan.controller.unregisterFromGlobalRegistry();
+            // 1d: an orphan clone never writes history; a flush could overwrite the canonical file.
+            orphan.controller.unregisterFromGlobalRegistryWithoutHistorySave();
         }
         ConversationManager.despwnCompanion(orphan.getUUID());
         CompanionLocationTracker.clear(orphan.getUUID());

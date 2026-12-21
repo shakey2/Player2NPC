@@ -181,7 +181,16 @@ tasks.withType(JavaExec).configureEach {
     }
 }
 
+// 1d chat-history lifecycle: discard, hand-over and relocation history rules (offline; no game, no Player2 call).
+tasks.register('conversationHistoryLifecycleSelfTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.ConversationHistoryLifecycleSelfTest'
+    enableAssertions = true
+}
+
 tasks.named('check') {
+    dependsOn tasks.named('conversationHistoryLifecycleSelfTest')
     dependsOn tasks.named('farmingSettingsUiSelfTest')
     dependsOn tasks.named('guiSearchCatalogSelfTest')
     dependsOn tasks.named('telemetryGuiSelfTest')
