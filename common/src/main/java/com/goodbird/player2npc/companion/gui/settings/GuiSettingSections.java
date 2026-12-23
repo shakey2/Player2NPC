@@ -20,6 +20,7 @@ public final class GuiSettingSections {
             new GuiSettingSection("storage_deposit_labels", false);
     public static final GuiSettingSection INVENTORY_FUEL = new GuiSettingSection("inventory_fuel", false);
     public static final GuiSettingSection BUILDING_POLICY = new GuiSettingSection("building_policy", false);
+    public static final GuiSettingSection CHUNK_LOADING = new GuiSettingSection("chunk_loading", false);
 
     private GuiSettingSections() {
     }

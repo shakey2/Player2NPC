@@ -1,5 +1,6 @@
 package com.goodbird.player2npc.companion.gui;
 
+import com.goodbird.player2npc.client.gui.Player2NpcTab;
 import com.goodbird.player2npc.companion.CharacterStorageOperations;
 import com.goodbird.player2npc.companion.CompanionExperienceKey;
 import com.goodbird.player2npc.companion.CompanionExperienceService;
@@ -29,7 +30,7 @@ public final class CompanionExperienceSnapshotProjectionSelfTest {
         check(projected.size() == 40, "projection caps at 40 rows");
         check(projected.get(0).characterId().equals("companion-0"), "stable ID preserved");
         check(projected.get(39).characterId().equals("companion-39"), "40th stable ID preserved");
-        check(CompanionExperienceSnapshotProjection.MAX_FIELDS == 161, "isolated 40-row cap is 161 fields");
+        check(CompanionExperienceSnapshotProjection.MAX_FIELDS == 201, "isolated 40-row cap is 201 fields");
         check(CompanionExperienceSnapshotProjection.unionCandidateIds(
                         List.of("companion-2", "companion-1"),
                         List.of("companion-1", "companion-3"))
@@ -61,7 +62,7 @@ public final class CompanionExperienceSnapshotProjectionSelfTest {
                         id -> id.endsWith("ready")
                                 ? new CompanionExperienceService.ExperienceView("ready", 123, 4)
                                 : new CompanionExperienceService.ExperienceView("unavailable", 0, 0),
-                        6);
+                        7);
         check(mixed.size() == 2 && mixed.get(0).ready() && !mixed.get(1).ready(),
                 "capacity emits complete rows without truncation");
         check(mixed.get(1).totalExperience().isEmpty(), "unavailable total omitted");
@@ -113,6 +114,7 @@ public final class CompanionExperienceSnapshotProjectionSelfTest {
         productionFields.put("localizedCommandAliasesEnabled", "true");
         int baselineFields = productionFields.size();
         check(baselineFields == 469, "production-shaped COMPANIONS baseline has expected families");
+        chunkLoadingCapacity(owner, stored, productionFields);
         Set<String> baselineKeys = Set.copyOf(productionFields.keySet());
         CompanionExperienceSnapshotProjection.append(null, owner, stored, null, productionFields);
         check(productionFields.keySet().containsAll(baselineKeys),
@@ -129,6 +131,47 @@ public final class CompanionExperienceSnapshotProjectionSelfTest {
         }
 
         System.out.println("CompanionExperienceSnapshotProjectionSelfTest passed");
+    }
+
+    /**
+     * The snapshot without a companion open, with one open, and as the answer to a chunk loading change; with rows
+     * that have no values and rows with all five.
+     */
+    private static void chunkLoadingCapacity(
+            UUID owner,
+            List<CharacterStorageOperations.StoredCharacterRow> stored,
+            LinkedHashMap<String, String> baseline) {
+        List<List<String>> leading = List.of(
+                List.of(), List.of("chunkLoading"), List.of("chunkLoading", "actionResult"));
+        int[][] expected = {
+                // rows without values, fields; rows with values, fields
+                {21, 512, 8, 510},
+                {20, 511, 8, 511},
+                {20, 512, 8, 512}};
+        for (int variant = 0; variant < leading.size(); variant++) {
+            for (boolean ready : new boolean[] {false, true}) {
+                LinkedHashMap<String, String> fields = new LinkedHashMap<>();
+                for (String key : leading.get(variant)) {
+                    fields.put(key, "x");
+                }
+                fields.putAll(baseline);
+                Set<String> required = Set.copyOf(fields.keySet());
+                check(required.size() == 469 + variant, "required fields of variant " + variant);
+                CompanionExperienceSnapshotProjection.append(owner, stored, null, fields,
+                        id -> ready
+                                ? new CompanionExperienceService.ExperienceView("ready", 123, 4)
+                                : new CompanionExperienceService.ExperienceView("unavailable", 0, 0));
+                Player2NpcGuiSnapshot snapshot = new Player2NpcGuiSnapshot(Player2NpcTab.COMPANIONS, fields);
+                String where = "variant " + variant + (ready ? " with values" : " without values");
+                int rows = expected[variant][ready ? 2 : 0];
+                check(Integer.toString(rows).equals(snapshot.get("experienceCount")), where + ": row count");
+                check(snapshot.fields().size() == expected[variant][ready ? 3 : 1], where + ": field count");
+                check(snapshot.fields().keySet().containsAll(required), where + ": nothing required is lost");
+                check(snapshot.fields().containsKey("experienceAvailability." + (rows - 1))
+                        && snapshot.fields().containsKey("experienceLevel." + (rows - 1)) == ready,
+                        where + ": the last row is complete");
+            }
+        }
     }
 
     private static void check(boolean condition, String message) {

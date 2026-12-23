@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.player2.playerengine.commands.HostOrOperator;
 import com.player2.playerengine.help.ArgNote;
 import com.player2.playerengine.help.HelpEntry;
 import com.player2.playerengine.help.HelpRegistry;
@@ -55,7 +56,7 @@ public final class CharacterStorageCommands {
                                 .then(Commands.literal("short").then(Commands.argument("short", StringArgumentType.greedyString())
                                         .executes(CharacterStorageCommands::deleteSelfByShort)))
                                 .then(Commands.literal("all").executes(CharacterStorageCommands::deleteSelfAll)))
-                        .then(Commands.literal("op").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("op").requires(HostOrOperator.requirement(2))
                                 .then(Commands.literal("delete")
                                         .then(Commands.literal("id")
                                                 .then(Commands.argument("id", StringArgumentType.string())

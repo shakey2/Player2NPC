@@ -18,7 +18,7 @@ import net.minecraft.server.MinecraftServer;
 /** Bounded, server-authoritative stable-ID projection for the modern companion snapshot. */
 public final class CompanionExperienceSnapshotProjection {
     public static final int MAX_ROWS = 40;
-    public static final int MAX_FIELDS = 1 + MAX_ROWS * 4;
+    public static final int MAX_FIELDS = 1 + MAX_ROWS * 5;
 
     private CompanionExperienceSnapshotProjection() {
     }
@@ -45,6 +45,17 @@ public final class CompanionExperienceSnapshotProjection {
             List<CharacterStorageOperations.StoredCharacterRow> stored,
             Iterable<AutomatoneEntity> active,
             Map<String, String> fields) {
+        append(ownerUuid, stored, active, fields,
+                characterId -> CompanionExperienceRegistry.view(server, ownerUuid, characterId));
+    }
+
+    /** As above, with the experience of a character taken from {@code lookup}. */
+    public static void append(
+            UUID ownerUuid,
+            List<CharacterStorageOperations.StoredCharacterRow> stored,
+            Iterable<AutomatoneEntity> active,
+            Map<String, String> fields,
+            Function<String, CompanionExperienceService.ExperienceView> lookup) {
         if (fields == null) {
             return;
         }
@@ -59,7 +70,7 @@ public final class CompanionExperienceSnapshotProjection {
         }
         List<Entry> entries = project(
                 unionCandidateIds(activeIds, storedIds),
-                characterId -> CompanionExperienceRegistry.view(server, ownerUuid, characterId),
+                lookup,
                 Math.max(0, GuiProtocol.MAX_FIELDS - fields.size() - 1));
         if (fields.size() < GuiProtocol.MAX_FIELDS) {
             fields.put("experienceCount", Integer.toString(entries.size()));
@@ -125,7 +136,7 @@ public final class CompanionExperienceSnapshotProjection {
             }
             CompanionExperienceService.ExperienceView view = lookup.apply(characterId);
             boolean ready = view != null && "ready".equals(view.availability());
-            int rowFields = ready ? 4 : 2;
+            int rowFields = ready ? 5 : 2;
             if (used + rowFields > budget) {
                 // Candidate order is canonical-active first, then stored/offline. Never let a later
                 // cheaper row leapfrog a higher-priority row that does not fit.

@@ -1,8 +1,10 @@
 package com.goodbird.player2npc.companion.gui.settings;
 
+import com.goodbird.player2npc.client.gui.ChunkLoadingRowLocks;
 import com.goodbird.player2npc.client.gui.Player2NpcTab;
 import com.goodbird.player2npc.companion.gui.GuiActionResult;
 import com.player2.playerengine.PlayerEngineSettingsAdminService;
+import com.player2.playerengine.commands.HostOrOperator;
 import com.player2.playerengine.player2api.config.Player2ServerConfigAdminService;
 import com.player2.playerengine.player2api.config.Player2ServerConfigHolder;
 import com.player2.playerengine.player2api.routing.ModelSuggestionStore;
@@ -51,6 +53,10 @@ public final class Player2NpcConfigService {
         if (tab == Player2NpcTab.PROFILES_MODELS) {
             fields.putAll(AiModelsPresetFields.build(suggestionSnapshot));
         }
+        if (tab == Player2NpcTab.BEHAVIOR) {
+            fields.put(ChunkLoadingRowLocks.DEDICATED_SERVER_FIELD,
+                    String.valueOf(server != null && server.isDedicatedServer()));
+        }
         List<GuiSettingDefinition> definitions = GuiSettingsCatalog.forTab(tab.wireName());
         PlayerEngineSettingsAdminService.SnapshotResult playerEngineSnapshot = null;
         Player2ServerConfigAdminService.SnapshotResult player2ServerSnapshot = null;
@@ -88,9 +94,19 @@ public final class Player2NpcConfigService {
             }
             String value = sourceSnapshot.get(definition.configKey());
             if (value != null) {
-                fields.put(definition.snapshotField(), value);
+                fields.put(definition.snapshotField(),
+                        shownValue(definition, value, server != null && server.isDedicatedServer()));
             }
         }
+    }
+
+    /** A global chunk loading switch nobody has set reads as empty; the row shows what it means here. */
+    static String shownValue(GuiSettingDefinition definition, String value, boolean dedicatedServer) {
+        if (value.isEmpty() && definition.source() == GuiSettingSource.PLAYER_ENGINE
+                && "chunkLoadingEnabled".equals(definition.configKey())) {
+            return String.valueOf(!dedicatedServer);
+        }
+        return value;
     }
 
     public static GuiActionResult applyUpdate(MinecraftServer server, ServerPlayer player, Player2NpcTab tab,
@@ -125,8 +141,7 @@ public final class Player2NpcConfigService {
         if (server == null || player == null) {
             return false;
         }
-        return player.createCommandSourceStack().hasPermission(2)
-                || server.isSingleplayerOwner(player.getGameProfile());
+        return HostOrOperator.allows(server, player, 2);
     }
 
     public static boolean serverConfigLoadFailed() {

@@ -289,6 +289,7 @@ public final class CharacterStorageOperations {
             if (hasLoadedCanonicalBodyForOwner(server, ownerUuid)) {
                 throw new IOException("LIVE_CANONICAL_BODY_REMAINS");
             }
+            CompanionChunkAccess.allDeleted(server, ownerUuid);
         } catch (IOException | RuntimeException failure) {
             // Keep tombstones for keys already deleted/absent, but release unprocessed/failed keys
             // whose durable directories remain so a later explicit lookup can reload them.
@@ -347,6 +348,7 @@ public final class CharacterStorageOperations {
         if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             CompanionExperienceRegistry.finishCharacterDelete(
                     server, ownerUuid, characterId.value());
+            CompanionChunkAccess.deleted(server, ownerUuid, characterId.value());
             return false;
         }
         Path behaviorFile = directory.resolve("behavior.json");
@@ -357,6 +359,8 @@ public final class CharacterStorageOperations {
             throw new IOException("BEHAVIOR_DELETE_FAILED");
         }
         deleteContainedDirectoryRecursive(trustedWorldRoot, directory);
+        // Before the experience step: the data is gone even if that fails.
+        CompanionChunkAccess.deleted(server, ownerUuid, characterId.value());
         CompanionExperienceRegistry.finishCharacterDelete(server, ownerUuid, characterId.value());
         return true;
     }

@@ -13,9 +13,9 @@ import java.util.regex.Pattern;
 
 /** Immutable, validated catalog of every setting exposed by the companion settings protocol. */
 public final class GuiSettingsCatalog {
-    private static final int EXPECTED_TOTAL = 121;
-    private static final int EXPECTED_PLAYER_ENGINE = 70;
-    private static final int EXPECTED_PLAYER2_SERVER = 47;
+    private static final int EXPECTED_TOTAL = 127;
+    private static final int EXPECTED_PLAYER_ENGINE = 73;
+    private static final int EXPECTED_PLAYER2_SERVER = 50;
     private static final int EXPECTED_OWNER_USER = 4;
     private static final int COMMON_SNAPSHOT_FIELD_OVERHEAD = 12;
     private static final int MAX_SAFE_SNAPSHOT_FIELDS_PER_TAB = 176;
@@ -47,7 +47,8 @@ public final class GuiSettingsCatalog {
             GuiSettingSections.CRAFTING_SMELTING_MINING,
             GuiSettingSections.STORAGE_DEPOSIT_LABELS,
             GuiSettingSections.INVENTORY_FUEL,
-            GuiSettingSections.BUILDING_POLICY);
+            GuiSettingSections.BUILDING_POLICY,
+            GuiSettingSections.CHUNK_LOADING);
 
     private static final Set<String> EXPECTED_PLAYER_ENGINE_KEYS = Set.of(
             "commandPrefix",
@@ -119,7 +120,10 @@ public final class GuiSettingsCatalog {
             "importantItems",
             "limitFuelsToSupportedFuels",
             "supportedFuels",
-            "homeBasePosition");
+            "homeBasePosition",
+            "chunkLoadingEnabled",
+            "chunkLoadingRange",
+            "chunkLoadingGlobalOverride");
 
     private static final Set<String> EXPECTED_PLAYER2_SERVER_KEYS = Set.of(
             "payerMode",
@@ -168,7 +172,10 @@ public final class GuiSettingsCatalog {
             "modIntelligenceMinQueryConfidence",
             "freeBuilding",
             "ignoreBuildReach",
-            "defaultSuggestionPreset");
+            "defaultSuggestionPreset",
+            "serverOverridesChunkLoading",
+            "serverChunkLoadingEnabled",
+            "serverChunkLoadingMaxRange");
 
     private static final Set<String> EXPECTED_OWNER_USER_KEYS = Set.of(
             "commandLanguage", "suggestionPreset", "surgeRouting", "commandDecisions");
@@ -230,7 +237,7 @@ public final class GuiSettingsCatalog {
         }
 
         require(sourceCounts.getOrDefault(GuiSettingSource.PLAYER_ENGINE, 0) == EXPECTED_PLAYER_ENGINE,
-                "PlayerEngine catalog must contain exactly 70 settings");
+                "PlayerEngine catalog must contain exactly " + EXPECTED_PLAYER_ENGINE + " settings");
         require(sourceCounts.getOrDefault(GuiSettingSource.PLAYER2_SERVER, 0) == EXPECTED_PLAYER2_SERVER,
                 "Player2 server catalog must contain exactly " + EXPECTED_PLAYER2_SERVER + " settings");
         require(sourceCounts.getOrDefault(GuiSettingSource.OWNER_USER, 0) == EXPECTED_OWNER_USER,

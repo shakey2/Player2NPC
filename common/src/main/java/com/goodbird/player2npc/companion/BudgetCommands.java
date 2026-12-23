@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.player2.playerengine.commands.HostOrOperator;
 import com.player2.playerengine.executor.BudgetTracker;
 import com.player2.playerengine.help.ArgNote;
 import com.player2.playerengine.help.HelpEntry;
@@ -44,7 +45,8 @@ import java.util.Optional;
  *       stored at {@code player2npc/persistentdata/owners/<uuid>/player-budget.json}.</li>
  * </ul>
  *
- * <p>Server-global budget limits are also manageable by OPs via {@code /playerengine player2 budget}.
+ * <p>The shared limits in {@code server_player2.json} can be changed only by the host or an operator, here and via
+ * {@code /playerengine player2 budget}.
  */
 public final class BudgetCommands {
 
@@ -80,22 +82,22 @@ public final class BudgetCommands {
     private static void registerHelpEntries() {
         HelpRegistry.register(new HelpEntry("player2npc", "budget soft",
                 "/player2npc budget soft <calls>", "help.player2npc.budget-soft.short", null,
-                List.of(new ArgNote("calls", "help.player2npc.budget-soft.arg.calls")), 0, null, "budget"));
+                List.of(new ArgNote("calls", "help.player2npc.budget-soft.arg.calls")), 0, "help.player2npc.budget.shared.perm", "budget"));
         HelpRegistry.register(new HelpEntry("player2npc", "budget hard",
                 "/player2npc budget hard <calls>", "help.player2npc.budget-hard.short", null,
-                List.of(new ArgNote("calls", "help.player2npc.budget-hard.arg.calls")), 0, null, "budget"));
+                List.of(new ArgNote("calls", "help.player2npc.budget-hard.arg.calls")), 0, "help.player2npc.budget.shared.perm", "budget"));
         HelpRegistry.register(new HelpEntry("player2npc", "budget window",
                 "/player2npc budget window <minutes>", "help.player2npc.budget-window.short", null,
-                List.of(new ArgNote("minutes", "help.player2npc.budget-window.arg.minutes")), 0, null, "budget"));
+                List.of(new ArgNote("minutes", "help.player2npc.budget-window.arg.minutes")), 0, "help.player2npc.budget.shared.perm", "budget"));
         HelpRegistry.register(new HelpEntry("player2npc", "budget joules_soft",
                 "/player2npc budget joules_soft <joules>", "help.player2npc.budget-joules_soft.short", null,
-                List.of(new ArgNote("joules", "help.player2npc.budget-joules_soft.arg.joules")), 0, null, "budget"));
+                List.of(new ArgNote("joules", "help.player2npc.budget-joules_soft.arg.joules")), 0, "help.player2npc.budget.shared.perm", "budget"));
         HelpRegistry.register(new HelpEntry("player2npc", "budget joules_hard",
                 "/player2npc budget joules_hard <joules>", "help.player2npc.budget-joules_hard.short", null,
-                List.of(new ArgNote("joules", "help.player2npc.budget-joules_hard.arg.joules")), 0, null, "budget"));
+                List.of(new ArgNote("joules", "help.player2npc.budget-joules_hard.arg.joules")), 0, "help.player2npc.budget.shared.perm", "budget"));
         HelpRegistry.register(new HelpEntry("player2npc", "budget joules_refresh",
                 "/player2npc budget joules_refresh <seconds>", "help.player2npc.budget-joules_refresh.short", null,
-                List.of(new ArgNote("seconds", "help.player2npc.budget-joules_refresh.arg.seconds")), 0, null, "budget"));
+                List.of(new ArgNote("seconds", "help.player2npc.budget-joules_refresh.arg.seconds")), 0, "help.player2npc.budget.shared.perm", "budget"));
         HelpRegistry.register(new HelpEntry("player2npc", "budget reset",
                 "/player2npc budget reset", "help.player2npc.budget-reset.short", null,
                 List.of(), 0, null, "budget"));
@@ -118,10 +120,22 @@ public final class BudgetCommands {
         return BudgetThresholdsResolver.usesServerBudgetStore(server);
     }
 
+    /** Shared limits are for the host and operators, as in the hub; tells anyone else so. */
+    private static boolean refusesSharedWrite(CommandSourceStack source) {
+        if (HostOrOperator.allows(source, 2)) {
+            return false;
+        }
+        source.sendFailure(Component.translatable("command.player2npc.budget.shared_host_or_op_required"));
+        return true;
+    }
+
     private static int setSoft(CommandContext<CommandSourceStack> ctx, int calls) throws CommandSyntaxException {
         ServerPlayer player = requirePlayer(ctx);
         MinecraftServer server = ctx.getSource().getServer();
         if (useServerConfig(server)) {
+            if (refusesSharedWrite(ctx.getSource())) {
+                return 0;
+            }
             Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
             cfg.setSoftBudgetCallsPerWindow(calls);
             Player2ServerConfigHolder.validateAndFix(cfg);
@@ -143,6 +157,9 @@ public final class BudgetCommands {
         ServerPlayer player = requirePlayer(ctx);
         MinecraftServer server = ctx.getSource().getServer();
         if (useServerConfig(server)) {
+            if (refusesSharedWrite(ctx.getSource())) {
+                return 0;
+            }
             Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
             cfg.setHardBudgetCallsPerWindow(calls);
             Player2ServerConfigHolder.validateAndFix(cfg);
@@ -164,6 +181,9 @@ public final class BudgetCommands {
         ServerPlayer player = requirePlayer(ctx);
         MinecraftServer server = ctx.getSource().getServer();
         if (useServerConfig(server)) {
+            if (refusesSharedWrite(ctx.getSource())) {
+                return 0;
+            }
             Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
             cfg.setBudgetWindowMinutes(minutes);
             Player2ServerConfigHolder.validateAndFix(cfg);
@@ -184,6 +204,9 @@ public final class BudgetCommands {
         ServerPlayer player = requirePlayer(ctx);
         MinecraftServer server = ctx.getSource().getServer();
         if (useServerConfig(server)) {
+            if (refusesSharedWrite(ctx.getSource())) {
+                return 0;
+            }
             Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
             cfg.setSoftJoulesThreshold(joules);
             Player2ServerConfigHolder.validateAndFix(cfg);
@@ -205,6 +228,9 @@ public final class BudgetCommands {
         ServerPlayer player = requirePlayer(ctx);
         MinecraftServer server = ctx.getSource().getServer();
         if (useServerConfig(server)) {
+            if (refusesSharedWrite(ctx.getSource())) {
+                return 0;
+            }
             Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
             cfg.setHardJoulesThreshold(joules);
             Player2ServerConfigHolder.validateAndFix(cfg);
@@ -226,6 +252,9 @@ public final class BudgetCommands {
         ServerPlayer player = requirePlayer(ctx);
         MinecraftServer server = ctx.getSource().getServer();
         if (useServerConfig(server)) {
+            if (refusesSharedWrite(ctx.getSource())) {
+                return 0;
+            }
             Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
             cfg.setJoulesRefreshIntervalSeconds(seconds);
             Player2ServerConfigHolder.validateAndFix(cfg);

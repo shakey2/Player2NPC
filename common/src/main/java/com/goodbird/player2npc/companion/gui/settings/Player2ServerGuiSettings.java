@@ -1,5 +1,6 @@
 package com.goodbird.player2npc.companion.gui.settings;
 
+import com.player2.playerengine.chunkloading.ChunkLoadingPolicy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -102,7 +103,12 @@ final class Player2ServerGuiSettings {
             bool("ignoreBuildReach", BUILDING, GuiSettingSections.BUILDING_POLICY, LIVE),
             enumerated("defaultSuggestionPreset", "profiles_models", GuiSettingSections.MODEL_SUGGESTIONS,
                     LIVE, "budget-a", "budget-b", "budget-c", "balance-a", "balance-b", "balance-c",
-                    "performance-a", "performance-b", "performance-c"));
+                    "performance-a", "performance-b", "performance-c"),
+            bool("serverOverridesChunkLoading", BEHAVIOR, GuiSettingSections.CHUNK_LOADING, LIVE),
+            bool("serverChunkLoadingEnabled", BEHAVIOR, GuiSettingSections.CHUNK_LOADING, LIVE),
+            integer("serverChunkLoadingMaxRange", BEHAVIOR, GuiSettingSections.CHUNK_LOADING,
+                    ChunkLoadingPolicy.MIN_RANGE, ChunkLoadingPolicy.MAX_RANGE, false,
+                    GuiSettingZeroMeaning.NONE));
 
     private Player2ServerGuiSettings() {
     }

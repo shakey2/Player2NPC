@@ -1,5 +1,6 @@
 package com.goodbird.player2npc.companion.gui;
 
+import com.goodbird.player2npc.client.gui.CompanionChunkLoadingGui;
 import com.goodbird.player2npc.client.gui.Player2NpcTab;
 import com.goodbird.player2npc.companion.gui.settings.Player2NpcConfigService;
 import com.goodbird.player2npc.companion.AutomatoneEntity;
@@ -15,6 +16,9 @@ import com.player2.playerengine.PlayerEngineController;
 import com.player2.playerengine.PlayerEngineSettingsAdminService;
 import com.player2.playerengine.agentic.AgenticRunRegistry;
 import com.player2.playerengine.agentic.AgenticRunSnapshot;
+import com.player2.playerengine.chunkloading.ChunkLoadingGlobals;
+import com.player2.playerengine.chunkloading.CompanionChunkSettings;
+import com.player2.playerengine.chunkloading.CompanionChunkSettingsStore;
 import com.player2.playerengine.automaton.api.entity.LivingEntityInventory;
 import com.player2.playerengine.executor.StepExecution;
 import com.player2.playerengine.memory.MemoryGraph;
@@ -135,22 +139,42 @@ public final class Player2NpcGuiStateService {
     }
 
     public static Player2NpcGuiSnapshot snapshot(ServerPlayer player, Player2NpcTab tab) {
+        return snapshot(player, tab, "", Map.of());
+    }
+
+    /**
+     * @param chunkCharacterId the companion whose screen is open, or empty
+     * @param answerFields the fields that answer a request, kept when the snapshot is full
+     */
+    public static Player2NpcGuiSnapshot snapshot(
+            ServerPlayer player,
+            Player2NpcTab tab,
+            String chunkCharacterId,
+            Map<String, String> answerFields) {
         MinecraftServer server = player.getServer();
         if (server == null) {
-            LinkedHashMap<String, String> fields = new LinkedHashMap<>();
+            LinkedHashMap<String, String> fields = new LinkedHashMap<>(answerFields);
             fields.put("state", "no_server");
             return new Player2NpcGuiSnapshot(tab, fields);
         }
         long generation = sessionFor(server, player.getUUID()).nextGeneration();
-        return snapshot(player, tab, generation, null);
+        LinkedHashMap<String, String> leading = new LinkedHashMap<>();
+        if (tab == Player2NpcTab.COMPANIONS && chunkCharacterId != null && !chunkCharacterId.isEmpty()) {
+            chunkLoadingAnswer(server, player.getUUID(), chunkCharacterId)
+                    .ifPresent(value -> leading.put(CompanionChunkLoadingGui.SNAPSHOT_FIELD, value));
+        }
+        leading.putAll(answerFields);
+        return snapshot(player, tab, generation, null, leading);
     }
 
     private static Player2NpcGuiSnapshot snapshot(
             ServerPlayer player,
             Player2NpcTab tab,
             long generation,
-            Player2NpcGuiSnapshot.DefaultStateActionResult stateActionResult) {
-        LinkedHashMap<String, String> fields = new LinkedHashMap<>();
+            Player2NpcGuiSnapshot.DefaultStateActionResult stateActionResult,
+            Map<String, String> leading) {
+        // The snapshot keeps the first MAX_FIELDS entries, so what answers a request goes in before the rest.
+        LinkedHashMap<String, String> fields = new LinkedHashMap<>(leading);
         LinkedHashMap<String, CompoundTag> itemFields = new LinkedHashMap<>();
         MinecraftServer server = player.getServer();
         SuggestionSnapshot suggestionSnapshot = tab == Player2NpcTab.PROFILES_MODELS
@@ -182,6 +206,8 @@ public final class Player2NpcGuiStateService {
             CompanionExperienceSnapshotProjection.append(
                     server, player.getUUID(), stored, manager.getActiveCompanions(), fields);
         }
+        // An answer field wins over a tab field of the same name; it keeps its place at the front.
+        fields.putAll(leading);
         Player2NpcGuiSnapshot.DefaultStateActionResult result = stateActionResult == null
                 ? null : stateActionResult.atGeneration(generation);
         return new Player2NpcGuiSnapshot(tab, fields, itemFields, generation, result);
@@ -280,7 +306,7 @@ public final class Player2NpcGuiStateService {
             if (cached.kind() == CachedActionKind.DUPLICATE) {
                 long generation = session.nextGeneration();
                 return snapshot(
-                        player, Player2NpcTab.COMPANIONS, generation, cached.result());
+                        player, Player2NpcTab.COMPANIONS, generation, cached.result(), Map.of());
             }
             if (cached.kind() == CachedActionKind.IDENTITY_CONFLICT) {
                 long generation = session.nextGeneration();
@@ -289,7 +315,8 @@ public final class Player2NpcGuiStateService {
                         Player2NpcTab.COMPANIONS,
                         generation,
                         rejectedStateResult(
-                                actionId, "IDLE", 0L, "IDENTITY_CONFLICT", "ACTION_ID_CONFLICT"));
+                                actionId, "IDLE", 0L, "IDENTITY_CONFLICT", "ACTION_ID_CONFLICT"),
+                        Map.of());
             }
         }
 
@@ -380,7 +407,7 @@ public final class Player2NpcGuiStateService {
             session.remember(cacheRequest, result);
         }
         long generation = session.nextGeneration();
-        return snapshot(player, Player2NpcTab.COMPANIONS, generation, result);
+        return snapshot(player, Player2NpcTab.COMPANIONS, generation, result, Map.of());
     }
 
     private static Optional<CompanionDefaultState> parseDefaultState(String token) {
@@ -915,11 +942,47 @@ public final class Player2NpcGuiStateService {
         if ("additional_prompt".equals(action)) {
             return updateAdditionalPrompt(server, player, request.text());
         }
+        if (CompanionChunkLoadingGui.ACTION.equals(action)) {
+            return updateChunkLoading(server, player.getUUID(), request.text());
+        }
         CompanionActionRegistry.Handler handler = CompanionActionRegistry.find(action);
         if (handler != null) {
             return handler.apply(server, player, request);
         }
         return GuiActionResult.rejected("unsupported_action");
+    }
+
+    private static GuiActionResult updateChunkLoading(MinecraftServer server, UUID ownerUuid, String text) {
+        boolean dedicated = server.isDedicatedServer();
+        String result = CompanionChunkLoadingGui.change(
+                text,
+                own -> ChunkLoadingGlobals.resolve(dedicated, own),
+                chunkSettingsStore(server, ownerUuid));
+        return CompanionChunkLoadingGui.OK.equals(result)
+                ? GuiActionResult.ok() : GuiActionResult.rejected(result);
+    }
+
+    private static Optional<String> chunkLoadingAnswer(MinecraftServer server, UUID ownerUuid, String characterId) {
+        boolean dedicated = server.isDedicatedServer();
+        return CompanionChunkLoadingGui.answer(
+                characterId,
+                own -> ChunkLoadingGlobals.resolve(dedicated, own),
+                chunkSettingsStore(server, ownerUuid));
+    }
+
+    private static CompanionChunkLoadingGui.Store chunkSettingsStore(MinecraftServer server, UUID ownerUuid) {
+        return new CompanionChunkLoadingGui.Store() {
+            @Override
+            public CompanionChunkSettings read(String characterId) {
+                return CompanionChunkSettingsStore.read(server, ownerUuid, characterId);
+            }
+
+            @Override
+            public CompanionChunkSettingsStore.UpdateResult write(
+                    String characterId, CompanionChunkSettings settings) {
+                return CompanionChunkSettingsStore.update(server, ownerUuid, characterId, settings);
+            }
+        };
     }
 
     private static GuiActionResult updateAdditionalPrompt(MinecraftServer server, ServerPlayer player, String text) {
