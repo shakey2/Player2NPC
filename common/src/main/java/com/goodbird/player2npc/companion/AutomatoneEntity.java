@@ -10,8 +10,6 @@ import com.goodbird.player2npc.Player2NPC;
 import com.goodbird.player2npc.network.AutomatonEquipmentSyncPacket;
 import com.goodbird.player2npc.network.AutomatonSpawnPacket;
 import com.player2.playerengine.FollowMode;
-import com.player2.playerengine.PlayerEngineController;
-import com.player2.playerengine.automaton.api.IBaritone;
 import com.player2.playerengine.automaton.api.entity.IAutomatone;
 import com.player2.playerengine.automaton.api.entity.IHungerManagerProvider;
 import com.player2.playerengine.automaton.api.entity.IInteractionManagerProvider;
@@ -70,7 +68,7 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
     public LivingEntityInteractionManager manager;
     public LivingEntityInventory inventory;
     public LivingEntityHungerManager hungerManager;
-    public PlayerEngineController controller;
+    public CompanionController controller;
     public Character character;
     private CompanionEnchantingStatePort enchantingStatePort;
     private CompanionExperienceRewardPort experienceRewardPort;
@@ -141,8 +139,7 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
         this.inventory = new LivingEntityInventory(this);
         this.hungerManager = new LivingEntityHungerManager();
         if (!this.level().isClientSide && this.character != null && !this.deferControllerInitialization) {
-            this.controller = new PlayerEngineController((IBaritone)IBaritone.KEY.get(this), this.character,
-                    "player2-ai-npc-minecraft", companionOwner);
+            this.controller = new CompanionController(this, companionOwner);
             if (companionOwner != null) {
                 this.ownerUuid = companionOwner.getUUID();
             }
@@ -199,11 +196,9 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
         if (this.level().isClientSide || this.character == null || this.controller != null) {
             return;
         }
-        PlayerEngineController candidate = null;
+        CompanionController candidate = null;
         try {
-            candidate = new PlayerEngineController(
-                    (IBaritone) IBaritone.KEY.get(this), this.character,
-                    "player2-ai-npc-minecraft", companionOwner);
+            candidate = new CompanionController(this, companionOwner);
             if (this.pendingFollowMode != null) {
                 candidate.setFollowMode(this.pendingFollowMode);
             }
@@ -326,7 +321,7 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
             CompoundTag compound = tag.getCompound("character");
             this.character = CharacterUtils.readFromNBT(compound);
             if (this.controller == null) {
-                this.controller = new PlayerEngineController((IBaritone)IBaritone.KEY.get(this), this.character, "player2-ai-npc-minecraft");
+                this.controller = new CompanionController(this, null);
             }
 
             // Q2 = SILENT: restart / dimension-change / chunk-reload must emit NOTHING here. This path

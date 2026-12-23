@@ -2,6 +2,48 @@ architectury {
     common rootProject.enabled_platforms.split(',')
 }
 
+tasks.register('commandAccessSelfTest', JavaExec) {
+    group = 'verification'
+    description = 'Checks who can use which command: the merged tree against its recorded baseline, the shared writes and help.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    // Plain JavaExec needs the named engine artifact, not the common SRG Forge dependency.
+    doFirst {
+        def namedEngine = project(':forge').configurations.compileClasspath.filter {
+            it.name.startsWith('playerengine-forge-') && it.parentFile.name != 'libs'
+        }
+        if (namedEngine.isEmpty()) {
+            throw new GradleException('Command access self-test requires Loom-mapped PlayerEngine classes')
+        }
+        classpath = namedEngine + sourceSets.test.runtimeClasspath.filter {
+            !it.name.startsWith('playerengine-forge-')
+        }
+    }
+    mainClass.set('com.goodbird.player2npc.companion.CommandAccessSelfTest')
+    enableAssertions = true
+}
+
+tasks.register('companionChunkAccessSelfTest', JavaExec) {
+    group = 'verification'
+    description = 'Checks which companions may hold or wake chunks after a join, a deletion and a summon.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    // Plain JavaExec needs the named engine artifact, not the common SRG Forge dependency.
+    doFirst {
+        def namedEngine = project(':forge').configurations.compileClasspath.filter {
+            it.name.startsWith('playerengine-forge-') && it.parentFile.name != 'libs'
+        }
+        if (namedEngine.isEmpty()) {
+            throw new GradleException('Command access self-test requires Loom-mapped PlayerEngine classes')
+        }
+        classpath = namedEngine + sourceSets.test.runtimeClasspath.filter {
+            !it.name.startsWith('playerengine-forge-')
+        }
+    }
+    mainClass.set('com.goodbird.player2npc.companion.CompanionChunkAccessSelfTest')
+    enableAssertions = true
+}
+
 dependencies {
     // We depend on Fabric Loader here to use the Fabric @Environment annotations,
     // which get remapped to the correct annotations on each platform.
@@ -16,6 +58,13 @@ tasks.register('farmingSettingsUiSelfTest', JavaExec) {
     dependsOn classes
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.goodbird.player2npc.companion.gui.settings.FarmingSettingsUiSelfTest'
+    enableAssertions = true
+}
+
+tasks.register('companionChunkLoadingUiSelfTest', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.client.gui.CompanionChunkLoadingUiSelfTest'
     enableAssertions = true
 }
 
@@ -206,6 +255,8 @@ tasks.named('check') {
     dependsOn tasks.named('conversationHistoryLifecycleSelfTest')
     dependsOn tasks.named('farmingSettingsUiSelfTest')
     dependsOn tasks.named('guiSearchCatalogSelfTest')
+    dependsOn tasks.named('companionChunkLoadingUiSelfTest')
+    dependsOn tasks.named('companionChunkAccessSelfTest')
     dependsOn tasks.named('telemetryGuiSelfTest')
     dependsOn tasks.named('buildingSettingsUiSelfTest')
     dependsOn tasks.named('companionIdentityReconciliationPolicySelfTest')
@@ -231,6 +282,7 @@ tasks.named('check') {
     dependsOn tasks.named('ownerUserSettingsStorageSelfTest')
     dependsOn tasks.named('budgetStatusPresetSelfTest')
     dependsOn tasks.named('presetChoicesSelfTest')
+    dependsOn tasks.named('commandAccessSelfTest')
 }
 
 // Staging-only code (mod backlog M12): the tester-build features live in ../staging-only, a separate private

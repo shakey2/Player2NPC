@@ -1,6 +1,7 @@
 package com.goodbird.player2npc.network;
 
 import com.goodbird.player2npc.Player2NPC;
+import com.goodbird.player2npc.client.gui.CompanionChunkLoadingGui;
 import com.goodbird.player2npc.client.gui.Player2NpcTab;
 import com.goodbird.player2npc.companion.gui.GuiActionResult;
 import com.goodbird.player2npc.companion.gui.GuiProtocol;
@@ -180,16 +181,13 @@ public class GuiUpdatePacket {
             } else {
                 GuiActionResult result = Player2NpcGuiStateService.applyUpdate(player, packet.tab, packet.action,
                         packet.value, packet.text, packet.actionId, packet.characterId);
-                Player2NpcGuiSnapshot fresh = Player2NpcGuiStateService.snapshot(player, packet.tab);
-                LinkedHashMap<String, String> fields = new LinkedHashMap<>(fresh.fields());
-                fields.putAll(result.responseFields());
-                fields.put("actionResult", result.reasonCode());
-                snapshot = new Player2NpcGuiSnapshot(
-                        packet.tab,
-                        fields,
-                        fresh.itemFields(),
-                        fresh.snapshotGeneration(),
-                        fresh.defaultStateActionResult());
+                LinkedHashMap<String, String> answer = new LinkedHashMap<>(result.responseFields());
+                answer.put("actionResult", result.reasonCode());
+                // The snapshot takes these first: added afterwards to a full snapshot, they would be dropped.
+                String chunkCharacterId = packet.tab == Player2NpcTab.COMPANIONS
+                        && CompanionChunkLoadingGui.ACTION.equals(packet.action)
+                        ? CompanionChunkLoadingGui.requestedCharacter(packet.text) : "";
+                snapshot = Player2NpcGuiStateService.snapshot(player, packet.tab, chunkCharacterId, answer);
             }
             NetworkManager.sendToPlayer(player, Player2NPC.GUI_SNAPSHOT_PACKET_ID, GuiSnapshotPacket.create(player.level().registryAccess(), snapshot));
         });

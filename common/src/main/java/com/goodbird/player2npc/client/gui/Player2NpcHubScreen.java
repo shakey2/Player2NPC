@@ -11,6 +11,7 @@ import com.goodbird.player2npc.network.AutomatoneDespawnRequestPacket;
 import com.goodbird.player2npc.network.AutomatoneSpawnRequestPacket;
 import com.goodbird.player2npc.network.GuiSnapshotPacket;
 import com.goodbird.player2npc.network.GuiSnapshotRequestPacket;
+import com.player2.playerengine.chunkloading.ChunkLoadingPolicy;
 import com.goodbird.player2npc.network.GuiUpdatePacket;
 import com.player2.playerengine.player2api.Character;
 import com.player2.playerengine.player2api.auth.AuthenticationManager;
@@ -115,6 +116,13 @@ public class Player2NpcHubScreen extends Screen {
     private static final int ADDITIONAL_PROMPT_SAVE_WIDTH = 70;
     private static final int ADDITIONAL_PROMPT_SAVE_HEIGHT = 18;
     private static final int ADDITIONAL_PROMPT_FEEDBACK_TICKS = 60;
+    private static final int COMPANION_DETAIL_CHUNK_BOX_GAP = 12;
+    private static final int CHUNK_BOX_SWITCH_Y = 24;
+    private static final int CHUNK_BOX_RANGE_LABEL_Y = 48;
+    private static final int CHUNK_BOX_SLIDER_Y = 60;
+    private static final int CHUNK_BOX_EXPLANATION_Y = 86;
+    private static final int CHUNK_CONTROL_HEIGHT = 18;
+    private static final int CHUNK_RESET_MAX_WIDTH = 140;
     private static final int ACCESS_LIST_TEXT_MAX_CHARS = 900;
     private static final int ACCESS_LIST_BOX_MIN_HEIGHT = 28;
     private static final int ACCESS_LIST_BOX_MAX_HEIGHT = 44;
@@ -220,6 +228,12 @@ public class Player2NpcHubScreen extends Screen {
     private boolean updatingAdditionalPromptInput;
     private String additionalPromptActionResult = "";
     private int additionalPromptActionResultTicks;
+    private final CompanionChunkView chunkView = new CompanionChunkView();
+    private Player2NpcToggleWidget chunkSwitch;
+    private Player2NpcSliderWidget chunkRangeSlider;
+    private Player2NpcButtonWidget chunkResetButton;
+    private String chunkActionResult = "";
+    private int chunkActionResultTicks;
     private final Map<String, String> accessListDrafts = new LinkedHashMap<>();
     private final Map<String, Player2NpcPromptBoxWidget> accessListInputs = new LinkedHashMap<>();
     private Player2NpcButtonWidget accessListSaveButton;
@@ -328,6 +342,9 @@ public class Player2NpcHubScreen extends Screen {
                         || screen.isSettingsInputFocused()
                         || screen.isSearchInputFocused();
                 boolean keepExtensionInteraction = screen.extension.holdsInteraction();
+                // A rebuild would take the slider out from under the mouse.
+                boolean keepChunkDrag = screen.isChunkRangeDragged();
+                boolean chunkViewChanged = false;
                 if (packet.tab() == Player2NpcTab.UNKNOWN) {
                     screen.globalSnapshotState = packet.fields();
                 } else {
@@ -342,7 +359,14 @@ public class Player2NpcHubScreen extends Screen {
                     }
                     if (packet.tab() == Player2NpcTab.COMPANIONS) {
                         screen.ingestCompanionTaskStatuses(snapshotFields);
-                        if (!screen.extension.onCompanionSnapshot(snapshotFields)) {
+                        screen.syncChunkView();
+                        String chunkField = snapshotFields.get(CompanionChunkLoadingGui.SNAPSHOT_FIELD);
+                        boolean chunkAnswer = chunkField != null && snapshotFields.containsKey("actionResult");
+                        chunkViewChanged = screen.chunkView.accept(chunkField, chunkAnswer);
+                        if (chunkAnswer) {
+                            screen.captureChunkActionResult(snapshotFields);
+                        }
+                        if (!screen.extension.onCompanionSnapshot(snapshotFields) && !chunkAnswer) {
                             screen.captureCompanionActionResult(snapshotFields);
                         }
                     } else if (packet.tab() == Player2NpcTab.ACCESS_LISTS && !keepTextFocus) {
@@ -359,8 +383,10 @@ public class Player2NpcHubScreen extends Screen {
                         screen.applyPendingSearchTarget(true);
                     }
                 }
-                if (!keepTextFocus && !keepExtensionInteraction) {
+                if (!keepTextFocus && !keepExtensionInteraction && !keepChunkDrag) {
                     screen.rebuildHubWidgets();
+                } else if (chunkViewChanged) {
+                    screen.replaceChunkControls();
                 }
             }
         });
@@ -403,6 +429,7 @@ public class Player2NpcHubScreen extends Screen {
             input.commit();
         }
         extension.onRemoved();
+        chunkView.clear();
         super.removed();
     }
 
@@ -427,6 +454,11 @@ public class Player2NpcHubScreen extends Screen {
             if (additionalPromptActionResultTicks == 0) {
                 additionalPromptActionResult = "";
             }
+        }
+        syncChunkView();
+        chunkView.tick();
+        if (chunkActionResultTicks > 0 && --chunkActionResultTicks == 0) {
+            chunkActionResult = "";
         }
         if (selectedTab == Player2NpcTab.MOD_INTELLIGENCE) {
             modIntelligenceRefreshTicks++;
@@ -470,6 +502,10 @@ public class Player2NpcHubScreen extends Screen {
             additionalPromptInput = null;
             additionalPromptSaveButton = null;
             additionalPromptInputCharacterId = "";
+            chunkSwitch = null;
+            chunkRangeSlider = null;
+            chunkResetButton = null;
+            syncChunkView();
             accessListInputs.clear();
             accessListSaveButton = null;
             modIntelligenceQueryInput = null;
@@ -1673,6 +1709,7 @@ public class Player2NpcHubScreen extends Screen {
                 rebuildHubWidgets();
             }));
             addAdditionalPromptControls(content);
+            addChunkControls(content);
         }
     }
 
@@ -1745,7 +1782,9 @@ public class Player2NpcHubScreen extends Screen {
                     companionScroll = 0;
                     companionDetailScroll = 0;
                     clearAdditionalPromptFeedback();
+                    chunkActionResult = "";
                     rebuildHubWidgets();
+                    requestSnapshot(Player2NpcTab.COMPANIONS);
                  });
 
         List<UiLayoutRect> states = layout.stateButtonsInVisualOrder();
@@ -1831,7 +1870,9 @@ public class Player2NpcHubScreen extends Screen {
 
     void requestSnapshot(Player2NpcTab tab) {
         if (tab != null && tab.isServerBacked() && minecraft != null && minecraft.level != null) {
-            NetworkManager.sendToServer(Player2NPC.GUI_SNAPSHOT_REQUEST_PACKET_ID, GuiSnapshotRequestPacket.create(minecraft.level.registryAccess(), tab));
+            String characterId = tab == Player2NpcTab.COMPANIONS ? chunkCharacterId() : "";
+            NetworkManager.sendToServer(Player2NPC.GUI_SNAPSHOT_REQUEST_PACKET_ID,
+                    GuiSnapshotRequestPacket.create(minecraft.level.registryAccess(), tab, characterId));
         }
     }
 
@@ -2132,6 +2173,7 @@ public class Player2NpcHubScreen extends Screen {
         renderCompanionInventoryBox(graphics, c, viewport, contentY + companionInventoryBoxOffset(c));
         renderCompanionMemoryBox(graphics, c, viewport, contentY + companionMemoryBoxOffset(c));
         renderCompanionAdditionalPromptBox(graphics, c, viewport, contentY + companionAdditionalPromptBoxOffset(c));
+        renderCompanionChunkBox(graphics, c, viewport, contentY + companionChunkBoxOffset(c));
         graphics.disableScissor();
         UiLayoutRect track = companionDetailScrollbarTrack(viewport);
         UiRenderCompat.drawScrollbar(graphics, track.x(), track.y(), track.height(),
@@ -2310,6 +2352,215 @@ public class Player2NpcHubScreen extends Screen {
         additionalPromptSaveButton.withClip(viewport);
         additionalPromptSaveButton.visible = visible;
         additionalPromptSaveButton.active = visible;
+    }
+
+    /** The companion on screen, or empty. */
+    private String chunkCharacterId() {
+        if (selectedTab != Player2NpcTab.COMPANIONS || selectedCharacter == null) {
+            return "";
+        }
+        return CompanionCharacterId.tryParse(selectedCharacter.id())
+                .map(CompanionCharacterId::value)
+                .orElse("");
+    }
+
+    private boolean isChunkRangeDragged() {
+        return chunkRangeSlider != null && isDragging() && getFocused() == chunkRangeSlider;
+    }
+
+    private void syncChunkView() {
+        chunkView.select(chunkCharacterId());
+        chunkView.setDragging(isChunkRangeDragged());
+    }
+
+    private void addChunkControls(UiLayoutRect content) {
+        CompanionChunkView.Answer answer = chunkView.answer();
+        Component enabledLabel = Component.translatable(
+                "screen.player2npc.ui.companion_detail.chunk_loading.enabled");
+        boolean enabled = answer != null && answer.enabled();
+        chunkSwitch = new Player2NpcToggleWidget(content.x(), content.y(), 38, CHUNK_CONTROL_HEIGHT,
+                Component.translatable("screen.player2npc.ui.settings.narration.value",
+                        enabledLabel, chunkSwitchState()),
+                enabled, () -> {
+                    sendChunkChange(CompanionChunkLoadingGui.Field.ENABLED, String.valueOf(!enabled));
+                    chunkView.sentEnabled(!enabled);
+                    rebuildHubWidgets();
+                });
+        addRenderableWidget(chunkSwitch);
+
+        int maximum = answer == null ? ChunkLoadingPolicy.MAX_RANGE
+                : Math.max(answer.maxRange(), ChunkLoadingPolicy.MIN_RANGE + 1);
+        chunkRangeSlider = new Player2NpcSliderWidget(content.x(), content.y(), 80, CHUNK_CONTROL_HEIGHT,
+                ChunkLoadingPolicy.MIN_RANGE, maximum, 1,
+                answer == null ? ChunkLoadingPolicy.MIN_RANGE : answer.range(),
+                Component.translatable("screen.player2npc.ui.companion_detail.chunk_loading.range"),
+                this::chunkRangeValue,
+                value -> {
+                    sendChunkChange(CompanionChunkLoadingGui.Field.RANGE, String.valueOf(value));
+                    chunkView.sentRange(value);
+                });
+        addRenderableWidget(chunkRangeSlider);
+
+        chunkResetButton = new Player2NpcButtonWidget(content.x(), content.y(),
+                CHUNK_RESET_MAX_WIDTH, CHUNK_CONTROL_HEIGHT,
+                Component.translatable("screen.player2npc.ui.companion_detail.chunk_loading.reset"), false, () -> {
+                    sendChunkChange(CompanionChunkLoadingGui.Field.RESET, "");
+                    chunkView.sentReset();
+                });
+        addRenderableWidget(chunkResetButton);
+    }
+
+    /** Rebuilds only the chunk loading controls, for an answer that arrives while the screen isn't rebuilt. */
+    private void replaceChunkControls() {
+        if (chunkSwitch == null || chunkRangeSlider == null || chunkResetButton == null) {
+            return;
+        }
+        removeWidget(chunkSwitch);
+        removeWidget(chunkRangeSlider);
+        removeWidget(chunkResetButton);
+        addChunkControls(content().inset(12));
+    }
+
+    private void sendChunkChange(CompanionChunkLoadingGui.Field field, String value) {
+        String characterId = chunkView.characterId();
+        if (!characterId.isEmpty()) {
+            chunkActionResult = "";
+            sendUpdateText(Player2NpcTab.COMPANIONS, CompanionChunkLoadingGui.ACTION,
+                    CompanionChunkLoadingGui.requestText(characterId, field, value));
+        }
+    }
+
+    private void captureChunkActionResult(Map<String, String> fields) {
+        String result = fields.get("actionResult");
+        String answered = fields.getOrDefault(CompanionChunkLoadingGui.SNAPSHOT_FIELD, "");
+        // A successful change shows in the controls and their explanation. A late answer for another
+        // companion says nothing about the one on screen.
+        if (result != null && !CompanionChunkLoadingGui.OK.equals(result)
+                && answered.startsWith(chunkView.characterId() + "\n")) {
+            chunkActionResult = result;
+            chunkActionResultTicks = ADDITIONAL_PROMPT_FEEDBACK_TICKS;
+        }
+    }
+
+    private Component chunkSwitchState() {
+        CompanionChunkView.Answer answer = chunkView.answer();
+        if (answer == null) {
+            return Component.translatable("screen.player2npc.ui.value.unavailable");
+        }
+        return Component.translatable(answer.enabled()
+                ? "screen.player2npc.ui.settings.value.on"
+                : "screen.player2npc.ui.settings.value.off");
+    }
+
+    private Component chunkRangeValue(int value) {
+        return chunkView.answer() == null
+                ? Component.translatable("screen.player2npc.ui.value.unavailable")
+                : Component.translatable("screen.player2npc.ui.companion_detail.chunk_loading.range_value", value);
+    }
+
+    private Component chunkExplanation() {
+        String prefix = "screen.player2npc.ui.companion_detail.chunk_loading.";
+        return switch (chunkView.explanation()) {
+            case NONE -> Component.empty();
+            case FOLLOWS_GLOBAL -> Component.translatable(prefix + "follows_global");
+            case OWN -> Component.translatable(prefix + "own");
+            case LOCKED_GLOBAL -> Component.translatable(prefix + "locked_global");
+            case LOCKED_SERVER -> Component.translatable(prefix + "locked_server");
+            case ABOVE_LIMIT -> Component.translatable(prefix + "above_limit",
+                    chunkView.answer().maxRange(), chunkView.answer().ownRange());
+        };
+    }
+
+    private int companionChunkBoxOffset(UiLayoutRect content) {
+        return companionAdditionalPromptBoxOffset(content) + companionAdditionalPromptBoxHeight(content)
+                + COMPANION_DETAIL_CHUNK_BOX_GAP;
+    }
+
+    private int chunkResetY(UiLayoutRect content) {
+        int textWidth = Math.max(24, companionTaskChainBoxWidth(content) - 16);
+        int lines = Math.max(1, font.split(chunkExplanation(), textWidth).size());
+        return CHUNK_BOX_EXPLANATION_Y + lines * 10 + 4;
+    }
+
+    private int companionChunkBoxHeight(UiLayoutRect content) {
+        return chunkResetY(content) + CHUNK_CONTROL_HEIGHT + 8;
+    }
+
+    private void renderCompanionChunkBox(GuiGraphics graphics, UiLayoutRect content, UiLayoutRect viewport, int y) {
+        int height = companionChunkBoxHeight(content);
+        layoutChunkControls(content, viewport, y, height);
+        if (y + height <= viewport.y() || y >= viewport.bottom()) {
+            return;
+        }
+        int x = content.x();
+        int width = companionTaskChainBoxWidth(content);
+        UiRenderCompat.fillPanel(graphics, x, y, width, height, 0xAA22313D);
+        graphics.drawString(font, Component.translatable("screen.player2npc.ui.companion_detail.chunk_loading")
+                .withStyle(ChatFormatting.BOLD), x + 8, y + 8, Player2NpcUiTheme.TEXT, false);
+
+        Component state = chunkSwitchState();
+        int stateWidth = Math.min(font.width(state), Math.max(20, width / 3));
+        drawClampedText(graphics,
+                Component.translatable("screen.player2npc.ui.companion_detail.chunk_loading.enabled"),
+                x + 54, y + CHUNK_BOX_SWITCH_Y + 5, Math.max(20, width - 70 - stateWidth), Player2NpcUiTheme.TEXT);
+        drawClampedText(graphics, state, x + width - 8 - stateWidth, y + CHUNK_BOX_SWITCH_Y + 5, stateWidth,
+                Player2NpcUiTheme.TEXT_MUTED);
+
+        Component range = chunkRangeValue(chunkRangeSlider == null
+                ? ChunkLoadingPolicy.MIN_RANGE : chunkRangeSlider.currentValue());
+        int rangeWidth = Math.min(font.width(range), Math.max(20, width / 2));
+        drawClampedText(graphics,
+                Component.translatable("screen.player2npc.ui.companion_detail.chunk_loading.range"),
+                x + 8, y + CHUNK_BOX_RANGE_LABEL_Y, Math.max(20, width - 24 - rangeWidth), Player2NpcUiTheme.TEXT);
+        drawClampedText(graphics, range, x + width - 8 - rangeWidth, y + CHUNK_BOX_RANGE_LABEL_Y, rangeWidth,
+                Player2NpcUiTheme.TEXT_MUTED);
+
+        int textY = y + CHUNK_BOX_EXPLANATION_Y;
+        for (FormattedCharSequence line : font.split(chunkExplanation(), Math.max(24, width - 16))) {
+            graphics.drawString(font, line, x + 8, textY, Player2NpcUiTheme.TEXT_MUTED, false);
+            textY += 10;
+        }
+
+        if (!chunkActionResult.isBlank()) {
+            int resultX = x + 16 + Math.min(CHUNK_RESET_MAX_WIDTH, width - 16);
+            drawClampedText(graphics, actionResultMessage(chunkActionResult), resultX,
+                    y + chunkResetY(content) + 5, Math.max(20, x + width - 8 - resultX),
+                    actionResultColor(chunkActionResult));
+        }
+    }
+
+    private void layoutChunkControls(UiLayoutRect content, UiLayoutRect viewport, int panelY, int panelHeight) {
+        if (chunkSwitch == null || chunkRangeSlider == null || chunkResetButton == null) {
+            return;
+        }
+        boolean visible = selectedCharacter != null
+                && panelY + panelHeight > viewport.y()
+                && panelY < viewport.bottom();
+        boolean usable = visible && !chunkView.locked();
+        CompanionChunkView.Answer answer = chunkView.answer();
+        int x = content.x() + 8;
+        int innerWidth = Math.max(80, companionTaskChainBoxWidth(content) - 16);
+
+        chunkSwitch.setX(x);
+        chunkSwitch.setY(panelY + CHUNK_BOX_SWITCH_Y);
+        chunkSwitch.withClip(viewport);
+        chunkSwitch.visible = visible;
+        chunkSwitch.active = usable;
+
+        chunkRangeSlider.setX(x);
+        chunkRangeSlider.setY(panelY + CHUNK_BOX_SLIDER_Y);
+        chunkRangeSlider.setWidth(innerWidth);
+        chunkRangeSlider.withClip(viewport);
+        chunkRangeSlider.visible = visible;
+        // With the limit at the smallest range there is nothing to choose.
+        chunkRangeSlider.active = usable && answer.maxRange() > ChunkLoadingPolicy.MIN_RANGE;
+
+        chunkResetButton.setX(x);
+        chunkResetButton.setY(panelY + chunkResetY(content));
+        chunkResetButton.setWidth(Math.min(CHUNK_RESET_MAX_WIDTH, innerWidth));
+        chunkResetButton.withClip(viewport);
+        chunkResetButton.visible = visible;
+        chunkResetButton.active = usable && answer.hasOwnSettings();
     }
 
     private int drawMemoryBoxLines(GuiGraphics graphics, Component text, int x, int y, int width, int bottom, int color) {
@@ -3366,7 +3617,7 @@ public class Player2NpcHubScreen extends Screen {
     }
 
     private int companionDetailContentHeight(UiLayoutRect content) {
-        return companionAdditionalPromptBoxOffset(content) + companionAdditionalPromptBoxHeight(content) + 12;
+        return companionChunkBoxOffset(content) + companionChunkBoxHeight(content) + 12;
     }
 
     private int companionDescriptionLineCount(UiLayoutRect content) {
@@ -4104,6 +4355,16 @@ public class Player2NpcHubScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        // 1.20.1 dispatches release to the hovered child, so finish a focused drag ourselves.
+        if (button == 0 && getFocused() instanceof Player2NpcSliderWidget slider && isDragging()) {
+            setDragging(false);
+            slider.mouseReleased(mouseX, mouseY, button);
+            if (selectedTab != Player2NpcTab.SEARCH && selectedTab != Player2NpcTab.TELEMETRY
+                    && !isSettingsView()) {
+                extension.afterMouseRelease(button);
+            }
+            return true;
+        }
         if (button == 0 && draggingNavScrollbar) {
             draggingNavScrollbar = false;
             return true;
@@ -4293,6 +4554,8 @@ public class Player2NpcHubScreen extends Screen {
                     "screen.player2npc.ui.settings.status.saved_live_apply_failed");
             case "invalid_list" -> Component.translatable("screen.player2npc.ui.action.invalid_list");
             case "invalid_value" -> Component.translatable("screen.player2npc.ui.action.invalid_value");
+            case CompanionChunkLoadingGui.LOCKED ->
+                    Component.translatable("screen.player2npc.ui.action.chunk_loading_locked");
             case "singleplayer_only" -> Component.translatable("screen.player2npc.ui.mod_intelligence.feedback.singleplayer_only");
             case "enrichment_queue_empty" -> Component.translatable("screen.player2npc.ui.mod_intelligence.feedback.queue_empty");
             case "enrichment_queue_unavailable" -> Component.translatable("screen.player2npc.ui.mod_intelligence.feedback.queue_unavailable");

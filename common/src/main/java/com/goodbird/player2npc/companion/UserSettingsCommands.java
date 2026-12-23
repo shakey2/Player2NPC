@@ -3,6 +3,7 @@ package com.goodbird.player2npc.companion;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.player2.playerengine.commands.HostOrOperator;
 import com.player2.playerengine.help.HelpEntry;
 import com.player2.playerengine.help.HelpRegistry;
 import com.player2.playerengine.player2api.BotLifecycleSettings;
@@ -42,10 +43,10 @@ public final class UserSettingsCommands {
                 .then(Commands.literal("bot-permadeath")
                         .then(Commands.literal("on").executes(ctx -> setBotPermadeath(ctx, true)))
                         .then(Commands.literal("off").executes(ctx -> setBotPermadeath(ctx, false))))
-                // OP-gated (level 2): server-wide override toggle. When ON, the server config wins over
+                // For the host and operators (level 2): server-wide override toggle. When ON, the server config wins over
                 // every player's per-player toggle (Non-negotiable #5). Open question #5: routed here.
                 .then(Commands.literal("server-override")
-                        .requires(s -> s.hasPermission(2))
+                        .requires(HostOrOperator.requirement(2))
                         .then(Commands.literal("on").executes(ctx -> setServerOverride(ctx, true)))
                         .then(Commands.literal("off").executes(ctx -> setServerOverride(ctx, false))));
     }
@@ -53,7 +54,7 @@ public final class UserSettingsCommands {
     /**
      * Contributes a {@link HelpEntry} for every {@code /player2npc user-settings} leaf. The
      * {@code auto-respawn}/{@code bot-permadeath} on/off leaves stay {@code permLevel=0} with a
-     * {@code permNoteKey} describing the dedicated + server-override caveat (Non-negotiable #7);
+     * {@code permNoteKey} that says who may change a shared value (Non-negotiable #7);
      * {@code server-override} on/off is {@code permLevel=2}.
      */
     private static void registerHelpEntries() {
@@ -80,16 +81,16 @@ public final class UserSettingsCommands {
                 List.of(), 0, null, "settings"));
         HelpRegistry.register(new HelpEntry("player2npc", "user-settings auto-respawn on",
                 "/player2npc user-settings auto-respawn on", "help.player2npc.user-settings-auto-respawn-on.short", null,
-                List.of(), 0, "help.player2npc.user-settings-auto-respawn-on.perm", "settings"));
+                List.of(), 0, "help.player2npc.user-settings-lifecycle.perm", "settings"));
         HelpRegistry.register(new HelpEntry("player2npc", "user-settings auto-respawn off",
                 "/player2npc user-settings auto-respawn off", "help.player2npc.user-settings-auto-respawn-off.short", null,
-                List.of(), 0, "help.player2npc.user-settings-auto-respawn-off.perm", "settings"));
+                List.of(), 0, "help.player2npc.user-settings-lifecycle.perm", "settings"));
         HelpRegistry.register(new HelpEntry("player2npc", "user-settings bot-permadeath on",
                 "/player2npc user-settings bot-permadeath on", "help.player2npc.user-settings-bot-permadeath-on.short", null,
-                List.of(), 0, "help.player2npc.user-settings-bot-permadeath-on.perm", "settings"));
+                List.of(), 0, "help.player2npc.user-settings-lifecycle.perm", "settings"));
         HelpRegistry.register(new HelpEntry("player2npc", "user-settings bot-permadeath off",
                 "/player2npc user-settings bot-permadeath off", "help.player2npc.user-settings-bot-permadeath-off.short", null,
-                List.of(), 0, "help.player2npc.user-settings-bot-permadeath-off.perm", "settings"));
+                List.of(), 0, "help.player2npc.user-settings-lifecycle.perm", "settings"));
         HelpRegistry.register(new HelpEntry("player2npc", "user-settings server-override on",
                 "/player2npc user-settings server-override on", "help.player2npc.user-settings-server-override-on.short", null,
                 List.of(), 2, null, "settings"));
@@ -212,11 +213,9 @@ public final class UserSettingsCommands {
         // Route via the single resolver (NOT BudgetCommands.useServerConfig, which is private):
         // SP / LAN / dedicated+override-ON -> server config; dedicated+override-OFF -> per-player.
         if (BotLifecycleSettingsResolver.usesServerConfig(server)) {
-            // Writing the server-level value on a DEDICATED server (override ON) edits shared, all-player
-            // config — that is OP-only (level 2) per Non-negotiable #5 / WS7. Singleplayer / LAN (non-dedicated)
-            // continues to allow level-0 writes, since there the server config IS the local player's config.
-            if (server != null && server.isDedicatedServer() && !ctx.getSource().hasPermission(2)) {
-                ctx.getSource().sendFailure(Component.translatable("command.player2npc.user_settings.server_lifecycle_op_required"));
+            // This value is shared by every player, so only the host or an operator may write it, as in the hub.
+            if (!HostOrOperator.allows(ctx.getSource(), 2)) {
+                ctx.getSource().sendFailure(Component.translatable("command.player2npc.user_settings.server_lifecycle_host_or_op_required"));
                 return 0;
             }
             Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
@@ -257,11 +256,9 @@ public final class UserSettingsCommands {
         // honorable even in hardcore (Model A, Non-negotiable #6).
         Boolean value = enabled ? Boolean.TRUE : Boolean.FALSE;
         if (BotLifecycleSettingsResolver.usesServerConfig(server)) {
-            // Writing the server-level value on a DEDICATED server (override ON) edits shared, all-player
-            // config — that is OP-only (level 2) per Non-negotiable #5 / WS7. Singleplayer / LAN (non-dedicated)
-            // continues to allow level-0 writes, since there the server config IS the local player's config.
-            if (server != null && server.isDedicatedServer() && !ctx.getSource().hasPermission(2)) {
-                ctx.getSource().sendFailure(Component.translatable("command.player2npc.user_settings.server_lifecycle_op_required"));
+            // This value is shared by every player, so only the host or an operator may write it, as in the hub.
+            if (!HostOrOperator.allows(ctx.getSource(), 2)) {
+                ctx.getSource().sendFailure(Component.translatable("command.player2npc.user_settings.server_lifecycle_host_or_op_required"));
                 return 0;
             }
             Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
@@ -295,7 +292,7 @@ public final class UserSettingsCommands {
         }
     }
 
-    /** OP-gated (level 2): toggles whether the server config overrides every player's per-player config. */
+    /** Host or operator (level 2): toggles whether the server config overrides every player's per-player config. */
     private static int setServerOverride(CommandContext<CommandSourceStack> ctx, boolean enabled) {
         Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
         cfg.setServerOverridesPlayerConfig(enabled);

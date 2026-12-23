@@ -2,6 +2,7 @@ package com.goodbird.player2npc.network;
 
 import com.player2.playerengine.player2api.Character;
 import com.player2.playerengine.player2api.utils.CharacterUtils;
+import com.goodbird.player2npc.companion.CompanionChunkAccess;
 import com.goodbird.player2npc.companion.CompanionManager;
 import dev.architectury.networking.NetworkManager;
 import io.netty.buffer.Unpooled;
@@ -41,8 +42,11 @@ public class AutomatoneSpawnRequestPacket {
         AutomatoneSpawnRequestPacket packet = new AutomatoneSpawnRequestPacket(var4);
         LOGGER.info("AutomatoneSpawnReqPacket C2S/ character={}", packet.character);
         if(packet.character != null){
-            var5.queue(() -> CompanionManager.get((ServerPlayer) var5.getPlayer())
-                    .connectCompanionManually(packet.character));
+            var5.queue(() -> {
+                ServerPlayer owner = (ServerPlayer) var5.getPlayer();
+                CompanionChunkAccess.ownerSummon(owner, packet.character,
+                        () -> CompanionManager.get(owner).connectCompanionManually(packet.character));
+            });
         }
     }
 }

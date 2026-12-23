@@ -46,10 +46,18 @@ public final class CompanionSpawnPolicy {
         }
     }
 
+    /** Why this summon is refused, or empty. */
     public static Optional<Component> denial(ServerPlayer player, Character character, CompanionManager mgr) {
         if (character == null || player.getServer() == null) {
             return Optional.empty();
         }
+        Optional<Component> refusal = refusal(player, character, mgr);
+        CompanionChunkAccess.summonChecked(
+                player.getServer(), player.getUUID(), characterIdOrEmpty(character), refusal.isEmpty());
+        return refusal;
+    }
+
+    private static Optional<Component> refusal(ServerPlayer player, Character character, CompanionManager mgr) {
         // Permadeath ban check first: a banned characterID can never be summoned for its owner in this
         // world (GUI/packet/join all route through denial()). Keyed on character.id() (Non-negotiable #3).
         String banId = characterIdOrEmpty(character);
@@ -83,6 +91,10 @@ public final class CompanionSpawnPolicy {
         return Optional.empty();
     }
 
+    /**
+     * The characters that the join step summons. It dismisses every other companion, without a disconnect barrier, so
+     * those lose their chunks here.
+     */
     public static List<Character> filterForJoin(ServerPlayer player, List<Character> incoming, CompanionManager mgr) {
         if (incoming == null || incoming.isEmpty() || player.getServer() == null) {
             return incoming == null ? List.of() : incoming;
@@ -145,10 +157,12 @@ public final class CompanionSpawnPolicy {
                 virtualStored.add(id);
             }
         }
+        CompanionChunkAccess.joined(player.getServer(), player.getUUID(),
+                out.stream().map(CompanionSpawnPolicy::characterIdOrEmpty).toList());
         return out;
     }
 
-    private static String characterIdOrEmpty(Character c) {
+    static String characterIdOrEmpty(Character c) {
         if (c == null || c.id() == null || c.id().isBlank()) {
             return "";
         }

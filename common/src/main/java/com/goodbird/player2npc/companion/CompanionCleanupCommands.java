@@ -5,6 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.player2.playerengine.agentic.AgenticRunRegistry;
+import com.player2.playerengine.commands.HostOrOperator;
 import com.player2.playerengine.help.ArgNote;
 import com.player2.playerengine.help.HelpEntry;
 import com.player2.playerengine.help.HelpRegistry;
@@ -53,10 +54,10 @@ public final class CompanionCleanupCommands {
         return Commands.literal("cleanup")
                 .then(Commands.literal("clones")
                         .executes(CompanionCleanupCommands::cleanupSelf)
-                        .then(Commands.literal("player").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("player").requires(HostOrOperator.requirement(2))
                                 .then(Commands.argument("targets", GameProfileArgument.gameProfile())
                                         .executes(CompanionCleanupCommands::cleanupPlayer)))
-                        .then(Commands.literal("all").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("all").requires(HostOrOperator.requirement(2))
                                 .executes(CompanionCleanupCommands::cleanupAll)));
     }
 

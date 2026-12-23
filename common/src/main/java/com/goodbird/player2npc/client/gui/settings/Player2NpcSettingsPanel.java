@@ -1,5 +1,6 @@
 package com.goodbird.player2npc.client.gui.settings;
 
+import com.goodbird.player2npc.client.gui.ChunkLoadingRowLocks;
 import com.goodbird.player2npc.client.gui.Player2NpcButtonWidget;
 import com.goodbird.player2npc.client.gui.Player2NpcNumberInputWidget;
 import com.goodbird.player2npc.client.gui.Player2NpcSliderWidget;
@@ -44,6 +45,9 @@ public final class Player2NpcSettingsPanel {
     private static final int SETTING_HEIGHT = 82;
     private static final int COMMAND_DECISIONS_SETTING_HEIGHT = 118;
     private static final int COMMAND_DECISIONS_RELAY_SETTING_HEIGHT = 150;
+    /** A chunk loading row with a reason under it: room for two lines below the control. */
+    private static final int CHUNK_LOADING_NOTE_SETTING_HEIGHT = 104;
+    private static final int CHUNK_LOADING_NOTE_Y_OFFSET = 80;
     private static final int ROW_GAP = 4;
     private static final int CONTROL_HEIGHT = 18;
     private static final int CONTROL_Y_OFFSET = 46;
@@ -713,6 +717,18 @@ public final class Player2NpcSettingsPanel {
                     2);
         }
 
+        Component chunkLoadingNote = chunkLoadingNote(definition);
+        if (chunkLoadingNote != null) {
+            drawWrapped(
+                    graphics,
+                    chunkLoadingNote,
+                    row.x() + 8,
+                    row.y() + CHUNK_LOADING_NOTE_Y_OFFSET,
+                    Math.max(20, row.width() - 16),
+                    Player2NpcUiTheme.TEXT_MUTED,
+                    2);
+        }
+
         if (definition.type() == GuiSettingType.BOOLEAN) {
             boolean current = Boolean.parseBoolean(snapshotValue(definition));
             drawFirstLine(
@@ -1061,7 +1077,9 @@ public final class Player2NpcSettingsPanel {
                             ? dedicatedClientProxyEnabled()
                                     ? COMMAND_DECISIONS_RELAY_SETTING_HEIGHT
                                     : COMMAND_DECISIONS_SETTING_HEIGHT
-                            : SETTING_HEIGHT;
+                            : chunkLoadingNote(definition) != null
+                                    ? CHUNK_LOADING_NOTE_SETTING_HEIGHT
+                                    : SETTING_HEIGHT;
                     rows.add(new LayoutRow(null, definition, y, height));
                     y += height + ROW_GAP;
                 }
@@ -1247,7 +1265,19 @@ public final class Player2NpcSettingsPanel {
     }
 
     private String snapshotValue(GuiSettingDefinition definition) {
-        return currentSnapshot().getOrDefault(definition.snapshotField(), "");
+        return ChunkLoadingRowLocks.shownValue(definition, currentSnapshot());
+    }
+
+    /** The reason under a chunk loading row, or null. */
+    private Component chunkLoadingNote(GuiSettingDefinition definition) {
+        var lock = ChunkLoadingRowLocks.lockKey(definition, currentSnapshot());
+        if (lock.isPresent()) {
+            return Component.translatable(lock.get());
+        }
+        var limit = ChunkLoadingRowLocks.serverLimit(definition, currentSnapshot());
+        return limit.isPresent()
+                ? Component.translatable(ChunkLoadingRowLocks.SERVER_LIMIT, limit.getAsInt())
+                : null;
     }
 
     private int controlYOffset(GuiSettingDefinition definition) {
@@ -1313,6 +1343,9 @@ public final class Player2NpcSettingsPanel {
     }
 
     private boolean canEdit(GuiSettingDefinition definition) {
+        if (ChunkLoadingRowLocks.lockKey(definition, currentSnapshot()).isPresent()) {
+            return false;
+        }
         return switch (definition.source()) {
             // An owner must be able to replace a corrupt file with an explicit valid value.
             case OWNER_USER -> canManageOwner();

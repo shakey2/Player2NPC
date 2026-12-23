@@ -6,6 +6,7 @@
 package com.goodbird.player2npc;
 
 import com.goodbird.player2npc.companion.AutomatoneEntity;
+import com.goodbird.player2npc.companion.CompanionChunkAccess;
 import com.goodbird.player2npc.companion.CompanionManager;
 import com.goodbird.player2npc.companion.CompanionExperienceRegistry;
 import com.goodbird.player2npc.companion.gui.Player2NpcGuiStateService;
@@ -14,6 +15,7 @@ import com.goodbird.player2npc.network.AutomatoneDespawnRequestPacket;
 import com.goodbird.player2npc.network.AutomatoneSpawnRequestPacket;
 import com.goodbird.player2npc.network.GuiSnapshotRequestPacket;
 import com.goodbird.player2npc.network.GuiUpdatePacket;
+import com.player2.playerengine.chunkloading.CompanionChunkHolds;
 import com.player2.playerengine.player2api.auth.AuthenticationManager;
 import com.goodbird.player2npc.companion.CharacterStorageCommands;
 import com.goodbird.player2npc.companion.ServerUsernameUuidCache;
@@ -69,6 +71,7 @@ public class Player2NPC {
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, DESPAWN_REQUEST_PACKET_ID, AutomatoneDespawnRequestPacket::handle);
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, GUI_SNAPSHOT_REQUEST_PACKET_ID, GuiSnapshotRequestPacket::handle);
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, GUI_UPDATE_PACKET_ID, GuiUpdatePacket::handle);
+        registerChunkHost();
         // Staging builds only: their extra packets and listeners register here, before this class's own listeners.
         StagingExtensions.initialize();
 
@@ -123,5 +126,10 @@ public class Player2NPC {
             if (player instanceof ServerPlayer serverPlayer)
                 CompanionManager.get(serverPlayer).serverTick();
         });
+    }
+
+    /** Tells the engine which companions may hold or wake chunks. */
+    public static void registerChunkHost() {
+        CompanionChunkHolds.registerHost(CompanionChunkAccess::mayHold);
     }
 }

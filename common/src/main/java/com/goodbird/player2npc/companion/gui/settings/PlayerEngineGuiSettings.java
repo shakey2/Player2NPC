@@ -1,5 +1,6 @@
 package com.goodbird.player2npc.companion.gui.settings;
 
+import com.player2.playerengine.chunkloading.ChunkLoadingPolicy;
 import java.util.List;
 import java.util.Locale;
 
@@ -132,7 +133,12 @@ final class PlayerEngineGuiSettings {
             bool("limitFuelsToSupportedFuels", AUTOMATION_ITEMS, GuiSettingSections.INVENTORY_FUEL, NEXT_TASK),
             itemList("supportedFuels", AUTOMATION_ITEMS, GuiSettingSections.INVENTORY_FUEL, NEXT_TASK),
             GuiSettingDefinition.blockPos(SOURCE, "homeBasePosition", AUTOMATION_ITEMS,
-                    GuiSettingSections.STORAGE_DEPOSIT_LABELS, NEXT_TASK));
+                    GuiSettingSections.STORAGE_DEPOSIT_LABELS, NEXT_TASK),
+            bool("chunkLoadingEnabled", BEHAVIOR, GuiSettingSections.CHUNK_LOADING, LIVE),
+            integer("chunkLoadingRange", BEHAVIOR, GuiSettingSections.CHUNK_LOADING,
+                    ChunkLoadingPolicy.MIN_RANGE, ChunkLoadingPolicy.MAX_RANGE, false, LIVE,
+                    GuiSettingZeroMeaning.NONE),
+            bool("chunkLoadingGlobalOverride", BEHAVIOR, GuiSettingSections.CHUNK_LOADING, LIVE));
 
     private PlayerEngineGuiSettings() {
     }
