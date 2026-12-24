@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonParser;
+import com.player2.playerengine.player2api.Player2NpcOwnerSettingsReader;
 import java.io.Writer;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -38,6 +39,10 @@ public final class OwnerUserSettingsStorage {
     public static final String KEY_SURGE_ROUTING = "surgeRouting";
     public static final String KEY_MODEL_ROUTING = "modelRouting";
     public static final String KEY_COMMAND_DECISIONS = "commandDecisions";
+    public static final String KEY_AUTONOMOUS_MODE_OVERRIDE =
+            Player2NpcOwnerSettingsReader.KEY_AUTONOMOUS_MODE_OVERRIDE;
+    public static final String KEY_AUTONOMOUS_MODE_FLIP_ID =
+            Player2NpcOwnerSettingsReader.KEY_AUTONOMOUS_MODE_FLIP_ID;
     public static final String DEFAULT_COMMAND_DECISIONS = "follow_server";
     public static final String DEFAULT_SUGGESTION_PRESET = "server_default";
     public static final String DEFAULT_COMMAND_LANGUAGE = "follow_minecraft";
@@ -216,6 +221,14 @@ public final class OwnerUserSettingsStorage {
     }
 
     public static void savePlainKey(Path path, String key, JsonPrimitive value) throws IOException {
+        if (KEY_AUTONOMOUS_MODE_OVERRIDE.equals(key)) {
+            // Never saved without a new flip id.
+            if (value == null || !value.isBoolean()) {
+                throw new IOException("invalid_value");
+            }
+            flipAutonomy(path, value.getAsBoolean());
+            return;
+        }
         if ((!KEY_SUGGESTION_PRESET.equals(key) && !KEY_SURGE_ROUTING.equals(key)
                 && !KEY_MODEL_ROUTING.equals(key) && !KEY_COMMAND_DECISIONS.equals(key)) || value == null) {
             throw new IOException("invalid_value");
@@ -228,6 +241,20 @@ public final class OwnerUserSettingsStorage {
             throw new IOException("invalid_value");
         }
         updateJson(path, root -> root.add(key, value));
+    }
+
+    /**
+     * Saves the autonomous-mode override together with a new flip id, so that every companion's own value and order
+     * stops counting in the same write. No companion file is touched. Always writes: whether the value already
+     * applies is the caller's question.
+     */
+    public static void flipAutonomy(Path path, boolean value) throws IOException {
+        updateJson(path, root -> putAutonomy(root, value));
+    }
+
+    private static void putAutonomy(JsonObject root, boolean override) {
+        root.addProperty(KEY_AUTONOMOUS_MODE_OVERRIDE, override);
+        root.addProperty(KEY_AUTONOMOUS_MODE_FLIP_ID, UUID.randomUUID().toString());
     }
 
     private static void updateJson(Path path, JsonObjectMutation mutation) throws IOException {
@@ -245,6 +272,8 @@ public final class OwnerUserSettingsStorage {
                 // The lost file may have had routing off, so its replacement keeps it off. A save of this key
                 // overwrites the value below.
                 root.addProperty(KEY_MODEL_ROUTING, false);
+                // A damaged file meant off: the new one keeps it off, and older own values don't come back.
+                putAutonomy(root, false);
             }
         }
         try {

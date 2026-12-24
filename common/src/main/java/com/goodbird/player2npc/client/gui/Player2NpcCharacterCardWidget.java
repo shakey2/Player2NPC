@@ -26,6 +26,9 @@ public class Player2NpcCharacterCardWidget extends AbstractWidget {
     private final Component defaultStateStatus;
     private final Component actionResult;
     private UiLayoutRect clip;
+    private boolean autonomyRow;
+    private boolean autonomySwitchEnabled;
+    private int visibleWidth;
 
     public Player2NpcCharacterCardWidget(int x, int y, int width, int height, Character character, boolean connected,
                                          Player2NpcHubScreen.CompanionVitals vitals) {
@@ -71,6 +74,14 @@ public class Player2NpcCharacterCardWidget extends AbstractWidget {
         return this;
     }
 
+    /** Draws the autonomy label; the switch beside it is its own widget. */
+    public Player2NpcCharacterCardWidget withAutonomyRow(int visibleWidth, boolean switchEnabled) {
+        this.autonomyRow = true;
+        this.visibleWidth = visibleWidth;
+        this.autonomySwitchEnabled = switchEnabled;
+        return this;
+    }
+
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         if (clip != null) {
@@ -78,7 +89,7 @@ public class Player2NpcCharacterCardWidget extends AbstractWidget {
         }
         UiRenderCompat.fillPanel(graphics, getX(), getY(), getWidth(), getHeight(), 0xAA22313D);
         CompanionCardActionLayout.Layout layout = CompanionCardActionLayout.compute(
-                getX(), getY(), getWidth(), extraActionEnabled);
+                getX(), getY(), getWidth(), autonomyRow ? visibleWidth : getWidth(), extraActionEnabled);
         ResourceLocation skinId = SkinManager.getSkinIdentifier(character.skinURL());
         SkinManager.renderSkinHead(graphics, layout.headBounds().x(), layout.headBounds().y(),
                 layout.headBounds().width(), skinId);
@@ -99,6 +110,12 @@ public class Player2NpcCharacterCardWidget extends AbstractWidget {
             drawClamped(graphics, client.font, actionResult,
                     layout.resultBounds().x(), layout.resultBounds().y(), layout.resultBounds().width(),
                     Player2NpcUiTheme.WARN);
+        }
+        if (autonomyRow) {
+            drawClamped(graphics, client.font, Component.translatable("screen.player2npc.ui.autonomy.label"),
+                    layout.autonomyLabelBounds().x(), layout.autonomyLabelBounds().y(),
+                    layout.autonomyLabelBounds().width(),
+                    autonomySwitchEnabled ? Player2NpcUiTheme.TEXT : Player2NpcUiTheme.TEXT_DIM);
         }
         if (connected) {
             renderVitals(graphics, layout.vitalsBounds().right(), layout.vitalsBounds().bottom(), vitals);

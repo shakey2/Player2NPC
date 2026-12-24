@@ -2,12 +2,18 @@ package com.goodbird.player2npc.companion;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.player2.playerengine.autonomy.AutonomyPolicy;
+import com.player2.playerengine.autonomy.CompanionAutonomy;
+import com.player2.playerengine.autonomy.OwnerOverride;
+import com.player2.playerengine.player2api.Player2NpcOwnerSettingsReader;
+import com.player2.playerengine.player2api.Player2NpcPersistencePaths;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 /** Deterministic persistence checks for owner settings and command-language policy. */
 public final class OwnerUserSettingsStorageSelfTest {
@@ -28,6 +34,8 @@ public final class OwnerUserSettingsStorageSelfTest {
             corruptInputIsReadOnlyUntilExplicitSave(root);
             modelRoutingKeyRules(root);
             allowlistIsExact();
+            damagedFileReplacedByAnotherSettingKeepsAutonomyOff(root);
+            badValueOfAnotherKeyLeavesTheOverride(root);
         } finally {
             try (var paths = Files.walk(root)) {
                 paths.sorted(Comparator.reverseOrder()).forEach(path -> {
@@ -274,6 +282,40 @@ public final class OwnerUserSettingsStorageSelfTest {
 
     private static JsonObject object(Path path) throws IOException {
         return JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+    }
+
+    private static void damagedFileReplacedByAnotherSettingKeepsAutonomyOff(Path root) throws Exception {
+        Path world = root.resolve("autonomy-damaged");
+        UUID owner = UUID.randomUUID();
+        Path path = Player2NpcPersistencePaths.userSettingsFile(world, owner);
+        OwnerUserSettingsStorage.flipAutonomy(path, true);
+        String flip = Player2NpcOwnerSettingsReader.autonomyOverride(world, owner).flipId();
+        Files.writeString(path, "{not-json", StandardCharsets.UTF_8);
+        OwnerUserSettingsStorage.savePlainKey(path, OwnerUserSettingsStorage.KEY_SUGGESTION_PRESET,
+                new com.google.gson.JsonPrimitive("performance-b"));
+        OwnerOverride replaced = Player2NpcOwnerSettingsReader.autonomyOverride(world, owner);
+        check(Boolean.FALSE.equals(replaced.value()), "the replaced file says off");
+        check(!AutonomyPolicy.effective(replaced, new CompanionAutonomy(null, null, null,
+                CompanionAutonomy.State.MISSING), true), "off also where the starting value is on");
+        check(!replaced.flipId().equals(flip) && !replaced.flipId().equals("initial"), "new flip id");
+        check(Files.exists(path.resolveSibling("user-settings.json.corrupt")), "the damaged file is kept");
+    }
+
+    private static void badValueOfAnotherKeyLeavesTheOverride(Path root) throws Exception {
+        Path world = root.resolve("autonomy-other-key");
+        UUID owner = UUID.randomUUID();
+        Path path = Player2NpcPersistencePaths.userSettingsFile(world, owner);
+        OwnerUserSettingsStorage.flipAutonomy(path, true);
+        JsonObject saved = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+        saved.add(OwnerUserSettingsStorage.KEY_AUTO_RESPAWN, new com.google.gson.JsonArray());
+        Files.writeString(path, saved.toString(), StandardCharsets.UTF_8);
+        check(OwnerUserSettingsStorage.loadResult(path).loadFailed(), "the other key makes the whole load fail");
+        OwnerOverride before = Player2NpcOwnerSettingsReader.autonomyOverride(world, owner);
+        check(!before.unreadable() && before.value(), "the override is read as usual");
+        OwnerUserSettingsStorage.savePlainKey(path, OwnerUserSettingsStorage.KEY_SUGGESTION_PRESET,
+                new com.google.gson.JsonPrimitive("performance-b"));
+        check(before.equals(Player2NpcOwnerSettingsReader.autonomyOverride(world, owner)),
+                "override stays true with the same flip id");
     }
 
     private static void allowlistIsExact() {

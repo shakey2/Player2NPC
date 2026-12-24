@@ -178,7 +178,8 @@ public final class GuiSettingsCatalog {
             "serverChunkLoadingMaxRange");
 
     private static final Set<String> EXPECTED_OWNER_USER_KEYS = Set.of(
-            "commandLanguage", "suggestionPreset", "surgeRouting", "commandDecisions", "modelRouting");
+            "commandLanguage", "suggestionPreset", "surgeRouting", "commandDecisions", "modelRouting",
+            "autonomousModeOverride");
 
     private static final List<GuiSettingDefinition> ALL = buildAll();
     private static final Map<String, List<GuiSettingDefinition>> BY_TAB = buildByTab();
@@ -241,7 +242,7 @@ public final class GuiSettingsCatalog {
         require(sourceCounts.getOrDefault(GuiSettingSource.PLAYER2_SERVER, 0) == EXPECTED_PLAYER2_SERVER,
                 "Player2 server catalog must contain exactly " + EXPECTED_PLAYER2_SERVER + " settings");
         require(sourceCounts.getOrDefault(GuiSettingSource.OWNER_USER, 0) == EXPECTED_OWNER_USER,
-                "Owner user catalog must contain exactly 1 setting");
+                "Owner user catalog must contain exactly " + EXPECTED_OWNER_USER + " settings");
         require(EXPECTED_PLAYER_ENGINE_KEYS.equals(
                         sourceKeys.getOrDefault(GuiSettingSource.PLAYER_ENGINE, Set.of())),
                 "PlayerEngine catalog keys do not match the approved allowlist");

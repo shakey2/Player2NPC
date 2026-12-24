@@ -15,6 +15,7 @@ public class Player2NpcButtonWidget extends AbstractWidget {
     private UiLayoutRect clip;
     private boolean selected;
     private boolean pending;
+    private boolean dimWhenInactive;
 
     public Player2NpcButtonWidget(int x, int y, int width, int height, Component message, boolean primary, Runnable onPress) {
         this(x, y, width, height, message, primary, null, onPress);
@@ -47,6 +48,12 @@ public class Player2NpcButtonWidget extends AbstractWidget {
         this.height = height;
     }
 
+    /** Greys an icon button out while it is not active; an icon alone looks the same either way. */
+    public Player2NpcButtonWidget withDimWhenInactive() {
+        this.dimWhenInactive = true;
+        return this;
+    }
+
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         if (clip != null) {
@@ -70,6 +77,10 @@ public class Player2NpcButtonWidget extends AbstractWidget {
         } else {
             int iconSize = Math.max(8, Math.min(16, Math.min(getWidth(), getHeight()) - 2));
             UiRenderCompat.drawIcon(graphics, icon, getX() + (getWidth() - iconSize) / 2, getY() + (getHeight() - iconSize) / 2, iconSize);
+        }
+        if (dimWhenInactive && !active) {
+            graphics.fill(getX() + 1, getY() + 1, getX() + getWidth() - 1, getY() + getHeight() - 1,
+                    Player2NpcUiTheme.OVERLAY);
         }
         if (pending) {
             graphics.fill(getX() + 1, getY() + 1, getX() + getWidth() - 1, getY() + getHeight() - 1, 0x7712172A);

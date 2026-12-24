@@ -218,6 +218,7 @@ public class Player2NpcHubScreen extends Screen {
     private final Map<Player2NpcTab, Map<String, String>> snapshots = new LinkedHashMap<>();
     private final Map<Player2NpcTab, Map<String, CompoundTag>> snapshotItemFields = new LinkedHashMap<>();
     private final CompanionDefaultStateUiReducer defaultStateUi = new CompanionDefaultStateUiReducer();
+    private final CompanionAutonomyView autonomyView = new CompanionAutonomyView();
     private final Map<String, Deque<String>> companionTaskHistory = new LinkedHashMap<>();
     private final Map<String, String> companionLastTaskStatus = new LinkedHashMap<>();
     private final Map<String, String> additionalPromptDrafts = new LinkedHashMap<>();
@@ -365,7 +366,9 @@ public class Player2NpcHubScreen extends Screen {
                         if (chunkAnswer) {
                             screen.captureChunkActionResult(snapshotFields);
                         }
-                        if (!screen.extension.onCompanionSnapshot(snapshotFields) && !chunkAnswer) {
+                        boolean autonomyAnswer = screen.autonomyView.accept(snapshotFields);
+                        if (!screen.extension.onCompanionSnapshot(snapshotFields) && !chunkAnswer
+                                && !autonomyAnswer) {
                             screen.captureCompanionActionResult(snapshotFields);
                         }
                     } else if (packet.tab() == Player2NpcTab.ACCESS_LISTS && !keepTextFocus) {
@@ -429,6 +432,7 @@ public class Player2NpcHubScreen extends Screen {
         }
         extension.onRemoved();
         chunkView.clear();
+        autonomyView.clear();
         super.removed();
     }
 
@@ -444,6 +448,11 @@ public class Player2NpcHubScreen extends Screen {
             sendDefaultStateAction(retry);
         }
         if (stateUiVersion != defaultStateUi.changeVersion()
+                && selectedTab == Player2NpcTab.COMPANIONS
+                && selectedCharacter == null) {
+            rebuildHubWidgets();
+        }
+        if (autonomyView.tick(() -> requestSnapshot(Player2NpcTab.COMPANIONS))
                 && selectedTab == Player2NpcTab.COMPANIONS
                 && selectedCharacter == null) {
             rebuildHubWidgets();
@@ -1678,15 +1687,36 @@ public class Player2NpcHubScreen extends Screen {
                 }
                 boolean active = activeVitals.containsKey(character.name());
                 DefaultStateCardProjection defaultState = defaultStateFor(character);
-                Component actionFeedback = defaultStateUi.feedbackFor(character.id())
-                        .map(this::defaultStateFeedbackMessage)
-                        .orElse(Component.empty());
-                addRenderableWidget(new Player2NpcCharacterCardWidget(bx, by, cardWidth, COMPANION_CARD_HEIGHT,
+                Component actionFeedback = autonomyView.result(character.id())
+                        .map(this::autonomyResultMessage)
+                        .orElseGet(() -> defaultStateUi.feedbackFor(character.id())
+                                .map(this::defaultStateFeedbackMessage)
+                                .orElse(Component.empty()));
+                boolean autonomyAvailable = CompanionAutonomyView.available(companionSnapshot());
+                String storedAutonomy = CompanionAutonomyView.storedValue(companionSnapshot(), character.id());
+                Component autonomyStatus = autonomyStatusMessage(storedAutonomy);
+                // What of the card the list shows: its width without the scroll bar lane.
+                int visibleWidth = list.right() - 8 - bx;
+                Player2NpcCharacterCardWidget card = new Player2NpcCharacterCardWidget(
+                        bx, by, cardWidth, COMPANION_CARD_HEIGHT,
                         character, active, activeVitals.get(character.name()),
-                        defaultStateStatusMessage(defaultState.observedExecutionStatus()),
+                        autonomyStatus != null ? autonomyStatus
+                                : defaultStateStatusMessage(defaultState.observedExecutionStatus()),
                         actionFeedback,
-                        extension.cardExtraActionEnabled()).withClip(list));
+                        extension.cardExtraActionEnabled()).withClip(list);
+                if (autonomyAvailable) {
+                    card.withAutonomyRow(visibleWidth,
+                            autonomyView.switchEnabled(character.id(), storedAutonomy));
+                }
+                addRenderableWidget(card);
                 addCompanionCardButtons(list, bx, by, cardWidth, character, active, defaultState);
+                // Added after the card's buttons, so keyboard and narration order follow the rows.
+                if (autonomyAvailable) {
+                    addAutonomySwitch(list,
+                            CompanionCardActionLayout.compute(bx, by, cardWidth, visibleWidth, false)
+                                    .autonomySwitchBounds(),
+                            character, defaultState, storedAutonomy);
+                }
             }
         } else {
             int buttonY = content.bottom() - 28;
@@ -1825,9 +1855,80 @@ public class Player2NpcHubScreen extends Screen {
                 .withClip(clip)
                 .withSelected(selected)
                 .withPending(requested);
-        button.active = projection.actionAllowed() && pending.isEmpty();
-        button.setTooltip(Tooltip.create(defaultStateTooltip(state.name(), projection)));
+        String storedAutonomy = CompanionAutonomyView.storedValue(companionSnapshot(), character.id());
+        button.withDimWhenInactive();
+        button.active = CompanionAutonomyView.stateButtonsActive(
+                storedAutonomy,
+                autonomyView.pending(character.id()),
+                projection.actionAllowed() && pending.isEmpty());
+        button.setTooltip(Tooltip.create(defaultStateTooltip(
+                state.name(), projection,
+                CompanionAutonomyView.stateButtonHint(storedAutonomy, autonomyView.pending(character.id())))));
         addRenderableWidget(button);
+    }
+
+    private void addAutonomySwitch(
+            UiLayoutRect clip,
+            UiLayoutRect bounds,
+            Character character,
+            DefaultStateCardProjection projection,
+            String storedAutonomy) {
+        String characterId = character.id();
+        boolean on = autonomyView.shownOn(characterId, storedAutonomy);
+        Component label = Component.translatable("screen.player2npc.ui.autonomy.label");
+        Component narration = Component.translatable(
+                "screen.player2npc.ui.settings.narration.value",
+                label,
+                Component.translatable(on
+                        ? "screen.player2npc.ui.settings.value.on"
+                        : "screen.player2npc.ui.settings.value.off"));
+        Component tooltip;
+        if (storedAutonomy == null) {
+            tooltip = Component.translatable("screen.player2npc.ui.default_state.tooltip.unavailable",
+                    label, defaultStateReasonMessage(projection.reasonToken()));
+        } else if (CompanionAutonomyGui.LOCKED.equals(storedAutonomy)) {
+            tooltip = Component.translatable("screen.player2npc.ui.autonomy.tooltip.locked");
+        } else if (on) {
+            tooltip = Component.translatable("screen.player2npc.ui.autonomy.tooltip.on", character.shortName());
+        } else {
+            tooltip = Component.translatable("screen.player2npc.ui.autonomy.tooltip.off", character.shortName());
+        }
+        Player2NpcToggleWidget toggle = new Player2NpcToggleWidget(
+                bounds.x(), bounds.y(), bounds.width(), bounds.height(), narration, on, () -> {
+                    long press = autonomyView.sent(characterId, !on);
+                    sendUpdateText(Player2NpcTab.COMPANIONS, CompanionAutonomyGui.ACTION,
+                            CompanionAutonomyGui.requestText(characterId, !on, press));
+                    rebuildHubWidgets();
+                }).withClip(clip);
+        toggle.active = autonomyView.switchEnabled(characterId, storedAutonomy);
+        toggle.setTooltip(Tooltip.create(tooltip));
+        addRenderableWidget(toggle);
+    }
+
+    private Component autonomyResultMessage(CompanionAutonomyView.Result result) {
+        return switch (result) {
+            case FAILED -> Component.translatable("screen.player2npc.ui.autonomy.result.failed");
+            case NO_ANSWER -> Component.translatable("screen.player2npc.ui.autonomy.result.no_answer");
+        };
+    }
+
+    /** The status line while autonomous mode is on; null otherwise. */
+    private Component autonomyStatusMessage(String storedAutonomy) {
+        if (storedAutonomy == null) {
+            return null;
+        }
+        return switch (storedAutonomy) {
+            case CompanionAutonomyGui.ON -> Component.translatable("screen.player2npc.ui.autonomy.status.on");
+            case CompanionAutonomyGui.ON_ORDER_IDLE ->
+                    Component.translatable("screen.player2npc.ui.autonomy.status.on_order_idle");
+            case CompanionAutonomyGui.ON_ORDER_HERO ->
+                    Component.translatable("screen.player2npc.ui.autonomy.status.on_order_hero");
+            case CompanionAutonomyGui.ON_ORDER_FOLLOW_OWNER ->
+                    Component.translatable("screen.player2npc.ui.autonomy.status.on_order_follow_owner");
+            case CompanionAutonomyGui.ON_STOPPED ->
+                    Component.translatable("screen.player2npc.ui.autonomy.status.on_stopped");
+            default -> null;
+        };
     }
 
     private String safeDynamicLabel(String raw, int maxLength) {
@@ -4745,7 +4846,16 @@ public class Player2NpcHubScreen extends Screen {
         };
     }
 
-    private Component defaultStateTooltip(String state, DefaultStateCardProjection projection) {
+    private Component defaultStateTooltip(
+            String state, DefaultStateCardProjection projection, CompanionAutonomyView.StateButtonHint autonomy) {
+        if (autonomy == CompanionAutonomyView.StateButtonHint.AUTONOMY_CHANGING) {
+            return Component.translatable(
+                    "screen.player2npc.ui.autonomy.state_button_changing", defaultStateName(state));
+        }
+        if (autonomy == CompanionAutonomyView.StateButtonHint.AUTONOMY_ON) {
+            return Component.translatable(
+                    "screen.player2npc.ui.autonomy.state_button_disabled", defaultStateName(state));
+        }
         if (!projection.actionAllowed()) {
             return Component.translatable(
                     "screen.player2npc.ui.default_state.tooltip.unavailable",
@@ -4811,6 +4921,8 @@ public class Player2NpcHubScreen extends Screen {
                     "screen.player2npc.ui.default_state.reason.live_apply_failed");
             case "TIMEOUT" -> Component.translatable(
                     "screen.player2npc.ui.default_state.reason.timeout");
+            case "AUTONOMOUS_MODE_ON" -> Component.translatable(
+                    "screen.player2npc.ui.default_state.reason.autonomous_mode_on");
             default -> Component.translatable("screen.player2npc.ui.default_state.reason.unavailable");
         };
     }

@@ -5,6 +5,7 @@ import com.goodbird.player2npc.client.gui.settings.Player2NpcSettingsPanel;
 import com.goodbird.player2npc.client.gui.settings.SettingAccess;
 import com.goodbird.player2npc.companion.gui.GuiActionResult;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.player2.playerengine.player2api.routing.ModelSuggestionStore;
 import com.player2.playerengine.player2api.config.Player2ServerConfigAdminService;
 import java.nio.charset.StandardCharsets;
@@ -38,10 +39,11 @@ public final class OwnerUserGuiSettingsSelfTest {
                 paths.sorted(Comparator.reverseOrder()).forEach(candidate -> candidate.toFile().delete());
             }
         }
+        autonomousModeRowContract();
     }
 
     private static void definitionContract() {
-        check(OwnerUserGuiSettings.ALL.size() == 5, "five owner settings are declared");
+        check(OwnerUserGuiSettings.ALL.size() == 6, "six owner settings are declared");
         GuiSettingDefinition definition = OwnerUserGuiSettings.ALL.get(0);
         check(definition.source() == GuiSettingSource.OWNER_USER, "owner source is explicit");
         check("commandLanguage".equals(definition.configKey()), "command-language key is stable");
@@ -255,6 +257,82 @@ public final class OwnerUserGuiSettingsSelfTest {
                 });
             }
         }
+    }
+
+    /** The names the setup guide uses, the row's English text and when a change is written. */
+    private static void autonomousModeRowContract() throws Exception {
+        GuiSettingDefinition row = OwnerUserGuiSettings.ALL.get(OwnerUserGuiSettings.ALL.size() - 1);
+        check("autonomousModeOverride".equals(row.configKey()), "override is the last owner setting");
+        check(row.type() == GuiSettingType.BOOLEAN && row.effect() == GuiSettingEffect.LIVE,
+                "override is a live boolean");
+        check("behavior".equals(row.tabWireName()) && row.section() == GuiSettingSections.GENERAL_LIMITS,
+                "override is in Behavior, general limits");
+        check("setting.owner.autonomousModeOverride".equals(row.snapshotField()), "agreed snapshot field");
+        check("set.owner.autonomousModeOverride".equals(row.action()), "agreed action");
+        check("screen.player2npc.ui.settings.owner.autonomousModeOverride.title".equals(row.titleKey()),
+                "title key");
+        check("screen.player2npc.ui.settings.owner.autonomousModeOverride.description".equals(row.descriptionKey()),
+                "description key");
+        try (var stream = OwnerUserGuiSettingsSelfTest.class.getClassLoader()
+                .getResourceAsStream("assets/player2npc/lang/en_us.json")) {
+            var english = JsonParser.parseString(new String(stream.readAllBytes(), StandardCharsets.UTF_8))
+                    .getAsJsonObject();
+            check("Autonomous mode for all companions".equals(english.get(row.titleKey()).getAsString()),
+                    "title text");
+            check(("Changing this sets all of your companions and is the default for new ones. You can still change "
+                    + "each companion on its card.").equals(english.get(row.descriptionKey()).getAsString()),
+                    "description text");
+        }
+
+        UUID owner = UUID.randomUUID();
+        Path root = Files.createTempDirectory("player2npc-owner-autonomy-");
+        Path path = root.resolve("user-settings.json");
+        String key = OwnerUserSettingsStorage.KEY_AUTONOMOUS_MODE_OVERRIDE;
+        try {
+            check("true".equals(OwnerUserGuiSettings.snapshot(path, true).values().get(key))
+                            && "false".equals(OwnerUserGuiSettings.snapshot(path, false).values().get(key)),
+                    "while nothing is saved the row shows the starting value");
+            check(OwnerUserGuiSettings.update(path, owner, owner, key, "true", true).success()
+                            && Files.notExists(path),
+                    "sending the starting value writes nothing");
+            check("invalid_value".equals(
+                            OwnerUserGuiSettings.update(path, owner, owner, key, "on", true).reasonCode())
+                            && Files.notExists(path),
+                    "only true and false are accepted");
+
+            OwnerUserSettingsStorage.savePlainKey(path, key, new JsonPrimitive(false));
+            check("false".equals(OwnerUserGuiSettings.snapshot(path, true).values().get(key)),
+                    "the saved value reads back");
+            String firstFlip = read(path).get(OwnerUserSettingsStorage.KEY_AUTONOMOUS_MODE_FLIP_ID).getAsString();
+            check(!firstFlip.isBlank(), "the first save writes a flip id");
+            check(OwnerUserGuiSettings.update(path, owner, owner, key, "false", true).success()
+                            && firstFlip.equals(read(path)
+                                    .get(OwnerUserSettingsStorage.KEY_AUTONOMOUS_MODE_FLIP_ID).getAsString()),
+                    "the same value again keeps the flip id");
+            check(OwnerUserGuiSettings.update(path, owner, owner, key, "true", true).success()
+                            && read(path).get(key).getAsBoolean()
+                            && !firstFlip.equals(read(path)
+                                    .get(OwnerUserSettingsStorage.KEY_AUTONOMOUS_MODE_FLIP_ID).getAsString()),
+                    "a change writes the value and a new flip id");
+
+            Files.writeString(path, "{broken", StandardCharsets.UTF_8);
+            OwnerUserGuiSettings.SnapshotResult damaged = OwnerUserGuiSettings.snapshot(path, true);
+            check(damaged.loadFailed() && "false".equals(damaged.values().get(key)),
+                    "a damaged file shows off and the load failure");
+            check(OwnerUserGuiSettings.update(path, owner, owner, key, "false", true).success()
+                            && !read(path).get(key).getAsBoolean(),
+                    "a change on a damaged file is always written, also off");
+        } finally {
+            try (var paths = Files.walk(root)) {
+                for (Path candidate : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(candidate);
+                }
+            }
+        }
+    }
+
+    private static com.google.gson.JsonObject read(Path path) throws Exception {
+        return JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
     }
 
     private static void check(boolean condition, String message) {
