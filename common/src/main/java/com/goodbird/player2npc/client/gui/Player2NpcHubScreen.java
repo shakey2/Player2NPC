@@ -1875,13 +1875,8 @@ public class Player2NpcHubScreen extends Screen {
             String storedAutonomy) {
         String characterId = character.id();
         boolean on = autonomyView.shownOn(characterId, storedAutonomy);
+        // The switch narrates its own On/Off state (Player2NpcToggleWidget), so it gets the plain label.
         Component label = Component.translatable("screen.player2npc.ui.autonomy.label");
-        Component narration = Component.translatable(
-                "screen.player2npc.ui.settings.narration.value",
-                label,
-                Component.translatable(on
-                        ? "screen.player2npc.ui.settings.value.on"
-                        : "screen.player2npc.ui.settings.value.off"));
         Component tooltip;
         if (storedAutonomy == null) {
             tooltip = Component.translatable("screen.player2npc.ui.default_state.tooltip.unavailable",
@@ -1894,7 +1889,7 @@ public class Player2NpcHubScreen extends Screen {
             tooltip = Component.translatable("screen.player2npc.ui.autonomy.tooltip.off", character.shortName());
         }
         Player2NpcToggleWidget toggle = new Player2NpcToggleWidget(
-                bounds.x(), bounds.y(), bounds.width(), bounds.height(), narration, on, () -> {
+                bounds.x(), bounds.y(), bounds.width(), bounds.height(), label, on, () -> {
                     long press = autonomyView.sent(characterId, !on);
                     sendUpdateText(Player2NpcTab.COMPANIONS, CompanionAutonomyGui.ACTION,
                             CompanionAutonomyGui.requestText(characterId, !on, press));
