@@ -13,10 +13,10 @@ import java.util.regex.Pattern;
 
 /** Immutable, validated catalog of every setting exposed by the companion settings protocol. */
 public final class GuiSettingsCatalog {
-    private static final int EXPECTED_TOTAL = 128;
+    private static final int EXPECTED_TOTAL = 129;
     private static final int EXPECTED_PLAYER_ENGINE = 73;
     private static final int EXPECTED_PLAYER2_SERVER = 50;
-    private static final int EXPECTED_OWNER_USER = 5;
+    private static final int EXPECTED_OWNER_USER = 6;
     private static final int COMMON_SNAPSHOT_FIELD_OVERHEAD = 12;
     private static final int MAX_SAFE_SNAPSHOT_FIELDS_PER_TAB = 176;
     private static final int MAX_WIRE_NAME_LENGTH = 64;
