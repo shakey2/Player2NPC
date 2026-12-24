@@ -318,3 +318,30 @@ tasks.register('stagingExtensionsSelfTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('stagingExtensionsSelfTest')
 }
+
+// Autonomous mode: the override both mods read, and a world's starting value.
+['autonomyOverrideSelfTest': 'com.goodbird.player2npc.companion.AutonomyOverrideSelfTest',
+ 'autonomyUiSelfTest': 'com.goodbird.player2npc.client.gui.AutonomyUiSelfTest',
+ 'worldAutonomyStartSelfTest': 'com.goodbird.player2npc.companion.WorldAutonomyStartSelfTest']
+        .each { taskName, mainClassName ->
+            tasks.register(taskName, JavaExec) {
+                dependsOn testClasses
+                classpath = sourceSets.test.runtimeClasspath
+                mainClass = mainClassName
+                enableAssertions = true
+            }
+            tasks.named('check') {
+                dependsOn tasks.named(taskName)
+            }
+        }
+
+// Autonomous mode: the setup guide's message hold for one player.
+tasks.register('autonomyMessageHoldSelfTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.autonomy.AutonomyMessageHoldSelfTest'
+    enableAssertions = true
+}
+tasks.named('check') {
+    dependsOn tasks.named('autonomyMessageHoldSelfTest')
+}

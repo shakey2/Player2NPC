@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 /** Deterministic canonical ordering, invalid-row, and global-capacity fixtures. */
 public final class CompanionExperienceSnapshotProjectionSelfTest {
@@ -93,6 +94,10 @@ public final class CompanionExperienceSnapshotProjectionSelfTest {
             productionFields.put("storedDefaultStateAllowed." + i, "true");
             productionFields.put("storedDefaultStateReason." + i, "");
         }
+        productionFields.put("autonomyAvailable", "true");
+        for (int i = 0; i < 40; i++) {
+            productionFields.put("storedAutonomy." + i, "off");
+        }
         productionFields.put("liveCount", "20");
         productionFields.put("canManageGlobal", "true");
         productionFields.put("activeCount", "20");
@@ -113,7 +118,7 @@ public final class CompanionExperienceSnapshotProjectionSelfTest {
         productionFields.put("dedicatedClientProxy", "false");
         productionFields.put("localizedCommandAliasesEnabled", "true");
         int baselineFields = productionFields.size();
-        check(baselineFields == 469, "production-shaped COMPANIONS baseline has expected families");
+        check(baselineFields == 510, "production-shaped COMPANIONS baseline has expected families");
         chunkLoadingCapacity(owner, stored, productionFields);
         Set<String> baselineKeys = Set.copyOf(productionFields.keySet());
         CompanionExperienceSnapshotProjection.append(null, owner, stored, null, productionFields);
@@ -121,33 +126,30 @@ public final class CompanionExperienceSnapshotProjectionSelfTest {
                 "experience projection never truncates a required baseline field");
         check(productionFields.size() <= GuiProtocol.MAX_FIELDS,
                 "production-shaped projection remains within 512 fields");
-        int emitted = Integer.parseInt(productionFields.get("experienceCount"));
-        check(emitted == 21, "experienceCount equals rows actually emitted at remaining capacity");
-        check(productionFields.size() == GuiProtocol.MAX_FIELDS,
-                "capacity leaves all required fields and complete rows");
-        for (int i = 0; i < emitted; i++) {
-            check(productionFields.containsKey("experienceCharacterId." + i), "row ID is complete");
-            check(productionFields.containsKey("experienceAvailability." + i), "row availability is complete");
-        }
+        check("0".equals(productionFields.get("experienceCount"))
+                        && !productionFields.containsKey("experienceCharacterId.0"),
+                "a full server has no room for an experience row");
+        check(productionFields.size() == baselineFields + 1, "only the row count is added");
+        partialCapacity(owner, stored);
 
         System.out.println("CompanionExperienceSnapshotProjectionSelfTest passed");
     }
 
     /**
-     * The snapshot without a companion open, with one open, and as the answer to a chunk loading change; with rows
-     * that have no values and rows with all five.
+     * The snapshot without a companion open, with one open, as the answer to a chunk loading change and as the
+     * answer to an autonomy switch press; with rows that have no values and rows with all five. At 40 stored and 20
+     * active there is room for the row count at most.
      */
     private static void chunkLoadingCapacity(
             UUID owner,
             List<CharacterStorageOperations.StoredCharacterRow> stored,
             LinkedHashMap<String, String> baseline) {
         List<List<String>> leading = List.of(
-                List.of(), List.of("chunkLoading"), List.of("chunkLoading", "actionResult"));
-        int[][] expected = {
-                // rows without values, fields; rows with values, fields
-                {21, 512, 8, 510},
-                {20, 511, 8, 511},
-                {20, 512, 8, 512}};
+                List.of(),
+                List.of("chunkLoading"),
+                List.of("chunkLoading", "actionResult"),
+                List.of("actionResult", "autonomyAnswer"));
+        int[] expectedFields = {511, 512, 512, 512};
         for (int variant = 0; variant < leading.size(); variant++) {
             for (boolean ready : new boolean[] {false, true}) {
                 LinkedHashMap<String, String> fields = new LinkedHashMap<>();
@@ -156,22 +158,46 @@ public final class CompanionExperienceSnapshotProjectionSelfTest {
                 }
                 fields.putAll(baseline);
                 Set<String> required = Set.copyOf(fields.keySet());
-                check(required.size() == 469 + variant, "required fields of variant " + variant);
-                CompanionExperienceSnapshotProjection.append(owner, stored, null, fields,
-                        id -> ready
-                                ? new CompanionExperienceService.ExperienceView("ready", 123, 4)
-                                : new CompanionExperienceService.ExperienceView("unavailable", 0, 0));
+                check(required.size() == 510 + leading.get(variant).size(), "required fields of variant " + variant);
+                CompanionExperienceSnapshotProjection.append(owner, stored, null, fields, lookup(ready));
                 Player2NpcGuiSnapshot snapshot = new Player2NpcGuiSnapshot(Player2NpcTab.COMPANIONS, fields);
                 String where = "variant " + variant + (ready ? " with values" : " without values");
-                int rows = expected[variant][ready ? 2 : 0];
-                check(Integer.toString(rows).equals(snapshot.get("experienceCount")), where + ": row count");
-                check(snapshot.fields().size() == expected[variant][ready ? 3 : 1], where + ": field count");
+                check(snapshot.fields().size() == expectedFields[variant], where + ": field count");
                 check(snapshot.fields().keySet().containsAll(required), where + ": nothing required is lost");
-                check(snapshot.fields().containsKey("experienceAvailability." + (rows - 1))
-                        && snapshot.fields().containsKey("experienceLevel." + (rows - 1)) == ready,
-                        where + ": the last row is complete");
+                check(!snapshot.fields().containsKey("experienceCharacterId.0"), where + ": no experience row");
+                check(required.size() == GuiProtocol.MAX_FIELDS
+                                ? snapshot.get("experienceCount").isEmpty()
+                                : "0".equals(snapshot.get("experienceCount")),
+                        where + ": row count");
             }
         }
+    }
+
+    /** Where only some rows fit, each one that is written is complete. Not a shape a server sends. */
+    private static void partialCapacity(
+            UUID owner, List<CharacterStorageOperations.StoredCharacterRow> stored) {
+        for (boolean ready : new boolean[] {false, true}) {
+            LinkedHashMap<String, String> fields = new LinkedHashMap<>();
+            for (int i = 0; i < 469; i++) {
+                fields.put("other." + i, "x");
+            }
+            CompanionExperienceSnapshotProjection.append(owner, stored, null, fields, lookup(ready));
+            int rows = ready ? 8 : 21;
+            check(Integer.toString(rows).equals(fields.get("experienceCount")), "partial: row count");
+            check(fields.size() == (ready ? 510 : GuiProtocol.MAX_FIELDS), "partial: field count");
+            for (int i = 0; i < rows; i++) {
+                check(fields.containsKey("experienceCharacterId." + i)
+                                && fields.containsKey("experienceAvailability." + i)
+                                && fields.containsKey("experienceLevel." + i) == ready,
+                        "partial: row " + i + " is complete");
+            }
+        }
+    }
+
+    private static Function<String, CompanionExperienceService.ExperienceView> lookup(boolean ready) {
+        return id -> ready
+                ? new CompanionExperienceService.ExperienceView("ready", 123, 4)
+                : new CompanionExperienceService.ExperienceView("unavailable", 0, 0);
     }
 
     private static void check(boolean condition, String message) {

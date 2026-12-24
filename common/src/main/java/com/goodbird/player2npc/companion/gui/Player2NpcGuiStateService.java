@@ -1,5 +1,6 @@
 package com.goodbird.player2npc.companion.gui;
 
+import com.goodbird.player2npc.client.gui.CompanionAutonomyGui;
 import com.goodbird.player2npc.client.gui.CompanionChunkLoadingGui;
 import com.goodbird.player2npc.client.gui.Player2NpcTab;
 import com.goodbird.player2npc.companion.gui.settings.Player2NpcConfigService;
@@ -17,6 +18,10 @@ import com.player2.playerengine.PlayerEngineController;
 import com.player2.playerengine.PlayerEngineSettingsAdminService;
 import com.player2.playerengine.agentic.AgenticRunRegistry;
 import com.player2.playerengine.agentic.AgenticRunSnapshot;
+import com.player2.playerengine.autonomy.AutonomyOrder;
+import com.player2.playerengine.autonomy.AutonomyService;
+import com.player2.playerengine.autonomy.CompanionAutonomy;
+import com.player2.playerengine.autonomy.CompanionAutonomyStore;
 import com.player2.playerengine.chunkloading.ChunkLoadingGlobals;
 import com.player2.playerengine.chunkloading.CompanionChunkSettings;
 import com.player2.playerengine.chunkloading.CompanionChunkSettingsStore;
@@ -510,6 +515,7 @@ public final class Player2NpcGuiStateService {
         fields.put("storedCount", String.valueOf(stored.size()));
         appendStoredAdditionalPrompts(server, player, stored, fields);
         appendStoredDefaultStates(server, player, manager, stored, fields);
+        appendStoredAutonomy(server, player.getUUID(), stored, fields);
         fields.put("liveCount", String.valueOf(manager.getLiveCompanionCount()));
         fields.put("canManageGlobal", String.valueOf(Player2NpcConfigService.canManageGlobal(server, player)));
         Map<String, CompanionStats> activeStats = activeCompanionStats(manager);
@@ -662,6 +668,31 @@ public final class Player2NpcGuiStateService {
                 fields.put("storedDefaultStateAllowed." + i, "false");
                 fields.put("storedDefaultStateReason." + i, "STATE_UNAVAILABLE");
             }
+        }
+    }
+
+    private static void appendStoredAutonomy(
+            MinecraftServer server,
+            UUID ownerUuid,
+            List<CharacterStorageOperations.StoredCharacterRow> stored,
+            Map<String, String> fields) {
+        fields.put(CompanionAutonomyGui.AVAILABLE_FIELD, "true");
+        int limit = Math.min(stored.size(), 40);
+        for (int i = 0; i < limit; i++) {
+            CharacterStorageOperations.StoredCharacterRow row = stored.get(i);
+            Optional<CompanionCharacterId> parsed = CompanionCharacterId.tryParse(row.characterId());
+            if (!row.exactDisplayIdentity() || parsed.isEmpty()) {
+                continue;
+            }
+            String characterId = parsed.get().value();
+            boolean newerFile = CompanionAutonomyStore.read(server, ownerUuid, characterId).state()
+                    == CompanionAutonomy.State.NEWER;
+            boolean effective = AutonomyService.effective(server, ownerUuid, characterId);
+            boolean stopped = effective && AutonomyService.pulse(server, ownerUuid, characterId).stopHeld();
+            fields.put(CompanionAutonomyGui.SNAPSHOT_FIELD_PREFIX + i, CompanionAutonomyGui.snapshotValue(
+                    newerFile, effective, stopped,
+                    AutonomyService.order(server, ownerUuid, characterId)
+                            .map(AutonomyOrder::state).orElse(null)));
         }
     }
 
@@ -948,11 +979,32 @@ public final class Player2NpcGuiStateService {
         if (CompanionChunkLoadingGui.ACTION.equals(action)) {
             return updateChunkLoading(server, player.getUUID(), request.text());
         }
+        if (CompanionAutonomyGui.ACTION.equals(action)) {
+            return updateAutonomy(server, player.getUUID(), request.text());
+        }
         CompanionActionRegistry.Handler handler = CompanionActionRegistry.find(action);
         if (handler != null) {
             return handler.apply(server, player, request);
         }
         return GuiActionResult.rejected("unsupported_action");
+    }
+
+    private static GuiActionResult updateAutonomy(MinecraftServer server, UUID ownerUuid, String text) {
+        String result = CompanionAutonomyGui.change(text, new CompanionAutonomyGui.Store() {
+            @Override
+            public boolean stored(String characterId) {
+                return CharacterStorageOperations.listStoredCharacters(server, ownerUuid).stream()
+                        .anyMatch(row -> row.exactDisplayIdentity() && characterId.equals(row.characterId()));
+            }
+
+            @Override
+            public AutonomyService.UpdateResult write(String characterId, boolean value) {
+                return AutonomyService.setOwn(server, ownerUuid, characterId, value);
+            }
+        });
+        // The client tells its switch's answer apart from other answers by this field.
+        return new GuiActionResult(CompanionAutonomyGui.OK.equals(result), result,
+                Map.of(CompanionAutonomyGui.ANSWER_FIELD, CompanionAutonomyGui.answerText(text)));
     }
 
     private static GuiActionResult updateChunkLoading(MinecraftServer server, UUID ownerUuid, String text) {

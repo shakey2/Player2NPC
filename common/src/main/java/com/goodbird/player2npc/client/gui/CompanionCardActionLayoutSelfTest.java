@@ -17,6 +17,17 @@ public final class CompanionCardActionLayoutSelfTest {
         extraActionWidthContract(260);
         extraActionWidthContract(352);
         extraActionWidthContract(460);
+        // Card widths of the supported screens; the narrowest one shows only 140 pixels of its card.
+        autonomyRowContract(220, 140, 90);
+        autonomyRowContract(220, 220, 166);
+        autonomyRowContract(247, 247, 193);
+        autonomyRowContract(276, 276, 222);
+        autonomyRowContract(436, 436, 382);
+        autonomyRowContract(464, 464, 410);
+        for (int width : new int[] {247, 276, 436, 464}) {
+            widthContract(width);
+            extraActionWidthContract(width);
+        }
         translatedAndClippedContract();
         minimumWidthContract();
         System.out.println("CompanionCardActionLayoutSelfTest: all checks passed");
@@ -122,6 +133,42 @@ public final class CompanionCardActionLayoutSelfTest {
         narrationOrder.addAll(layout.actionButtonsInVisualOrder());
         check(strictlyLeftToRight(narrationOrder),
                 "bug action is narrated before the right toolbar at width " + width);
+    }
+
+    private static void autonomyRowContract(int width, int visibleWidth, int labelRoom) {
+        String where = " at width " + width + ", visible " + visibleWidth;
+        CompanionCardActionLayout.Layout layout =
+                CompanionCardActionLayout.compute(11, 17, width, visibleWidth, false);
+        UiLayoutRect label = layout.autonomyLabelBounds();
+        UiLayoutRect toggle = layout.autonomySwitchBounds();
+        UiLayoutRect visible = new UiLayoutRect(11, 17, visibleWidth, CompanionCardActionLayout.CARD_HEIGHT);
+        check(layout.cardBounds().height() == 100, "the card has room for the autonomy row" + where);
+        check(contains(layout.cardBounds(), label) && contains(layout.cardBounds(), toggle),
+                "label and switch stay inside the card" + where);
+        check(contains(visible, label) && contains(visible, toggle), "label and switch are visible" + where);
+        check(toggle.width() == 38 && toggle.height() == 18 && toggle.y() == 17 + 78,
+                "the switch is 38 by 18 below the card body" + where);
+        check(toggle.x() == 11 + Math.min(width - 44, visibleWidth - 40), "switch position" + where);
+        check(label.x() == 11 + 6 && label.y() == 17 + 83 && label.height() == 9, "label position" + where);
+        check(label.right() + 4 == toggle.x() && label.width() == labelRoom,
+                "the label ends before the switch and has its room" + where);
+
+        List<UiLayoutRect> others = new ArrayList<>(layout.actionButtonsInVisualOrder());
+        others.addAll(layout.stateButtonsInVisualOrder());
+        others.add(layout.headBounds());
+        others.add(layout.textBounds());
+        others.add(layout.vitalsBounds());
+        others.add(layout.resultBounds());
+        for (UiLayoutRect other : others) {
+            check(!intersects(label, other) && !intersects(toggle, other), "the autonomy row overlaps nothing" + where);
+        }
+        // The rest of the card is where it was when the card was 78 high.
+        check(layout.vitalsBounds().bottom() == 17 + 76 && layout.resultBounds().y() == 17 + 78 - 23,
+                "vitals and result lane have not moved" + where);
+        check(layout.actionButtonsInVisualOrder().get(0).y() == 17 + 6
+                        && layout.stateButtonsInVisualOrder().get(0).y() == 17 + 28
+                        && layout.headBounds().y() == 17 + 6 && layout.textBounds().y() == 17 + 5,
+                "head, text and buttons have not moved" + where);
     }
 
     private static void translatedAndClippedContract() {

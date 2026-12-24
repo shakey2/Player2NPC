@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+import com.player2.playerengine.autonomy.AutonomyService;
 import com.player2.playerengine.state.CompanionCharacterId;
 import com.player2.playerengine.state.CompanionDefaultStateServiceRegistry;
 import net.minecraft.server.MinecraftServer;
@@ -349,6 +350,7 @@ public final class CharacterStorageOperations {
             CompanionExperienceRegistry.finishCharacterDelete(
                     server, ownerUuid, characterId.value());
             CompanionChunkAccess.deleted(server, ownerUuid, characterId.value());
+            AutonomyService.forget(server, ownerUuid, characterId.value());
             return false;
         }
         Path behaviorFile = directory.resolve("behavior.json");
@@ -361,6 +363,7 @@ public final class CharacterStorageOperations {
         deleteContainedDirectoryRecursive(trustedWorldRoot, directory);
         // Before the experience step: the data is gone even if that fails.
         CompanionChunkAccess.deleted(server, ownerUuid, characterId.value());
+        AutonomyService.forget(server, ownerUuid, characterId.value());
         CompanionExperienceRegistry.finishCharacterDelete(server, ownerUuid, characterId.value());
         return true;
     }

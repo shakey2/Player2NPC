@@ -79,7 +79,7 @@ public final class FarmingSettingsUiSelfTest {
 
     private static void catalogAndSchemaContract() {
         GuiSettingsCatalog.validateCatalog();
-        check(GuiSettingsCatalog.all().size() == 128, "catalog total is 128");
+        check(GuiSettingsCatalog.all().size() == 129, "catalog total is 129");
         long playerEngineCount = GuiSettingsCatalog.all().stream()
                 .filter(definition -> definition.source() == GuiSettingSource.PLAYER_ENGINE)
                 .count();
@@ -89,8 +89,8 @@ public final class FarmingSettingsUiSelfTest {
         long ownerCount = GuiSettingsCatalog.all().stream()
                 .filter(definition -> definition.source() == GuiSettingSource.OWNER_USER)
                 .count();
-        check(playerEngineCount == 73 && serverCount == 50 && ownerCount == 5,
-                "source counts are 73/50/5");
+        check(playerEngineCount == 73 && serverCount == 50 && ownerCount == 6,
+                "source counts are 73/50/6");
         check(GuiSettingsCatalog.find(GuiSettingSource.PLAYER_ENGINE, "replantCrops").isEmpty(),
                 "replant row is absent");
         check(GuiSettingsCatalog.all().stream().noneMatch(definition ->

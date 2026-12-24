@@ -3,8 +3,14 @@ package com.goodbird.player2npc.companion.gui.settings;
 import com.goodbird.player2npc.companion.OwnerUserSettingsStorage;
 import com.goodbird.player2npc.companion.gui.GuiActionResult;
 import com.player2.playerengine.player2api.routing.ModelSuggestionStore;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import com.player2.playerengine.autonomy.AutonomyService;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +29,7 @@ final class OwnerUserGuiSettings {
     private static final String SURGE_ROUTING = OwnerUserSettingsStorage.KEY_SURGE_ROUTING;
     private static final String MODEL_ROUTING = OwnerUserSettingsStorage.KEY_MODEL_ROUTING;
     private static final String COMMAND_DECISIONS = OwnerUserSettingsStorage.KEY_COMMAND_DECISIONS;
+    private static final String AUTONOMOUS_MODE = OwnerUserSettingsStorage.KEY_AUTONOMOUS_MODE_OVERRIDE;
 
     static final List<GuiSettingDefinition> ALL = List.of(
             enumerated(COMMAND_LANGUAGE, AI_MEMORY, GuiSettingSections.COMMAND_INPUT, NEXT_TASK,
@@ -35,16 +42,24 @@ final class OwnerUserGuiSettings {
             enumerated(COMMAND_DECISIONS, AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT,
                     GuiSettingEffect.LIVE, "follow_server", "off"),
             GuiSettingDefinition.bool(SOURCE, MODEL_ROUTING, "profiles_models",
-                    GuiSettingSections.MODEL_SUGGESTIONS, GuiSettingEffect.LIVE));
+                    GuiSettingSections.MODEL_SUGGESTIONS, GuiSettingEffect.LIVE),
+            GuiSettingDefinition.bool(SOURCE, AUTONOMOUS_MODE, "behavior",
+                    GuiSettingSections.GENERAL_LIMITS, GuiSettingEffect.LIVE));
 
     private OwnerUserGuiSettings() {
     }
 
     static SnapshotResult snapshot(MinecraftServer server, UUID ownerUuid) {
-        return snapshot(OwnerUserSettingsStorage.fileFor(server, ownerUuid));
+        return snapshot(OwnerUserSettingsStorage.fileFor(server, ownerUuid), AutonomyService.worldStart(server));
     }
 
+    /** As below, for a world whose starting value for autonomous mode is off. */
     static SnapshotResult snapshot(Path path) {
+        return snapshot(path, false);
+    }
+
+    /** @param autonomyStart the world's starting value for autonomous mode */
+    static SnapshotResult snapshot(Path path, boolean autonomyStart) {
         OwnerUserSettingsStorage.LoadResult loaded = OwnerUserSettingsStorage.loadResult(path);
         OwnerUserSettingsStorage.Snapshot snapshot = loaded.snapshot();
         LinkedHashMap<String, String> values = new LinkedHashMap<>();
@@ -54,6 +69,8 @@ final class OwnerUserGuiSettings {
         values.put(SURGE_ROUTING, String.valueOf(routing.surgeRouting()));
         values.put(MODEL_ROUTING, String.valueOf(routing.modelRouting()));
         values.put(COMMAND_DECISIONS, OwnerUserSettingsStorage.loadCommandDecisions(path));
+        // A damaged file reads as off.
+        values.put(AUTONOMOUS_MODE, String.valueOf(Boolean.TRUE.equals(appliedAutonomy(path, autonomyStart))));
         return new SnapshotResult(
                 Map.copyOf(values),
                 loaded.loadFailed(),
@@ -74,8 +91,26 @@ final class OwnerUserGuiSettings {
             UUID actorUuid,
             String configKey,
             String rawValue) {
-        return update(OwnerUserSettingsStorage.fileFor(server, ownerUuid), ownerUuid, actorUuid,
-                configKey, rawValue);
+        Path path = OwnerUserSettingsStorage.fileFor(server, ownerUuid);
+        boolean autonomyStart = AutonomyService.worldStart(server);
+        // The value that already applies writes nothing, so it must not end stops and orders either.
+        boolean flip = AUTONOMOUS_MODE.equals(configKey)
+                && !String.valueOf(appliedAutonomy(path, autonomyStart)).equals(rawValue);
+        GuiActionResult result = update(path, ownerUuid, actorUuid, configKey, rawValue, autonomyStart);
+        if (flip && result.success()) {
+            AutonomyService.ownerChanged(server, ownerUuid);
+        }
+        return result;
+    }
+
+    /** As below, for a world whose starting value for autonomous mode is off. */
+    static GuiActionResult update(
+            Path path,
+            UUID ownerUuid,
+            UUID actorUuid,
+            String configKey,
+            String rawValue) {
+        return update(path, ownerUuid, actorUuid, configKey, rawValue, false);
     }
 
     static GuiActionResult update(
@@ -83,7 +118,8 @@ final class OwnerUserGuiSettings {
             UUID ownerUuid,
             UUID actorUuid,
             String configKey,
-            String rawValue) {
+            String rawValue,
+            boolean autonomyStart) {
         if (!canEdit(ownerUuid, actorUuid)) {
             return GuiActionResult.rejected("owner_required");
         }
@@ -108,6 +144,16 @@ final class OwnerUserGuiSettings {
             }
             return savePlainKey(path, configKey, new JsonPrimitive(rawValue));
         }
+        if (AUTONOMOUS_MODE.equals(configKey)) {
+            if (!"true".equals(rawValue) && !"false".equals(rawValue)) {
+                return GuiActionResult.rejected("invalid_value");
+            }
+            boolean value = Boolean.parseBoolean(rawValue);
+            if (Boolean.valueOf(value).equals(appliedAutonomy(path, autonomyStart))) {
+                return GuiActionResult.ok();
+            }
+            return savePlainKey(path, configKey, new JsonPrimitive(value));
+        }
         if (!COMMAND_LANGUAGE.equals(configKey)) {
             return GuiActionResult.rejected("unsupported_action");
         }
@@ -124,6 +170,27 @@ final class OwnerUserGuiSettings {
         } catch (IOException error) {
             return GuiActionResult.rejected(
                     "invalid_value".equals(error.getMessage()) ? "invalid_value" : "save_failed");
+        }
+    }
+
+    /**
+     * The override that applies: the saved one, or the world's starting value while none was saved. Null when the
+     * file is damaged or the saved value is not a boolean; any change is then written.
+     */
+    private static Boolean appliedAutonomy(Path path, boolean autonomyStart) {
+        if (Files.notExists(path)) {
+            return autonomyStart;
+        }
+        try {
+            JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8))
+                    .getAsJsonObject();
+            JsonElement saved = root.get(AUTONOMOUS_MODE);
+            if (saved == null) {
+                return autonomyStart;
+            }
+            return saved.isJsonPrimitive() && saved.getAsJsonPrimitive().isBoolean() ? saved.getAsBoolean() : null;
+        } catch (IOException | RuntimeException damaged) {
+            return null;
         }
     }
 
