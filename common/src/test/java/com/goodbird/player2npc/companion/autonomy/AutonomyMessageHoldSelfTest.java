@@ -37,6 +37,7 @@ public final class AutonomyMessageHoldSelfTest {
         root = Files.createTempDirectory("player2npc-message-hold-");
         try {
             holdBeforeAnyCompanionExists();
+            guidePortHoldsWithoutPlayerList();
             sameValueTwiceChangesNothing();
             holdIsForThatPlayerOnly();
             logoutClearsTheHold();
@@ -58,6 +59,23 @@ public final class AutonomyMessageHoldSelfTest {
         expect(AutonomyService.setupHeld(server, OWNER), true, "hold set before any companion");
         AutonomyMessageHold.setHeld(server, OWNER, false);
         expect(AutonomyService.setupHeld(server, OWNER), false, "hold released");
+    }
+
+    /** Exercise the real guide port while no player list exists (join and disconnect boundary). */
+    private static void guidePortHoldsWithoutPlayerList() throws Exception {
+        TestServer server = server();
+        Class<?> type = Class.forName("com.goodbird.player2npc.companion.onboarding.OnboardingService$ServerPort");
+        var constructor = type.getDeclaredConstructor(MinecraftServer.class);
+        constructor.setAccessible(true);
+        Object port = constructor.newInstance(server);
+        var setHeld = type.getDeclaredMethod("setHeld", UUID.class, boolean.class);
+        setHeld.setAccessible(true);
+        setHeld.invoke(port, OWNER, true);
+        expect(AutonomyService.setupHeld(server, OWNER), true, "guide holds before player-list registration");
+        expect(AutonomyService.setupHeld(server, OTHER), false, "guide leaves another owner alone");
+        setHeld.invoke(port, OWNER, false);
+        expect(AutonomyService.setupHeld(server, OWNER), false, "guide releases without a registered player");
+        AutonomyService.serverStopped(server);
     }
 
     private static void sameValueTwiceChangesNothing() throws Exception {

@@ -11,6 +11,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -22,7 +23,9 @@ import net.minecraft.util.FormattedCharSequence;
 
 /** One object for all five pages, including Details/link-prompt returns and resizes. */
 public final class OnboardingScreen extends Screen implements OnboardingPages.Context {
-    private record TextLine(int y, FormattedCharSequence text) { }
+    private record TextLine(int y, FormattedCharSequence text, int color, int indent, boolean bullet) { }
+    private record Header(List<FormattedCharSequence> titleLines, List<FormattedCharSequence> pageLines,
+                          int pageWidth, boolean enlarged, boolean stackedPage, float scale, int height) { }
     private record FixedLine(int x, int y, FormattedCharSequence text) { }
     private record Control(String id, AbstractWidget widget, int top, int height, boolean inColumn) { }
     private final OnboardingClient owner;
@@ -37,6 +40,7 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
     private OnboardingNavigation.Focus rebuildingFocus;
     private int builtPage;
     private OnboardingLayout layout;
+    private Header header;
     private int contentHeight;
     private boolean building;
     private boolean subscribed;
@@ -63,6 +67,7 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
             boolean firstNarration = narration == null;
             lines.clear(); controls.clear(); fixedLines.clear();
             int columnWidth = OnboardingLayout.at(width, height, 0).columnWidth();
+            header = measureHeader(columnWidth, flow().page());
             int buttonWidth = Math.min(110, (columnWidth - 8) / 2);
             boolean saving = flow().page() == 4 && data.saving();
             Component waiting = Component.translatable(OnboardingPages.UI + "state.loading");
@@ -72,16 +77,26 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
             int rejectButtonHeight = buttonHeight(OnboardingPages.text("data.reject_all"), columnWidth);
             int rejectHeight = flow().page() == 4 ? rejectButtonHeight + 4 + (saving ? reasonHeight(waiting, columnWidth) : 0) : 0;
             layout = OnboardingLayout.at(width, height, rejectHeight,
-                    Math.max(reasonHeight(backReason, buttonWidth), reasonHeight(nextReason, buttonWidth)));
+                    Math.max(reasonHeight(backReason, buttonWidth), reasonHeight(nextReason, buttonWidth)), header.height());
             contentHeight = 0;
             OnboardingPages.Column column = new OnboardingPages.Column() {
                 @Override public void text(Component text) { addText(text); }
+                @Override public void heading(Component text) { addText(text.copy().withStyle(ChatFormatting.BOLD), Player2NpcUiTheme.TEXT, 0, false, 5); }
+                @Override public void intro(Component text) { addText(text, Player2NpcUiTheme.TEXT, 0, false, 5); }
+                @Override public void bullet(Component text) { addText(text, Player2NpcUiTheme.TEXT_MUTED, 8, true, 2); }
+                @Override public void warning(Component text) { addText(text, Player2NpcUiTheme.WARN, 0, false, 5); }
+                @Override public void assurance(Component text) { addText(text, Player2NpcUiTheme.TEXT, 0, false, 5); }
+                @Override public void status(Component text, boolean connected, boolean checking) {
+                    addText(text, connected ? Player2NpcUiTheme.GOOD : checking ? Player2NpcUiTheme.TEXT_MUTED
+                            : Player2NpcUiTheme.WARN, 0, false, 5);
+                }
+                @Override public void gap(int pixels) { contentHeight += Math.max(0, pixels); }
                 @Override public void button(String id, Component title, boolean active, Runnable action) {
                     int h = buttonHeight(title, layout.columnWidth() - 6);
                     addControl(id, new WrappedButton(0, 0, layout.columnWidth() - 6, h, title, true, action), active, h);
                 }
                 @Override public void toggle(String id, Component title, boolean on, boolean active, Component unknown, Runnable action) {
-                    addText(title);
+                    heading(title);
                     var toggle = new Player2NpcToggleWidget(0, 0, 42, 20, title, on, action);
                     if (unknown != null) toggle.withNarratedState(unknown);
                     addControl(id, toggle, active, 20);
@@ -90,6 +105,7 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
             narration = new OnboardingNarration(flow().page(), column);
             OnboardingPages.build(this, narration);
             // At small GUI sizes the hint belongs in the column, never between clipped footer buttons.
+            narration.gap(8);
             narration.text(OnboardingPages.text("escape_hint"));
             if (flow().page() == 4) {
                 var reject = new WrappedButton(layout.columnX(), layout.rejectY(), layout.columnWidth(),
@@ -133,6 +149,27 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
     private int reasonHeight(Component reason, int width) {
         return reason == null ? 0 : font.split(reason, Math.max(1, width - 6)).size() * 10 + 4;
     }
+    private Header measureHeader(int columnWidth, int pageNumber) {
+        Component title = OnboardingPages.text(OnboardingPages.title(pageNumber)).copy().withStyle(ChatFormatting.BOLD);
+        Component page = OnboardingPages.text("page", pageNumber, 5);
+        int pageWidth = Math.min(columnWidth / 2, font.width(page));
+        int titleWidth = Math.max(1, columnWidth - pageWidth - 8);
+        double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
+        float scale = guiScale < 1.0 ? 1.0F : (float) ((guiScale + 1.0) / guiScale);
+        List<FormattedCharSequence> enlarged = font.split(title, Math.max(1, Math.round(titleWidth / scale)));
+        List<FormattedCharSequence> pageLines = font.split(page, Math.max(1, pageWidth));
+        if (scale > 1.0F && enlarged.size() == 1 && pageLines.size() <= 2) {
+            return new Header(enlarged, pageLines, pageWidth, true, false, scale, 24);
+        }
+        List<FormattedCharSequence> normal = font.split(title, titleWidth);
+        if (normal.size() <= 2 && pageLines.size() <= 2) {
+            return new Header(normal, pageLines, pageWidth, false, false, 1.0F, 24);
+        }
+        List<FormattedCharSequence> fullTitle = font.split(title, columnWidth);
+        List<FormattedCharSequence> fullPage = font.split(page, columnWidth);
+        int height = OnboardingLayout.stackedHeaderHeight(fullTitle.size(), fullPage.size());
+        return new Header(fullTitle, fullPage, columnWidth, false, true, 1.0F, height);
+    }
     private void fixedReason(String id, Component reason, int x, int y, int width) {
         narration.describe(id, reason);
         for (var line : font.split(reason, Math.max(1, width - 6))) {
@@ -151,11 +188,17 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
         if (reason != null) fixedReason(id, reason, x, layout.footerY() + 22, width);
     }
     private void addText(Component text) {
-        for (var line : font.split(text, layout.columnWidth() - 6)) {
-            lines.add(new TextLine(contentHeight, line));
+        addText(text, Player2NpcUiTheme.TEXT_MUTED, 0, false, 5);
+    }
+    static boolean bulletMarkerForLine(boolean bullet, int lineIndex) { return bullet && lineIndex == 0; }
+    private void addText(Component text, int color, int indent, boolean bullet, int gapAfter) {
+        int available = layout.textWidth(indent);
+        int lineIndex = 0;
+        for (var line : font.split(text, available)) {
+            lines.add(new TextLine(contentHeight, line, color, indent, bulletMarkerForLine(bullet, lineIndex++)));
             contentHeight += 10;
         }
-        contentHeight += 5;
+        contentHeight += gapAfter;
     }
     private void addControl(String id, AbstractWidget widget, boolean active, int height) {
         widget.active = active;
@@ -281,18 +324,30 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
     @Override public boolean isPauseScreen() { return false; }
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         UiRenderCompat.fillWindow(graphics, width, height, layout.x(), layout.y(), layout.width(), layout.height());
-        Component page = OnboardingPages.text("page", flow().page(), 5);
-        int pageWidth = Math.min(layout.columnWidth() / 2, font.width(page));
-        var heading = font.split(OnboardingPages.text(OnboardingPages.title(flow().page())), layout.columnWidth() - pageWidth - 8);
-        for (int i = 0; i < Math.min(2, heading.size()); i++) graphics.drawString(font, heading.get(i), layout.columnX(), layout.y() + 3 + i * 10, Player2NpcUiTheme.TEXT);
-        var pages = font.split(page, pageWidth);
-        for (int i = 0; i < Math.min(2, pages.size()); i++) graphics.drawString(font, pages.get(i), layout.columnX() + layout.columnWidth() - pageWidth,
-                layout.y() + 3 + i * 10, Player2NpcUiTheme.TEXT_MUTED);
+        if (header.enlarged()) {
+            graphics.pose().pushPose();
+            graphics.pose().translate((float) layout.columnX(), (float) (layout.y() + 3), 0.0F);
+            graphics.pose().scale(header.scale(), header.scale(), 1.0F);
+            graphics.drawString(font, header.titleLines().get(0), 0, 0, Player2NpcUiTheme.TEXT, false);
+            graphics.pose().popPose();
+        } else {
+            for (int i = 0; i < header.titleLines().size(); i++) {
+                graphics.drawString(font, header.titleLines().get(i), layout.columnX(), layout.y() + 3 + i * 10, Player2NpcUiTheme.TEXT);
+            }
+        }
+        int pageY = layout.y() + 3 + (header.stackedPage() ? header.titleLines().size() * 10 : 0);
+        for (int i = 0; i < header.pageLines().size(); i++) {
+            graphics.drawString(font, header.pageLines().get(i), layout.columnX() + layout.columnWidth() - header.pageWidth(),
+                    pageY + i * 10, Player2NpcUiTheme.TEXT_MUTED);
+        }
         graphics.enableScissor(layout.columnX(), layout.columnY(), layout.columnX() + layout.columnWidth(), layout.columnY() + layout.columnHeight());
         for (TextLine line : lines) {
             int y = layout.columnY() + line.y() - scroll();
             if (y + 10 > layout.columnY() && y < layout.columnY() + layout.columnHeight()) {
-                graphics.drawString(font, line.text(), layout.columnX(), y, Player2NpcUiTheme.TEXT_MUTED);
+                if (line.bullet()) {
+                    graphics.drawString(font, "•", layout.columnX() + line.indent() - 7, y, line.color(), false);
+                }
+                graphics.drawString(font, line.text(), layout.columnX() + line.indent(), y, line.color());
             }
         }
         graphics.disableScissor();

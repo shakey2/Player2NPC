@@ -67,8 +67,15 @@ public final class OnboardingDataChoicesSelfTest {
                 "the four visible categories in the tab's order, without the hidden one");
         for (TelemetryGuideChoices.Row row : rows) {
             String name = row.category().name().toLowerCase(java.util.Locale.ROOT);
-            check(key(row.title()).equals(TAB + "category." + name + ".title") && key(row.text()).equals(GUIDE + name),
-                    "title and short text of " + name);
+            check(key(row.title()).equals(TAB + "category." + name + ".title")
+                            && key(row.text()).equals(GUIDE + name + "_summary"),
+                    "title and short summary of " + name);
+            check((row.warning() != null) == (row.category() == TelemetryCategory.DIAGNOSTICS)
+                            && (row.warning() == null || key(row.warning()).equals(GUIDE + "diagnostics_warning")),
+                    "only diagnostics carries the personal-text warning");
+            check((row.assurance() != null) == (row.category() != TelemetryCategory.DIAGNOSTICS)
+                            && (row.assurance() == null || key(row.assurance()).equals(GUIDE + name + "_assurance")),
+                    "the three other categories carry separate assurances");
             check(row.on() == (row.category() == TelemetryCategory.LANGUAGE), "switch state of " + name);
             check(row.active() && row.detailsActive() && row.reason() == null, "usable row " + name);
             check((row.note() != null) == (row.category() == TelemetryCategory.AI_USAGE), "new-choice note " + name);

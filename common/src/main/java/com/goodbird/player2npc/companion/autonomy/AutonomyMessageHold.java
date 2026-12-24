@@ -21,7 +21,7 @@ public final class AutonomyMessageHold {
     }
 
     /** The same as {@link #setHeld(ServerPlayer, boolean)}, with the server and owner given directly. */
-    static void setHeld(MinecraftServer server, UUID owner, boolean held) {
+    public static void setHeld(MinecraftServer server, UUID owner, boolean held) {
         AutonomyService.setSetupHold(server, owner, held);
     }
 }

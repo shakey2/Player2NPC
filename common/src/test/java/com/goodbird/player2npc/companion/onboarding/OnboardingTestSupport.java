@@ -64,6 +64,10 @@ final class OnboardingTestSupport {
         boolean saveFails;
         boolean snapshotFails;
         boolean autonomous;
+        Error releaseFailure;
+        Error autonomousFailure;
+        Error lineFailure;
+        Error warningFailure;
         String checkedBy = OnboardingFields.CHECKED_BY_CLIENT;
 
         Server() throws IOException {
@@ -161,11 +165,18 @@ final class OnboardingTestSupport {
             events.add("snapshot " + fields(player).get(OnboardingFields.DUE) + " " + player);
         }
 
-        @Override public void setHeld(UUID player, boolean held) { events.add("held " + held + " " + player); }
+        @Override public void setHeld(UUID player, boolean held) {
+            events.add("held " + held + " " + player);
+            if (!held && releaseFailure != null) throw releaseFailure;
+        }
 
-        @Override public boolean autonomousModeOn(UUID player) { return autonomous; }
+        @Override public boolean autonomousModeOn(UUID player) {
+            if (autonomousFailure != null) throw autonomousFailure;
+            return autonomous;
+        }
 
         @Override public void sendLine(UUID player, OnboardingService.ChatLine line) {
+            if (lineFailure != null) throw lineFailure;
             events.add("line " + line + " " + player);
         }
 
@@ -197,7 +208,10 @@ final class OnboardingTestSupport {
             };
         }
 
-        @Override public void warn(String message, Throwable cause) { warnings.add(message); }
+        @Override public void warn(String message, Throwable cause) {
+            if (warningFailure != null) throw warningFailure;
+            warnings.add(message);
+        }
 
         @Override public void close() throws IOException { delete(root); }
     }

@@ -558,6 +558,8 @@ public final class FirstGuideProtectionSelfTest {
             for (int tick = 0; tick < 1_200; tick++) {
                 OnboardingService.serverPost(scene.server);
             }
+            check(!com.player2.playerengine.autonomy.AutonomyService.setupHeld(scene.server, A),
+                    "the no-show timeout releases the real hold without a platform lookup");
             equal("ok", scene.send(OnboardingFields.OPENED, "1"), "opened");
             equal(VANILLA, scene.effects(scene.a), "A");
             equal(text(4, false, true), Files.readString(scene.file()), "the mark is saved all the same");
@@ -860,10 +862,13 @@ public final class FirstGuideProtectionSelfTest {
         }
 
         void join() {
-            OnboardingService.onJoin(a);
+            OnboardingService.onJoin(a, new OnboardingService.ServerPort(server) {
+                @Override public boolean autonomousModeOn(UUID id) { return false; }
+                @Override public void sendSnapshot(UUID id) { }
+            });
         }
 
-        /** From page 4 on nothing holds the autonomy messages, whose chat line would need a mod loader. */
+        /** Resume on page 4; game-side settings and snapshot transport are isolated by join(). */
         void joinAtPage4() throws IOException {
             Files.createDirectories(file().getParent());
             Files.writeString(file(), text(4, false, false));

@@ -42,6 +42,7 @@ public final class OnboardingAutonomySelfTest {
     public static void main(String[] args) throws Exception {
         com.goodbird.player2npc.client.gui.onboarding.OnboardingAutonomyPageSelfTest.runAll();
         hold();
+        releaseFailures();
         warningBeforePage4();
         lines();
         order();
@@ -64,6 +65,30 @@ public final class OnboardingAutonomySelfTest {
         equal(lines, server.of(player, "line"), "chat lines");
     }
 
+    private static void releaseFailures() {
+        for (String failure : List.of("settings", "chat", "diagnostic", "release")) {
+            run("timeout survives failed " + failure, server -> {
+                server.stored(A, 4, false, true);
+                server.join(A);
+                server.join(B);
+                if (failure.equals("release")) {
+                    server.releaseFailure = new AssertionError("companion callback unavailable");
+                    server.autonomous = false;
+                } else if (failure.equals("chat")) server.lineFailure = new AssertionError("chat unavailable");
+                else server.autonomousFailure = new AssertionError("platform unavailable");
+                if (failure.equals("diagnostic")) server.warningFailure = new AssertionError("logger unavailable");
+                server.ticks(1_200);
+                expect(server, A, SET_AND_RELEASED, NONE);
+                expect(server, B, SET_AND_RELEASED, NONE);
+                server.ticks(1);
+                server.opened(A);
+                server.closed(A);
+                equal(List.of("held true", "held false", "held true", "held false"), server.of(A, "held"),
+                        "a late opening can hold and release again after the failed warning");
+            });
+        }
+    }
+
     private static void hold() {
         run("join without a record", server -> {
             server.join(A);
@@ -76,7 +101,7 @@ public final class OnboardingAutonomySelfTest {
             run("join with stored page " + page, server -> {
                 server.stored(A, stored, false, true);
                 server.join(A);
-                expect(server, A, stored <= 3 ? SET : NONE, NONE);
+                expect(server, A, SET, NONE);
             });
         }
         run("join when finished", server -> {
@@ -97,7 +122,7 @@ public final class OnboardingAutonomySelfTest {
             server.opened(A);
             server.saveFails = true;
             server.page(A, 4);
-            expect(server, A, SET_AND_RELEASED, NONE);
+            expect(server, A, SET, NONE);
         });
         run("open without a limit", server -> {
             server.join(A);
@@ -121,11 +146,13 @@ public final class OnboardingAutonomySelfTest {
             server.join(A);
             server.ticks(1_200);
             server.opened(A);
+            expect(server, A, List.of("held true", "held false", "held true"), NO_GUIDE);
             server.page(A, 2);
             server.closed(A);
-            expect(server, A, SET_AND_RELEASED, NO_GUIDE);
+            expect(server, A, List.of("held true", "held false", "held true", "held false"),
+                    List.of("line NO_GUIDE", "line EARLY_CLOSE"));
         });
-        for (int page = 1; page <= 3; page++) {
+        for (int page = 1; page <= 5; page++) {
             int stored = page;
             run("the screen throws while opening on page " + page, server -> {
                 server.stored(A, stored, false, true);
@@ -133,6 +160,67 @@ public final class OnboardingAutonomySelfTest {
                 server.closed(A);
                 expect(server, A, SET_AND_RELEASED, NO_GUIDE);
                 server.ticks(1_200);
+                expect(server, A, SET_AND_RELEASED, NO_GUIDE);
+            });
+        }
+        for (int page : new int[] {4, 5}) {
+            int stored = page;
+            run("late-page hold until close " + page, server -> {
+                server.stored(A, stored, false, true);
+                server.join(A);
+                server.opened(A);
+                server.ticks(5_000);
+                expect(server, A, SET, NONE);
+                server.closed(A);
+                server.closed(A);
+                expect(server, A, SET_AND_RELEASED, NONE);
+            });
+            run("late-page disconnect " + page, server -> {
+                server.stored(A, stored, false, true);
+                server.join(A);
+                server.opened(A);
+                server.sessions.quit(A);
+                expect(server, A, SET_AND_RELEASED, NONE);
+            });
+            run("late-page server stop " + page, server -> {
+                server.stored(A, stored, false, true);
+                server.join(A);
+                server.opened(A);
+                server.sessions.clear();
+                expect(server, A, SET_AND_RELEASED, NONE);
+            });
+        }
+        run("Finish releases only after a successful save", server -> {
+            server.stored(A, 5, false, true);
+            server.join(A);
+            server.opened(A);
+            server.saveFails = true;
+            equal("save_failed", server.send(A, OnboardingFields.FINISH, 5).reasonCode(), "failed Finish");
+            expect(server, A, SET, NONE);
+            server.saveFails = false;
+            server.ok(A, OnboardingFields.FINISH, 5);
+            server.ok(A, OnboardingFields.FINISH, 5);
+            server.closed(A);
+            server.opened(A);
+            expect(server, A, SET_AND_RELEASED, NONE);
+        });
+        for (int page = 1; page <= 5; page++) {
+            int stored = page;
+            run("explicit close cannot be reopened by a delayed notification " + page, server -> {
+                server.stored(A, stored, false, true);
+                server.join(A);
+                server.opened(A);
+                server.closed(A);
+                server.opened(A);
+                server.ticks(5_000);
+                expect(server, A, SET_AND_RELEASED, stored <= 3 ? EARLY_CLOSE : NONE);
+            });
+            run("failed opening cannot be reopened by a delayed notification " + page, server -> {
+                server.stored(A, stored, false, true);
+                server.join(A);
+                server.closed(A);
+                server.opened(A);
+                server.ticks(5_000);
                 expect(server, A, SET_AND_RELEASED, NO_GUIDE);
             });
         }
@@ -161,7 +249,7 @@ public final class OnboardingAutonomySelfTest {
             server.page(A, 3, 4);
             server.events.clear();
             server.rejoin(A);
-            expect(server, A, NONE, NONE);
+            expect(server, A, List.of("held false", "held true"), NONE);
         });
         run("a join whose last quit was missed", server -> {
             server.join(A);
@@ -212,7 +300,7 @@ public final class OnboardingAutonomySelfTest {
             server.join(A);
             server.opened(A);
             server.page(A, 2, 3, 4);
-            expect(server, A, SET_AND_RELEASED, NONE);
+            expect(server, A, SET, NONE);
             server.closed(A);
             expect(server, A, SET_AND_RELEASED, NONE);
         });

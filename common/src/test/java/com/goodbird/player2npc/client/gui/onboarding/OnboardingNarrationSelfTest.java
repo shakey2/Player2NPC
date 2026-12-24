@@ -22,8 +22,8 @@ final class OnboardingNarrationSelfTest {
             var narration = build(context);
             require(narration.message(), "title", OnboardingPages.title(page), "page");
             require(narration.message(), switch (page) {
-                case 1 -> "connect.app_help"; case 2 -> "routing.description";
-                case 3 -> "companions.autonomous_warning"; case 4 -> "data.shared"; default -> "help.contact";
+                case 1 -> "connect.app_download"; case 2 -> "routing.intro";
+                case 3 -> "companions.joules_warning"; case 4 -> "data.upload_account"; default -> "help.discord_contact";
             });
             context.flow.accept(Map.of(OnboardingFields.DUE, "true", OnboardingFields.PAGE_SAVED, "false"));
             require(build(context).message(), "page_not_saved");
@@ -37,8 +37,22 @@ final class OnboardingNarrationSelfTest {
             require(build(context).message(), context.probe.status());
         }
         context = context(3);
+        context.controls.accept(Player2NpcTab.BEHAVIOR, Map.of("dedicatedServer", "false"));
         var narration = build(context);
-        require(narration.explanation(OnboardingControls.AUTONOMY.action()), "companions.autonomous_help", "companions.autonomous_warning");
+        require(narration.message(), "locked.unavailable");
+        require(narration.explanation(OnboardingControls.CALL_BY_NAME.action()), "companions.shared_scope_heading", "companions.call_by_name");
+        require(narration.explanation(OnboardingControls.CHUNKS.action()), "companions.shared_scope_heading", "companions.chunks_help");
+        require(narration.explanation(OnboardingControls.AUTONOMY.action()), "companions.autonomy_scope",
+                "companions.autonomous_scope_help", "companions.joules_warning", "companions.joules_label");
+        for (String route : new String[]{"client", "server"}) {
+            for (String dedicatedServer : new String[]{"false", "true"}) {
+                context = context(3); context.probe.show(route);
+                context.controls.accept(Player2NpcTab.BEHAVIOR, Map.of("dedicatedServer", dedicatedServer));
+                require(build(context).message(), "companions.shared_scope_heading");
+            }
+        }
+        context = context(3);
+        narration = build(context);
         check(keys(narration.message()).contains(OnboardingPages.UI + "state.loading"), "locked controls' reasons are in page narration");
         context.controls.accept(Player2NpcTab.BEHAVIOR, Map.of(OnboardingControls.AUTONOMY.field(), "false", "settingsLoadFailed.owner", "true"));
         require(build(context).explanation(OnboardingControls.AUTONOMY.action()), "settings_unreadable");
@@ -63,11 +77,15 @@ final class OnboardingNarrationSelfTest {
             require(narration.message(), "data.partial");
             if (!ui) require(narration.message(), "data.no_ui");
             else {
-                for (String id : new String[]{"diagnostics", "ai_usage", "language", "feature_outcomes"}) require(narration.message(), "data." + id);
-                require(narration.explanation("data.DIAGNOSTICS"), "data.diagnostics", "data.shared");
-                require(narration.explanation("data.DIAGNOSTICS.details"), "data.diagnostics", "data.shared");
+                for (String id : new String[]{"diagnostics_summary", "diagnostics_warning", "ai_usage_summary",
+                        "ai_usage_assurance", "language_summary", "language_assurance", "feature_outcomes_summary",
+                        "feature_outcomes_assurance"}) require(narration.message(), "data." + id);
+                require(narration.explanation("data.DIAGNOSTICS"), "data.diagnostics_summary", "data.diagnostics_warning", "data.upload_details");
+                require(narration.explanation("data.DIAGNOSTICS.details"), "data.diagnostics_summary", "data.diagnostics_warning", "data.upload_details");
             }
         }
+        Component pageOne = build(context(1)).message();
+        check(!pageOne.getString().contains("•"), "code-drawn bullets never enter screen-reader narration");
         for (SaveResult failure : new SaveResult[]{SaveResult.WRITE_FAILED, SaveResult.ACCOUNT_FILE_READ_FAILED, SaveResult.ACCOUNT_FILE_SAVE_FAILED}) {
             var fixture = new OnboardingPageTelemetryFixture(); fixture.result = failure;
             context = context(4); context.data = fixture.choices;
