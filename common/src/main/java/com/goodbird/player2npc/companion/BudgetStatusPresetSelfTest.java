@@ -32,7 +32,7 @@ public final class BudgetStatusPresetSelfTest {
             ModelSuggestionStore.SuggestionSnapshot snapshot = ModelSuggestionStore.reload(root.resolve("playerengine"));
             ModelSuggestionResolver.PresetSelection selection = ModelSuggestionResolver.selectPreset(
                     new SuggestionContext(null, "offline", Player2PayerMode.OWNER_PAYS_ALL, false,
-                            SuggestionContext.SERVER_DEFAULT, true, false), snapshot, "removed-server-default");
+                            SuggestionContext.SERVER_DEFAULT, true, false, true), snapshot, "removed-server-default");
             check(selection != null && "balance-a".equals(selection.usedId()), "removed server default selects replaced balance-a");
             Component line = BudgetCommands.buildEffectivePresetLine(selection, snapshot);
             // Structure checks only: the self-test JVM has no mod lang, so a translatable's getString() is just its key.
@@ -56,17 +56,32 @@ public final class BudgetStatusPresetSelfTest {
                     "budget status renders key-shaped literal preset names as literal text");
             ModelSuggestionResolver.PresetSelection translatedSelection = ModelSuggestionResolver.selectPreset(
                     new SuggestionContext(new java.util.UUID(0L, 1L), "offline", Player2PayerMode.OWNER_PAYS_ALL, false,
-                            "balance-b", true, false), snapshot, "balance-a");
+                            "balance-b", true, false, true), snapshot, "balance-a");
             check(translatedSelection != null && "balance-b".equals(translatedSelection.usedId()),
                     "identified payer's saved balance-b is used");
             check(BudgetCommands.effectivePresetLabel(translatedSelection.usedId(), snapshot).getContents()
                             instanceof net.minecraft.network.chat.contents.TranslatableContents,
                     "budget status renders nameKey preset labels as translated text");
 
+            Path routed = root.resolve("routed-user-settings.json");
+            Files.writeString(routed, "{\"modelRouting\":false,\"suggestionPreset\":\"balance-b\"}",
+                    StandardCharsets.UTF_8);
+            check("command.player2npc.budget.status.routing_off".equals(key(BudgetCommands.suggestionStatusLine(
+                            OwnerUserSettingsStorage.loadRoutingSettings(routed), translatedSelection, snapshot))),
+                    "routing off prints the off line in place of the preset line");
+            Files.writeString(routed, "{\"suggestionPreset\":\"balance-b\"}", StandardCharsets.UTF_8);
+            check("command.player2npc.budget.status.suggestions.effective".equals(key(
+                            BudgetCommands.suggestionStatusLine(OwnerUserSettingsStorage.loadRoutingSettings(routed),
+                                    translatedSelection, snapshot))),
+                    "routing on prints the preset line");
+
             Path settings = root.resolve("user-settings.json");
             Files.writeString(settings, "{ malformed", StandardCharsets.UTF_8);
             OwnerUserSettingsStorage.RoutingSettings unreadable = OwnerUserSettingsStorage.loadRoutingSettings(settings);
             check(unreadable.unreadable(), "malformed owner routing settings are marked unreadable");
+            check("command.player2npc.budget.status.routing_off".equals(key(
+                            BudgetCommands.suggestionStatusLine(unreadable, translatedSelection, snapshot))),
+                    "malformed settings report routing as off");
             check(!Files.readString(settings, StandardCharsets.UTF_8).isBlank(), "malformed settings are not rewritten");
             OwnerUserSettingsStorage.RoutingSettings missing = OwnerUserSettingsStorage.loadRoutingSettings(root.resolve("missing.json"));
             check(!missing.unreadable(), "missing owner settings file is not marked unreadable");
@@ -79,6 +94,10 @@ public final class BudgetStatusPresetSelfTest {
             }
         }
         System.out.println("BudgetStatusPresetSelfTest: all checks passed");
+    }
+
+    private static String key(Component line) {
+        return ((net.minecraft.network.chat.contents.TranslatableContents) line.getContents()).getKey();
     }
 
     private static void check(boolean condition, String message) {

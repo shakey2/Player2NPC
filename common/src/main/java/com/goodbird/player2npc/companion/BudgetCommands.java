@@ -353,11 +353,12 @@ public final class BudgetCommands {
         JoulesCache.JoulesSnapshot joules = snapOpt.orElse(null);
         SuggestionContext suggestionContext = new SuggestionContext(player.getUUID(), player.getName().getString(),
                 Player2ServerConfigHolder.get().getPayerMode(), false, requestedPreset,
-                routing.surgeRouting(), routing.unreadable());
+                routing.surgeRouting(), routing.unreadable(), routing.modelRouting());
         ModelSuggestionResolver.PresetSelection selection = ModelSuggestionResolver.selectPreset(
                 suggestionContext, presetSnapshot, Player2ServerConfigHolder.get().getDefaultSuggestionPreset());
-        if (selection != null) {
-            ctx.getSource().sendSuccess(() -> buildEffectivePresetLine(selection, presetSnapshot), false);
+        Component suggestionLine = suggestionStatusLine(routing, selection, presetSnapshot);
+        if (suggestionLine != null) {
+            ctx.getSource().sendSuccess(() -> suggestionLine, false);
         }
 
         return 1;
@@ -367,6 +368,16 @@ public final class BudgetCommands {
         return val == 0
                 ? Component.translatable("command.player2npc.budget.limit_off")
                 : Component.literal(String.valueOf(val));
+    }
+
+    /** The routing-off line, or else the preset line; null when there is neither. */
+    static Component suggestionStatusLine(OwnerUserSettingsStorage.RoutingSettings routing,
+                                          ModelSuggestionResolver.PresetSelection selection,
+                                          ModelSuggestionStore.SuggestionSnapshot snapshot) {
+        if (!routing.modelRouting()) {
+            return Component.translatable("command.player2npc.budget.status.routing_off");
+        }
+        return selection == null ? null : buildEffectivePresetLine(selection, snapshot);
     }
 
     static Component buildEffectivePresetLine(ModelSuggestionResolver.PresetSelection selection,

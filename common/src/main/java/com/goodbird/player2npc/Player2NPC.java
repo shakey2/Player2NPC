@@ -10,6 +10,9 @@ import com.goodbird.player2npc.companion.CompanionChunkAccess;
 import com.goodbird.player2npc.companion.CompanionManager;
 import com.goodbird.player2npc.companion.CompanionExperienceRegistry;
 import com.goodbird.player2npc.companion.gui.Player2NpcGuiStateService;
+import com.goodbird.player2npc.companion.onboarding.FirstGuideProtection;
+import com.goodbird.player2npc.companion.onboarding.FirstGuideProtectionState;
+import com.goodbird.player2npc.companion.onboarding.OnboardingService;
 import com.goodbird.player2npc.extension.StagingExtensions;
 import com.goodbird.player2npc.network.AutomatoneDespawnRequestPacket;
 import com.goodbird.player2npc.network.AutomatoneSpawnRequestPacket;
@@ -80,10 +83,13 @@ public class Player2NPC {
         });
 
         PlayerEvent.PLAYER_JOIN.register((ServerPlayer player) -> {
+            FirstGuideProtection.removeLeftover(player);
             if (player.getServer() != null) {
                 ServerUsernameUuidCache.recordConnectedPlayer(player.getServer(), player);
                 CompanionExperienceRegistry.ownerJoin(player);
             }
+            // Before the summon: a player who still has to see the setup guide starts with autonomy messages held.
+            OnboardingService.onJoin(player);
             CompanionManager manager = CompanionManager.get(player);
             manager.summonAllCompanionsAsync();
             AuthenticationManager.getInstance()
@@ -99,6 +105,7 @@ public class Player2NPC {
                 CompanionManager.onPlayerRespawn(player));
 
         PlayerEvent.PLAYER_QUIT.register((player) -> {
+            FirstGuideProtection.end(player, FirstGuideProtectionState.End.DISCONNECT);
             // Close this owner's intake, recover any durable enchanting WAL against its exact loaded
             // body, then capture/detach and flush. A blocked unload keeps the manager cached.
             CompanionExperienceRegistry.beginOwnerQuit(player);
@@ -106,9 +113,11 @@ public class Player2NPC {
             CompanionManager.dismissAndRemove(player);
             CompanionExperienceRegistry.ownerQuit(player);
             Player2NpcGuiStateService.clearOwnerSession(player);
+            OnboardingService.onQuit(player);
         });
 
         LifecycleEvent.SERVER_STOPPING.register(server -> {
+            FirstGuideProtection.clearAll();
             // Architectury invokes SERVER_STOPPING on the server thread. Close intake, retry all WALs,
             // then capture/detach bodies and flush XP; no futures can outlive shutdown.
             CompanionExperienceRegistry.beginServerStopping(server);
@@ -116,11 +125,15 @@ public class Player2NPC {
             CompanionManager.captureAllCompanionsForServerStop(server);
             CompanionExperienceRegistry.serverStopping(server);
             Player2NpcGuiStateService.clearServerSessions(server);
+            OnboardingService.clearServer(server);
         });
 
         LifecycleEvent.SERVER_STOPPED.register(CompanionExperienceRegistry::serverStopped);
 
         TickEvent.SERVER_POST.register(CompanionExperienceRegistry::serverPost);
+        TickEvent.SERVER_POST.register(OnboardingService::serverPost);
+        TickEvent.SERVER_POST.register(FirstGuideProtection::serverPost);
+        FirstGuideProtection.register();
         
         TickEvent.PLAYER_POST.register((player) -> {
             if (player instanceof ServerPlayer serverPlayer)

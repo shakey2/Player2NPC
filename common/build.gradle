@@ -223,6 +223,63 @@ tasks.register('companionExperienceSnapshotProjectionSelfTest', JavaExec) {
             }
         }
 
+// Setup guide, server side: the record file, the sessions, the server's connection check, the autonomy hold and the
+// first guide's protection.
+['onboardingStorageSelfTest': 'com.goodbird.player2npc.companion.onboarding.OnboardingStorageSelfTest',
+ 'onboardingServiceSelfTest': 'com.goodbird.player2npc.companion.onboarding.OnboardingServiceSelfTest',
+ 'onboardingServerConnectionSelfTest': 'com.goodbird.player2npc.companion.onboarding.OnboardingServerConnectionSelfTest',
+ 'onboardingAutonomySelfTest': 'com.goodbird.player2npc.companion.onboarding.OnboardingAutonomySelfTest',
+ 'firstGuideProtectionSelfTest': 'com.goodbird.player2npc.companion.onboarding.FirstGuideProtectionSelfTest']
+        .each { taskName, mainClassName ->
+            tasks.register(taskName, JavaExec) {
+                dependsOn testClasses
+                classpath = sourceSets.test.runtimeClasspath
+                mainClass = mainClassName
+                enableAssertions = true
+            }
+        }
+
+// Setup guide: the data choices of page 4, against a stand-in for the telemetry engine.
+tasks.register('onboardingDataChoicesSelfTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.client.gui.telemetry.OnboardingDataChoicesSelfTest'
+    enableAssertions = true
+}
+
+// Setup guide pages: pure transitions, connection fences, live setting writers and wire compatibility.
+['onboardingFlowSelfTest': 'com.goodbird.player2npc.client.gui.onboarding.OnboardingFlowSelfTest',
+ 'onboardingConnectionProbeSelfTest': 'com.goodbird.player2npc.client.gui.onboarding.OnboardingConnectionProbeSelfTest',
+ 'onboardingControlsSelfTest': 'com.goodbird.player2npc.companion.gui.settings.OnboardingControlsSelfTest',
+ 'onboardingPacketSelfTest': 'com.goodbird.player2npc.client.gui.onboarding.OnboardingPacketSelfTest']
+        .each { taskName, mainClassName ->
+            tasks.register(taskName, JavaExec) {
+                dependsOn testClasses
+                classpath = sourceSets.test.runtimeClasspath
+                mainClass = mainClassName
+                enableAssertions = true
+            }
+            tasks.named('check') { dependsOn tasks.named(taskName) }
+        }
+
+// 1.20.1 only: the common project keeps the SRG Forge engine jar, so a plain JavaExec that reaches engine code on a
+// player needs the named engine artifact from the Forge project's Loom compile path.
+['onboardingServiceSelfTest', 'firstGuideProtectionSelfTest', 'onboardingControlsSelfTest'].each { taskName ->
+    tasks.named(taskName) {
+        doFirst {
+            def namedEngine = project(':forge').configurations.compileClasspath.filter {
+                it.name.startsWith('playerengine-forge-') && it.parentFile.name != 'libs'
+            }
+            if (namedEngine.isEmpty()) {
+                throw new GradleException('Setup guide self-test requires Loom-mapped PlayerEngine classes')
+            }
+            classpath = namedEngine + sourceSets.test.runtimeClasspath.filter {
+                !it.name.startsWith('playerengine-forge-')
+            }
+        }
+    }
+}
+
 // No self-test may reach the Player2 API or app: PlayerEngine's transport hook refuses every send when this is set.
 tasks.withType(JavaExec).configureEach {
     if (name.contains('SelfTest')) {
@@ -283,6 +340,12 @@ tasks.named('check') {
     dependsOn tasks.named('budgetStatusPresetSelfTest')
     dependsOn tasks.named('presetChoicesSelfTest')
     dependsOn tasks.named('commandAccessSelfTest')
+    dependsOn tasks.named('onboardingDataChoicesSelfTest')
+    dependsOn tasks.named('onboardingStorageSelfTest')
+    dependsOn tasks.named('onboardingServiceSelfTest')
+    dependsOn tasks.named('onboardingServerConnectionSelfTest')
+    dependsOn tasks.named('onboardingAutonomySelfTest')
+    dependsOn tasks.named('firstGuideProtectionSelfTest')
 }
 
 // Staging-only code (mod backlog M12): the tester-build features live in ../staging-only, a separate private

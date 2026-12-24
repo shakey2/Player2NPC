@@ -3,6 +3,7 @@ package com.goodbird.player2npc.client.gui;
 import com.goodbird.player2npc.Player2NPC;
 import com.goodbird.player2npc.client.gui.search.GuiSearchEntry;
 import com.goodbird.player2npc.client.gui.search.Player2NpcSearchPanel;
+import com.goodbird.player2npc.client.gui.settings.AiModelsStatus;
 import com.goodbird.player2npc.client.gui.settings.Player2NpcSettingsPanel;
 import com.goodbird.player2npc.client.gui.telemetry.TelemetryTabPanel;
 import com.goodbird.player2npc.client.util.SkinManager;
@@ -20,7 +21,6 @@ import com.player2.playerengine.state.CompanionCharacterId;
 import com.player2.playerengine.state.CompanionDefaultState;
 import dev.architectury.networking.NetworkManager;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -52,7 +52,6 @@ import java.util.concurrent.CompletableFuture;
 
 public class Player2NpcHubScreen extends Screen {
     private static final String PLAYER2_GAME_ID = "player2-ai-npc-minecraft";
-    private static final String PLAYER2_DISCORD_URL = "https://discord.gg/D5RykZHJUG";
     private static final String PLAYER2_PURCHASE_URL = "https://player2.game/profile/ai-power?tab=0";
     private static final String PLAYER2_FREE_JS_URL = "https://player2.game/profile/ai-power?tab=1";
     private static final ResourceLocation ICON_CHECK = Player2NPC.id("textures/gui/sprites/icon/check.png");
@@ -1382,12 +1381,10 @@ public class Player2NpcHubScreen extends Screen {
             };
             boolean on = Boolean.parseBoolean(fields.getOrDefault(field, "false"));
             Component label = Component.translatable(aiMemoryTitleKey(row));
-            Component narration = Component.translatable("screen.player2npc.ui.ai_memory.control.narration",
-                    label, boolValue(String.valueOf(on)));
             UiLayoutRect toggleRect = aiMemoryToggleRect(viewport, setting);
             Player2NpcToggleWidget toggle = new Player2NpcToggleWidget(
                     toggleRect.x(), toggleRect.y(), toggleRect.width(), toggleRect.height(),
-                    narration, on, () -> sendUpdate(Player2NpcTab.AI_MEMORY, action, 0))
+                    label, on, () -> sendUpdate(Player2NpcTab.AI_MEMORY, action, 0))
                     .withClip(viewport);
             toggle.active = canManageDeepsearch;
             addRenderableWidget(toggle);
@@ -2379,13 +2376,11 @@ public class Player2NpcHubScreen extends Screen {
                 "screen.player2npc.ui.companion_detail.chunk_loading.enabled");
         boolean enabled = answer != null && answer.enabled();
         chunkSwitch = new Player2NpcToggleWidget(content.x(), content.y(), 38, CHUNK_CONTROL_HEIGHT,
-                Component.translatable("screen.player2npc.ui.settings.narration.value",
-                        enabledLabel, chunkSwitchState()),
-                enabled, () -> {
+                enabledLabel, enabled, () -> {
                     sendChunkChange(CompanionChunkLoadingGui.Field.ENABLED, String.valueOf(!enabled));
                     chunkView.sentEnabled(!enabled);
                     rebuildHubWidgets();
-                });
+                }).withNarratedState(chunkSwitchState());
         addRenderableWidget(chunkSwitch);
 
         int maximum = answer == null ? ChunkLoadingPolicy.MAX_RANGE
@@ -2990,43 +2985,8 @@ public class Player2NpcHubScreen extends Screen {
             rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.note." + i),
                     Player2NpcUiTheme.TEXT_MUTED, 3));
         }
-        if (!fields.isEmpty()) {
-            Component activeName = Boolean.parseBoolean(fields.getOrDefault("activePresetNameKey", "false"))
-                    ? Component.translatable(fields.get("activePresetName"))
-                    : Component.literal(fields.getOrDefault("activePresetName", ""));
-            rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.active_preset",
-                    activeName, Component.translatable("screen.player2npc.ui.ai_models.status.source."
-                            + fields.getOrDefault("presetSource", "server_default"))), Player2NpcUiTheme.TEXT, 2));
-            if (Boolean.parseBoolean(fields.getOrDefault("presetMissing", "false"))) {
-                rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.preset_missing",
-                        fields.getOrDefault("requestedPreset", "")), Player2NpcUiTheme.WARN, 2));
-            }
-            rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.surge",
-                    Component.translatable("screen.player2npc.ui.settings.option.owner.surgeRouting."
-                            + (Boolean.parseBoolean(fields.getOrDefault("surgeRouting", "true")) ? "true" : "false"))),
-                    Player2NpcUiTheme.TEXT, 2));
-            if ("owner_pays".equals(fields.get("payerExplanation"))) {
-                rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.owner_pays"),
-                        Player2NpcUiTheme.TEXT_MUTED, 2));
-            }
-            if (Boolean.parseBoolean(fields.getOrDefault("builtinDataUnavailable", "false"))) {
-                rows.add(new AiModelsRow(Component.translatable(
-                        "screen.player2npc.ui.ai_models.status.builtin_unavailable"), Player2NpcUiTheme.WARN, 2));
-            }
-            if (Boolean.parseBoolean(fields.getOrDefault("canManage", "false"))) {
-                rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.manager_presets",
-                        fields.getOrDefault("presetListIdentity", ""),
-                        fields.getOrDefault("loadedPresets", ""),
-                        fields.getOrDefault("skippedPresetFiles", "0")), Player2NpcUiTheme.TEXT_MUTED, 2));
-                String defaultName = fields.getOrDefault("defaultSuggestionPresetName", "");
-                Component defaultPresetName = Boolean.parseBoolean(fields.getOrDefault("defaultSuggestionPresetNameKey", "false"))
-                        ? Component.translatable(defaultName) : Component.literal(defaultName);
-                rows.add(new AiModelsRow(Component.translatable(
-                        "screen.player2npc.ui.ai_models.status.manager_default", defaultPresetName),
-                        Player2NpcUiTheme.TEXT_MUTED, 2));
-                rows.add(new AiModelsRow(Component.translatable("screen.player2npc.ui.ai_models.status.schedule."
-                        + fields.getOrDefault("surgeScheduleSource", "absent")), Player2NpcUiTheme.TEXT_MUTED, 2));
-            }
+        for (AiModelsStatus.Line line : AiModelsStatus.lines(fields)) {
+            rows.add(new AiModelsRow(line.text(), line.color(), 2));
         }
         return List.copyOf(rows);
     }
@@ -3214,7 +3174,7 @@ public class Player2NpcHubScreen extends Screen {
         int requestId = ++authorizeModRequestId;
         authorizeModState = AuthButtonState.AUTHORIZING;
         AuthenticationManager.getInstance()
-                .authenticate(client.player, PLAYER2_GAME_ID, this::openUrl)
+                .authenticate(client.player, PLAYER2_GAME_ID, ExternalLinks::openUrl)
                 .whenCompleteAsync((token, error) -> {
                     if (requestId != authorizeModRequestId) {
                         return;
@@ -3226,19 +3186,10 @@ public class Player2NpcHubScreen extends Screen {
     private void runGettingStartedAction(GettingStartedAction action) {
         switch (action) {
             case AUTHORIZE -> openAuthorizeMod();
-            case DISCORD -> openUrl(PLAYER2_DISCORD_URL);
-            case PURCHASE -> openUrl(PLAYER2_PURCHASE_URL);
-            case FREE_JS -> openUrl(PLAYER2_FREE_JS_URL);
+            case DISCORD -> ExternalLinks.openUrl(ExternalLinks.PLAYER2_DISCORD_URL);
+            case PURCHASE -> ExternalLinks.openUrl(PLAYER2_PURCHASE_URL);
+            case FREE_JS -> ExternalLinks.openUrl(PLAYER2_FREE_JS_URL);
         }
-    }
-
-    private void openUrl(String url) {
-        CompletableFuture.runAsync(() -> {
-            try {
-                Util.getPlatform().openUri(url);
-            } catch (RuntimeException ignored) {
-            }
-        });
     }
 
     private GettingStartedAction[] botTroubleshootingActions() {
@@ -3268,6 +3219,7 @@ public class Player2NpcHubScreen extends Screen {
                 Component.translatable("screen.player2npc.ui.getting_started.joules.free_models",
                         boldText("screen.player2npc.ui.getting_started.free_chat_model"),
                         boldText("screen.player2npc.ui.getting_started.free_voice_model")),
+                Component.translatable("screen.player2npc.ui.getting_started.joules.routing_off"),
                 Component.translatable("screen.player2npc.ui.getting_started.joules.patron",
                         boldText("screen.player2npc.ui.getting_started.patron")),
                 Component.translatable("screen.player2npc.ui.getting_started.joules.paygo")

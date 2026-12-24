@@ -12,6 +12,7 @@ import com.goodbird.player2npc.companion.OwnerUserSettingsStorage;
 import com.goodbird.player2npc.companion.PermadeathBanStorage;
 import com.goodbird.player2npc.companion.UserBlacklistStorage;
 import com.goodbird.player2npc.companion.UserWhitelistStorage;
+import com.goodbird.player2npc.companion.onboarding.OnboardingService;
 import com.player2.playerengine.PlayerEngineController;
 import com.player2.playerengine.PlayerEngineSettingsAdminService;
 import com.player2.playerengine.agentic.AgenticRunRegistry;
@@ -191,7 +192,7 @@ public final class Player2NpcGuiStateService {
             case MOD_INTELLIGENCE -> modIntelligenceSnapshot(server, player, fields);
             case AI_MEMORY -> aiMemorySnapshot(player, fields);
             case PROFILES_MODELS -> aiModelsSnapshot(server, player, fields, suggestionSnapshot);
-            case GETTING_STARTED -> gettingStartedSnapshot(fields);
+            case GETTING_STARTED -> gettingStartedSnapshot(server, player, fields);
             case AUTOMATION_ITEMS -> fields.put("state", "ready");
             case BUILDING -> fields.put("state", "ready");
             case SEARCH, TELEMETRY, UNKNOWN -> fields.put("state", "unsupported_tab");
@@ -490,6 +491,7 @@ public final class Player2NpcGuiStateService {
             case ACCESS_LISTS -> updateAccessLists(server, player, action, text);
             case MOD_INTELLIGENCE -> updateModIntelligence(server, player, action, value, text);
             case AI_MEMORY -> updateAiMemory(player, action, value);
+            case GETTING_STARTED -> OnboardingService.applyUpdate(server, player, action, text);
             case PROFILES_MODELS -> GuiActionResult.rejected("unsupported_action");
             case AUTOMATION_ITEMS -> GuiActionResult.rejected("unsupported_action");
             case BUILDING -> GuiActionResult.rejected("unsupported_action");
@@ -497,8 +499,9 @@ public final class Player2NpcGuiStateService {
         };
     }
 
-    private static void gettingStartedSnapshot(Map<String, String> fields) {
+    private static void gettingStartedSnapshot(MinecraftServer server, ServerPlayer player, Map<String, String> fields) {
         fields.put("state", "ready");
+        OnboardingService.appendFields(server, player, fields);
     }
 
     private static void companionSnapshot(MinecraftServer server, ServerPlayer player, Map<String, String> fields, Map<String, CompoundTag> itemFields) {
@@ -1734,6 +1737,7 @@ public final class Player2NpcGuiStateService {
                 ? "server_default" : "your_choice");
         fields.put("presetMissing", String.valueOf(missing));
         fields.put("surgeRouting", String.valueOf(ownerSettings.surgeRouting()));
+        fields.put("modelRouting", String.valueOf(ownerSettings.modelRouting()));
         fields.put("payerExplanation", config.getPayerMode() == Player2PayerMode.OWNER_PAYS_ALL
                 ? "owner_pays" : "viewer_pays");
         fields.put("builtinDataUnavailable", String.valueOf(suggestions.state() == State.UNAVAILABLE));

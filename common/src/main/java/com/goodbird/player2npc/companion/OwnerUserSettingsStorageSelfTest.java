@@ -26,6 +26,7 @@ public final class OwnerUserSettingsStorageSelfTest {
             staleCommandLanguageSurvivesUnrelatedSave(root);
             plainRoutingKeysSurviveSnapshotWriters(root);
             corruptInputIsReadOnlyUntilExplicitSave(root);
+            modelRoutingKeyRules(root);
             allowlistIsExact();
         } finally {
             try (var paths = Files.walk(root)) {
@@ -191,6 +192,88 @@ public final class OwnerUserSettingsStorageSelfTest {
                 "preserved corrupt bytes are exact");
         check(!OwnerUserSettingsStorage.loadResult(path).loadFailed(),
                 "explicit valid save restores a readable file");
+    }
+
+    private static void modelRoutingKeyRules(Path root) throws Exception {
+        Path fresh = root.resolve("owners/routing-fresh/user-settings.json");
+        check(OwnerUserSettingsStorage.loadRoutingSettings(fresh).modelRouting(), "no file: routing on");
+        savePreset(fresh);
+        check(!object(fresh).has(OwnerUserSettingsStorage.KEY_MODEL_ROUTING)
+                        && OwnerUserSettingsStorage.loadRoutingSettings(fresh).modelRouting(),
+                "a missing file is not damaged and gets no routing key");
+        saveRouting(fresh, false);
+        OwnerUserSettingsStorage.saveSnapshot(fresh, OwnerUserSettingsStorage.Snapshot.defaults());
+        check(!OwnerUserSettingsStorage.loadRoutingSettings(fresh).modelRouting(),
+                "off is read back and survives the snapshot writer");
+        boolean rejected = false;
+        try {
+            OwnerUserSettingsStorage.savePlainKey(fresh, OwnerUserSettingsStorage.KEY_MODEL_ROUTING,
+                    new com.google.gson.JsonPrimitive("true"));
+        } catch (IOException expected) {
+            rejected = true;
+        }
+        check(rejected && !OwnerUserSettingsStorage.loadRoutingSettings(fresh).modelRouting(),
+                "a text value is refused");
+        Files.writeString(fresh, "{\"modelRouting\":\"false\"}", StandardCharsets.UTF_8);
+        check(OwnerUserSettingsStorage.loadRoutingSettings(fresh).modelRouting(),
+                "a value that isn't true or false means on");
+
+        String damaged = "{not-json";
+        Path repairedByOther = damagedFile(root, "routing-damaged-other", damaged);
+        check(!OwnerUserSettingsStorage.loadRoutingSettings(repairedByOther).modelRouting()
+                        && OwnerUserSettingsStorage.loadRoutingSettings(repairedByOther).unreadable(),
+                "a damaged file reads as routing off");
+        savePreset(repairedByOther);
+        check(!OwnerUserSettingsStorage.loadRoutingSettings(repairedByOther).modelRouting()
+                        && !OwnerUserSettingsStorage.loadRoutingSettings(repairedByOther).unreadable(),
+                "saving another setting over a damaged file keeps routing off");
+        check(damaged.equals(Files.readString(
+                        repairedByOther.resolveSibling("user-settings.json.corrupt"), StandardCharsets.UTF_8)),
+                "the damaged bytes are kept");
+
+        Path repairedBySnapshot = damagedFile(root, "routing-damaged-snapshot", "[]");
+        OwnerUserSettingsStorage.saveSnapshot(repairedBySnapshot, OwnerUserSettingsStorage.Snapshot.defaults());
+        check(!OwnerUserSettingsStorage.loadRoutingSettings(repairedBySnapshot).modelRouting(),
+                "the snapshot writer keeps routing off too");
+
+        Path repairedBySwitch = damagedFile(root, "routing-damaged-switch", damaged);
+        saveRouting(repairedBySwitch, true);
+        check(OwnerUserSettingsStorage.loadRoutingSettings(repairedBySwitch).modelRouting(),
+                "switching routing on over a damaged file wins");
+
+        Path badOtherKey = damagedFile(root, "routing-bad-other", "{\"autoRespawn\":{},\"modelRouting\":false}");
+        check(OwnerUserSettingsStorage.loadResult(badOtherKey).loadFailed()
+                        && !OwnerUserSettingsStorage.loadRoutingSettings(badOtherKey).modelRouting(),
+                "a bad value in another key leaves the stored routing value readable");
+        savePreset(badOtherKey);
+        check(object(badOtherKey).get("autoRespawn").isJsonObject()
+                        && !object(badOtherKey).get("modelRouting").getAsBoolean()
+                        && !Files.exists(badOtherKey.resolveSibling("user-settings.json.corrupt")),
+                "that file is kept, not replaced");
+        Path badOtherKeyOn = damagedFile(root, "routing-bad-other-on", "{\"autoRespawn\":{}}");
+        check(OwnerUserSettingsStorage.loadRoutingSettings(badOtherKeyOn).modelRouting(),
+                "a bad value in another key doesn't switch routing off");
+    }
+
+    private static Path damagedFile(Path root, String owner, String content) throws IOException {
+        Path path = root.resolve("owners/" + owner + "/user-settings.json");
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, content, StandardCharsets.UTF_8);
+        return path;
+    }
+
+    private static void savePreset(Path path) throws IOException {
+        OwnerUserSettingsStorage.savePlainKey(path, OwnerUserSettingsStorage.KEY_SUGGESTION_PRESET,
+                new com.google.gson.JsonPrimitive("balance-a"));
+    }
+
+    private static void saveRouting(Path path, boolean on) throws IOException {
+        OwnerUserSettingsStorage.savePlainKey(path, OwnerUserSettingsStorage.KEY_MODEL_ROUTING,
+                new com.google.gson.JsonPrimitive(on));
+    }
+
+    private static JsonObject object(Path path) throws IOException {
+        return JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
     }
 
     private static void allowlistIsExact() {

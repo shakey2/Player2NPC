@@ -45,9 +45,9 @@ public final class Player2NpcSettingsPanel {
     private static final int SETTING_HEIGHT = 82;
     private static final int COMMAND_DECISIONS_SETTING_HEIGHT = 118;
     private static final int COMMAND_DECISIONS_RELAY_SETTING_HEIGHT = 150;
-    /** A chunk loading row with a reason under it: room for two lines below the control. */
-    private static final int CHUNK_LOADING_NOTE_SETTING_HEIGHT = 104;
-    private static final int CHUNK_LOADING_NOTE_Y_OFFSET = 80;
+    /** A row with a reason under it: room for two lines below the control. */
+    private static final int NOTE_SETTING_HEIGHT = 104;
+    private static final int ROW_NOTE_Y_OFFSET = 80;
     private static final int ROW_GAP = 4;
     private static final int CONTROL_HEIGHT = 18;
     private static final int CONTROL_Y_OFFSET = 46;
@@ -435,19 +435,12 @@ public final class Player2NpcSettingsPanel {
             UiLayoutRect viewport,
             Consumer<AbstractWidget> addWidget) {
         boolean current = Boolean.parseBoolean(snapshotValue(definition));
-        Component state = Component.translatable(current
-                ? "screen.player2npc.ui.settings.value.on"
-                : "screen.player2npc.ui.settings.value.off");
-        Component narration = Component.translatable(
-                "screen.player2npc.ui.settings.narration.value",
-                Component.translatable(definition.titleKey()),
-                state);
         Player2NpcToggleWidget toggle = new Player2NpcToggleWidget(
                 row.x() + 8,
                 row.y() + controlYOffset(definition),
                 38,
                 CONTROL_HEIGHT,
-                narration,
+                Component.translatable(definition.titleKey()),
                 current,
                 () -> {
                     emit(definition, String.valueOf(!current));
@@ -717,13 +710,13 @@ public final class Player2NpcSettingsPanel {
                     2);
         }
 
-        Component chunkLoadingNote = chunkLoadingNote(definition);
-        if (chunkLoadingNote != null) {
+        Component rowNote = rowNote(definition);
+        if (rowNote != null) {
             drawWrapped(
                     graphics,
-                    chunkLoadingNote,
+                    rowNote,
                     row.x() + 8,
-                    row.y() + CHUNK_LOADING_NOTE_Y_OFFSET,
+                    row.y() + ROW_NOTE_Y_OFFSET,
                     Math.max(20, row.width() - 16),
                     Player2NpcUiTheme.TEXT_MUTED,
                     2);
@@ -836,7 +829,7 @@ public final class Player2NpcSettingsPanel {
         Map<String, String> fields = currentSnapshot();
         String result = fields.getOrDefault("actionResult", "");
         if (!result.isBlank()) {
-            status = actionResultComponent(result);
+            status = SettingResultText.actionResultComponent(result);
             color = "ok".equals(result) ? Player2NpcUiTheme.GOOD : Player2NpcUiTheme.WARN;
         } else if (settingsLoadFailed()) {
             status = Component.translatable("screen.player2npc.ui.settings.status.load_failed");
@@ -871,23 +864,6 @@ public final class Player2NpcSettingsPanel {
                 bounds.y() + 4,
                 Math.max(20, bounds.width() - 4),
                 color);
-    }
-
-    private Component actionResultComponent(String result) {
-        return switch (result) {
-            case "ok" -> Component.translatable("screen.player2npc.ui.settings.status.saved");
-            case "op_required" -> Component.translatable("screen.player2npc.ui.settings.read_only");
-            case "owner_required" -> Component.translatable("screen.player2npc.ui.settings.read_only");
-            case "invalid_value" -> Component.translatable("screen.player2npc.ui.settings.status.invalid");
-            case "load_failed" -> Component.translatable("screen.player2npc.ui.settings.status.load_failed");
-            case "saved_live_pending" -> Component.translatable(
-                    "screen.player2npc.ui.settings.status.saved_live_pending");
-            case "saved_live_apply_failed" -> Component.translatable(
-                    "screen.player2npc.ui.settings.status.saved_live_apply_failed");
-            case "save_failed" -> Component.translatable("screen.player2npc.ui.settings.status.save_failed");
-            case "list_changed" -> Component.translatable(listChangedMessageKey());
-            default -> Component.translatable("screen.player2npc.ui.settings.status.save_failed");
-        };
     }
 
     public static String listChangedMessageKey() {
@@ -1077,8 +1053,8 @@ public final class Player2NpcSettingsPanel {
                             ? dedicatedClientProxyEnabled()
                                     ? COMMAND_DECISIONS_RELAY_SETTING_HEIGHT
                                     : COMMAND_DECISIONS_SETTING_HEIGHT
-                            : chunkLoadingNote(definition) != null
-                                    ? CHUNK_LOADING_NOTE_SETTING_HEIGHT
+                            : rowNote(definition) != null
+                                    ? NOTE_SETTING_HEIGHT
                                     : SETTING_HEIGHT;
                     rows.add(new LayoutRow(null, definition, y, height));
                     y += height + ROW_GAP;
@@ -1268,8 +1244,12 @@ public final class Player2NpcSettingsPanel {
         return ChunkLoadingRowLocks.shownValue(definition, currentSnapshot());
     }
 
-    /** The reason under a chunk loading row, or null. */
-    private Component chunkLoadingNote(GuiSettingDefinition definition) {
+    /** The reason under a chunk loading row or under a row that routing off locks, or null. */
+    private Component rowNote(GuiSettingDefinition definition) {
+        var routingOff = SettingAccess.routingOffReason(definition, currentSnapshot());
+        if (routingOff.isPresent()) {
+            return Component.translatable(routingOff.get());
+        }
         var lock = ChunkLoadingRowLocks.lockKey(definition, currentSnapshot());
         if (lock.isPresent()) {
             return Component.translatable(lock.get());
@@ -1343,15 +1323,7 @@ public final class Player2NpcSettingsPanel {
     }
 
     private boolean canEdit(GuiSettingDefinition definition) {
-        if (ChunkLoadingRowLocks.lockKey(definition, currentSnapshot()).isPresent()) {
-            return false;
-        }
-        return switch (definition.source()) {
-            // An owner must be able to replace a corrupt file with an explicit valid value.
-            case OWNER_USER -> canManageOwner();
-            case PLAYER_ENGINE -> canManageGlobal() && !playerEngineLoadFailed();
-            case PLAYER2_SERVER -> canManageGlobal() && !serverSettingsLoadFailed();
-        };
+        return SettingAccess.canEdit(definition, currentSnapshot());
     }
 
     private GuiSettingOption currentOption(GuiSettingDefinition definition) {

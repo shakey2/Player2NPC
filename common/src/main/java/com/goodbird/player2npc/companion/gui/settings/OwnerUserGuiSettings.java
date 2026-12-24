@@ -21,6 +21,7 @@ final class OwnerUserGuiSettings {
     private static final String COMMAND_LANGUAGE = OwnerUserSettingsStorage.KEY_COMMAND_LANGUAGE;
     private static final String SUGGESTION_PRESET = OwnerUserSettingsStorage.KEY_SUGGESTION_PRESET;
     private static final String SURGE_ROUTING = OwnerUserSettingsStorage.KEY_SURGE_ROUTING;
+    private static final String MODEL_ROUTING = OwnerUserSettingsStorage.KEY_MODEL_ROUTING;
     private static final String COMMAND_DECISIONS = OwnerUserSettingsStorage.KEY_COMMAND_DECISIONS;
 
     static final List<GuiSettingDefinition> ALL = List.of(
@@ -32,7 +33,9 @@ final class OwnerUserGuiSettings {
             GuiSettingDefinition.bool(SOURCE, SURGE_ROUTING, "profiles_models",
                     GuiSettingSections.MODEL_SUGGESTIONS, GuiSettingEffect.LIVE),
             enumerated(COMMAND_DECISIONS, AI_MEMORY, GuiSettingSections.RAG_DEEPSEARCH_MEMORY_EXPERT,
-                    GuiSettingEffect.LIVE, "follow_server", "off"));
+                    GuiSettingEffect.LIVE, "follow_server", "off"),
+            GuiSettingDefinition.bool(SOURCE, MODEL_ROUTING, "profiles_models",
+                    GuiSettingSections.MODEL_SUGGESTIONS, GuiSettingEffect.LIVE));
 
     private OwnerUserGuiSettings() {
     }
@@ -49,6 +52,7 @@ final class OwnerUserGuiSettings {
         OwnerUserSettingsStorage.RoutingSettings routing = OwnerUserSettingsStorage.loadRoutingSettings(path);
         values.put(SUGGESTION_PRESET, routing.suggestionPreset());
         values.put(SURGE_ROUTING, String.valueOf(routing.surgeRouting()));
+        values.put(MODEL_ROUTING, String.valueOf(routing.modelRouting()));
         values.put(COMMAND_DECISIONS, OwnerUserSettingsStorage.loadCommandDecisions(path));
         return new SnapshotResult(
                 Map.copyOf(values),
@@ -92,7 +96,7 @@ final class OwnerUserGuiSettings {
             }
             return savePlainKey(path, configKey, new JsonPrimitive(rawValue));
         }
-        if (SURGE_ROUTING.equals(configKey)) {
+        if (SURGE_ROUTING.equals(configKey) || MODEL_ROUTING.equals(configKey)) {
             if (!"true".equals(rawValue) && !"false".equals(rawValue)) {
                 return GuiActionResult.rejected("invalid_value");
             }
