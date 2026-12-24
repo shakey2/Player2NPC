@@ -1109,5 +1109,21 @@
   "screen.player2npc.ui.settings.owner.commandDecisions.title": "Command decisions preference",
   "screen.player2npc.ui.settings.owner.commandDecisions.description": "Follow the server switch, or opt out of command decisions for your own turns and when you pay for a turn.",
   "screen.player2npc.ui.settings.option.owner.commandDecisions.follow_server": "Follow server",
-  "screen.player2npc.ui.settings.option.owner.commandDecisions.off": "Off"
+  "screen.player2npc.ui.settings.option.owner.commandDecisions.off": "Off",
+  "screen.player2npc.ui.autonomy.label": "Autonomous mode",
+  "screen.player2npc.ui.autonomy.tooltip.on": "%s decides what to do on its own. This uses Player2 calls.",
+  "screen.player2npc.ui.autonomy.tooltip.off": "%s waits for you between tasks.",
+  "screen.player2npc.ui.autonomy.tooltip.locked": "Saved by a newer mod version.",
+  "screen.player2npc.ui.autonomy.status.on": "Autonomous",
+  "screen.player2npc.ui.autonomy.status.on_order_idle": "Autonomous; your order: stay",
+  "screen.player2npc.ui.autonomy.status.on_order_hero": "Autonomous; your order: guard",
+  "screen.player2npc.ui.autonomy.status.on_order_follow_owner": "Autonomous; your order: follow",
+  "screen.player2npc.ui.autonomy.status.on_stopped": "Autonomous; stopped by you",
+  "screen.player2npc.ui.autonomy.state_button_disabled": "Autonomous mode is on. Turn it off to use %s.",
+  "screen.player2npc.ui.autonomy.state_button_changing": "Autonomous mode is changing. Wait a moment to use %s.",
+  "screen.player2npc.ui.autonomy.result.failed": "Autonomous mode was not changed",
+  "screen.player2npc.ui.autonomy.result.no_answer": "No answer yet. Checking again.",
+  "screen.player2npc.ui.default_state.reason.autonomous_mode_on": "autonomous mode is on",
+  "screen.player2npc.ui.settings.owner.autonomousModeOverride.title": "Autonomous mode for all companions",
+  "screen.player2npc.ui.settings.owner.autonomousModeOverride.description": "Changing this sets all of your companions and is the default for new ones. You can still change each companion on its card."
 }

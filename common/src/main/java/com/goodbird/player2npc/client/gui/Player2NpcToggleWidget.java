@@ -1,9 +1,11 @@
 package com.goodbird.player2npc.client.gui;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.CommonInputs;
 import net.minecraft.network.chat.Component;
 
 public final class Player2NpcToggleWidget extends AbstractWidget {
@@ -48,6 +50,16 @@ public final class Player2NpcToggleWidget extends AbstractWidget {
         if (active && visible && isInsideClip(mouseX, mouseY)) {
             onPress.run();
         }
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (!active || !visible || !CommonInputs.selected(keyCode)) {
+            return false;
+        }
+        playDownSound(Minecraft.getInstance().getSoundManager());
+        onPress.run();
+        return true;
     }
 
     @Override
