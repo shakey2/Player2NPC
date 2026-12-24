@@ -2,10 +2,13 @@ package com.goodbird.player2npc.client.gui;
 
 import java.util.List;
 
-/** Pure geometry contract for companion-card text, vitals, and the two action rows. */
+/** Pure geometry contract for companion-card text, vitals, the two action rows and the autonomy row below them. */
 public final class CompanionCardActionLayout {
     public static final int MIN_CARD_WIDTH = 220;
-    public static final int CARD_HEIGHT = 78;
+    public static final int CARD_HEIGHT = 100;
+    /** Everything above the autonomy row is placed from the card's top within this height. */
+    public static final int BODY_HEIGHT = 78;
+    public static final int SWITCH_WIDTH = 38;
     public static final int BUTTON_SIZE = 18;
     public static final int BUTTON_GAP = 4;
 
@@ -15,6 +18,8 @@ public final class CompanionCardActionLayout {
     private static final int ROW_GAP = 4;
     private static final int VITALS_WIDTH = 82;
     private static final int VITALS_HEIGHT = 21;
+    private static final int AUTONOMY_LABEL_TOP = 83;
+    private static final int AUTONOMY_LABEL_HEIGHT = 9;
 
     private CompanionCardActionLayout() {
     }
@@ -24,6 +29,14 @@ public final class CompanionCardActionLayout {
     }
 
     public static Layout compute(int x, int y, int cardWidth, boolean extraActionEnabled) {
+        return compute(x, y, cardWidth, cardWidth, extraActionEnabled);
+    }
+
+    /**
+     * @param visibleWidth how much of the card, from its left edge, the list shows; a narrow screen cuts the card
+     *     off at the side, and the autonomy row stays inside that part
+     */
+    public static Layout compute(int x, int y, int cardWidth, int visibleWidth, boolean extraActionEnabled) {
         if (cardWidth < MIN_CARD_WIDTH) {
             throw new IllegalArgumentException("Companion card width must be at least " + MIN_CARD_WIDTH);
         }
@@ -61,16 +74,26 @@ public final class CompanionCardActionLayout {
                 45);
         UiLayoutRect vitals = new UiLayoutRect(
                 card.right() - OUTER_PADDING - VITALS_WIDTH,
-                card.bottom() - 2 - VITALS_HEIGHT,
+                y + BODY_HEIGHT - 2 - VITALS_HEIGHT,
                 VITALS_WIDTH,
                 VITALS_HEIGHT);
         UiLayoutRect result = new UiLayoutRect(
                 textX,
-                card.bottom() - 23,
+                y + BODY_HEIGHT - 23,
                 Math.max(0, vitals.x() - OUTER_PADDING - textX),
                 10);
 
-        return new Layout(card, head, text, vitals, result, extraButton, actions, states);
+        int switchX = Math.max(x + OUTER_PADDING,
+                x + Math.min(cardWidth - SWITCH_WIDTH - OUTER_PADDING, visibleWidth - SWITCH_WIDTH - 2));
+        UiLayoutRect autonomySwitch = new UiLayoutRect(switchX, y + BODY_HEIGHT, SWITCH_WIDTH, BUTTON_SIZE);
+        UiLayoutRect autonomyLabel = new UiLayoutRect(
+                x + OUTER_PADDING,
+                y + AUTONOMY_LABEL_TOP,
+                Math.max(0, switchX - BUTTON_GAP - (x + OUTER_PADDING)),
+                AUTONOMY_LABEL_HEIGHT);
+
+        return new Layout(card, head, text, vitals, result, extraButton, actions, states,
+                autonomyLabel, autonomySwitch);
     }
 
     private static List<UiLayoutRect> buttonRow(int x, int y, int count) {
@@ -89,7 +112,9 @@ public final class CompanionCardActionLayout {
             UiLayoutRect resultBounds,
             UiLayoutRect extraActionBounds,
             List<UiLayoutRect> actionButtonsInVisualOrder,
-            List<UiLayoutRect> stateButtonsInVisualOrder) {
+            List<UiLayoutRect> stateButtonsInVisualOrder,
+            UiLayoutRect autonomyLabelBounds,
+            UiLayoutRect autonomySwitchBounds) {
         public Layout {
             actionButtonsInVisualOrder = List.copyOf(actionButtonsInVisualOrder);
             stateButtonsInVisualOrder = List.copyOf(stateButtonsInVisualOrder);

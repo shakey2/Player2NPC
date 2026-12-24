@@ -8,6 +8,7 @@ package com.goodbird.player2npc;
 import com.goodbird.player2npc.companion.AutomatoneEntity;
 import com.goodbird.player2npc.companion.CompanionChunkAccess;
 import com.goodbird.player2npc.companion.CompanionManager;
+import com.goodbird.player2npc.companion.WorldAutonomyStart;
 import com.goodbird.player2npc.companion.CompanionExperienceRegistry;
 import com.goodbird.player2npc.companion.gui.Player2NpcGuiStateService;
 import com.goodbird.player2npc.extension.StagingExtensions;
@@ -15,6 +16,7 @@ import com.goodbird.player2npc.network.AutomatoneDespawnRequestPacket;
 import com.goodbird.player2npc.network.AutomatoneSpawnRequestPacket;
 import com.goodbird.player2npc.network.GuiSnapshotRequestPacket;
 import com.goodbird.player2npc.network.GuiUpdatePacket;
+import com.player2.playerengine.autonomy.AutonomyService;
 import com.player2.playerengine.chunkloading.CompanionChunkHolds;
 import com.player2.playerengine.player2api.auth.AuthenticationManager;
 import com.goodbird.player2npc.companion.CharacterStorageCommands;
@@ -86,6 +88,9 @@ public class Player2NPC {
             CharacterStorageCommands.register(dispatcher);
         });
 
+        // Before any player joins: the world's starting value of autonomous mode.
+        LifecycleEvent.SERVER_STARTING.register(WorldAutonomyStart::serverStarting);
+
         PlayerEvent.PLAYER_JOIN.register((ServerPlayer player) -> {
             if (player.getServer() != null) {
                 ServerUsernameUuidCache.recordConnectedPlayer(player.getServer(), player);
@@ -111,6 +116,7 @@ public class Player2NPC {
             CompanionExperienceRegistry.beginOwnerQuit(player);
             CompanionExperienceRegistry.recoverPendingTransactions(player.getServer(), player.getUUID());
             CompanionManager.dismissAndRemove(player);
+            AutonomyService.ownerLeft(player.getServer(), player.getUUID());
             CompanionExperienceRegistry.ownerQuit(player);
             Player2NpcGuiStateService.clearOwnerSession(player);
         });
@@ -123,9 +129,16 @@ public class Player2NPC {
             CompanionManager.captureAllCompanionsForServerStop(server);
             CompanionExperienceRegistry.serverStopping(server);
             Player2NpcGuiStateService.clearServerSessions(server);
+            // All pulses, stops and setup holds end with the server.
+            AutonomyService.serverStopped(server);
         });
 
         LifecycleEvent.SERVER_STOPPED.register(CompanionExperienceRegistry::serverStopped);
+        LifecycleEvent.SERVER_STOPPED.register(server -> {
+            WorldAutonomyStart.serverStopped(server);
+            // Again, for anything asked while the bodies were unloading.
+            AutonomyService.serverStopped(server);
+        });
 
         TickEvent.SERVER_POST.register(CompanionExperienceRegistry::serverPost);
 
