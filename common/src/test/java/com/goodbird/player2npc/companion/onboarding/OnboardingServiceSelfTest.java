@@ -219,7 +219,7 @@ public final class OnboardingServiceSelfTest {
             server.events.clear();
             server.rejoin(A);
             server.shows(A, true, 4, false);
-            equal(List.of(), server.of(A, "held"), "no hold on page 4");
+            equal(List.of("held true"), server.of(A, "held"), "hold restored on page 4");
             server.page(A, 5, 4);
             equal(1, server.warnings.size(), "one warning per player");
             server.sessions.clear();
@@ -358,7 +358,7 @@ public final class OnboardingServiceSelfTest {
                     server.stored(player, page, false, false);
                     server.join(player);
                 }
-                equal(page == 1 ? 1 : 0, server.of(A, "held").size(), "held");
+                equal(1, server.of(A, "held").size(), "held on every unfinished page");
                 server.ticks(1_199);
                 server.opened(A);
                 equal(List.of("start"), server.of(A, "start"), "at tick 1,199");
@@ -384,7 +384,7 @@ public final class OnboardingServiceSelfTest {
             server.opened(A);
             server.events.clear();
             server.ok(A, OnboardingFields.FINISH, 5);
-            equal(List.of("end FINISH " + A, "saved"), server.events, "order");
+            equal(List.of("end FINISH " + A, "saved", "held false " + A), server.events, "order");
         });
         run("Finish ends it also when the save fails", server -> {
             server.stored(A, 5, false, false);

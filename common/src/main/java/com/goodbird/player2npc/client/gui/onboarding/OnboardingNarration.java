@@ -22,6 +22,15 @@ final class OnboardingNarration implements OnboardingPages.Column {
         page.add(OnboardingPages.text("page", number, 5));
     }
     @Override public void text(Component text) { page.add(text); column.text(text); }
+    @Override public void heading(Component text) { page.add(text); column.heading(text); }
+    @Override public void intro(Component text) { page.add(text); column.intro(text); }
+    @Override public void bullet(Component text) { page.add(text); column.bullet(text); }
+    @Override public void warning(Component text) { page.add(text); column.warning(text); }
+    @Override public void assurance(Component text) { page.add(text); column.assurance(text); }
+    @Override public void status(Component text, boolean connected, boolean checking) {
+        page.add(text); column.status(text, connected, checking);
+    }
+    @Override public void gap(int pixels) { column.gap(pixels); }
     @Override public void button(String id, Component title, boolean active, Runnable action) {
         control(id, title);
         column.button(id, title, active, action);

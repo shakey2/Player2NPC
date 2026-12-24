@@ -61,6 +61,11 @@ public final class OnboardingService {
 
     /** Before the player's companions are summoned, so that the hold comes first. Never throws. */
     public static void onJoin(ServerPlayer player) {
+        onJoin(player, new ServerPort(player.getServer()));
+    }
+
+    /** Package seam: tests replace game services while retaining the real session lifecycle. */
+    static void onJoin(ServerPlayer player, Port port) {
         MinecraftServer server = player.getServer();
         if (server == null) {
             return;
@@ -71,7 +76,7 @@ public final class OnboardingService {
                     // The last server of this game ended without its stopping event.
                     active.clear();
                 }
-                active = new Sessions(new ServerPort(server),
+                active = new Sessions(port,
                         new OnboardingStorage(EllieGPSMigrationAtomicFiles.productionWriter()));
                 activeServer = server;
             }
@@ -185,7 +190,9 @@ public final class OnboardingService {
             int page;
             int ticks;
             boolean opened;
+            boolean closed;
             boolean held;
+            boolean warningSeen;
 
             Session(UUID player, Path file, OnboardingRecord record, int page,
                     OnboardingServerConnection connection) {
@@ -193,6 +200,7 @@ public final class OnboardingService {
                 this.file = file;
                 this.record = record;
                 this.page = page;
+                this.warningSeen = page >= FIRST_PAGE_AFTER_WARNING;
                 this.connection = connection;
             }
 
@@ -227,10 +235,7 @@ public final class OnboardingService {
             if (!session.due()) {
                 return;
             }
-            if (session.page < FIRST_PAGE_AFTER_WARNING) {
-                session.held = true;
-                setHeld(session, true);
-            }
+            hold(session);
             try {
                 port.sendSnapshot(player);
             } catch (RuntimeException failed) {
@@ -326,8 +331,13 @@ public final class OnboardingService {
         }
 
         private GuiActionResult opened(Session session) {
+            if (session.closed || !session.due()) {
+                return GuiActionResult.ok();
+            }
             boolean first = !session.opened;
             session.opened = true;
+            // A delayed client may open after the no-show timeout released the initial hold.
+            hold(session);
             if (first && session.due() && !session.record.protectionUsed()) {
                 firstOpening(session);
             }
@@ -370,14 +380,14 @@ public final class OnboardingService {
                     }
                 }
             }
-            if (page >= FIRST_PAGE_AFTER_WARNING) {
-                release(session, null);
-            }
+            session.warningSeen |= page >= FIRST_PAGE_AFTER_WARNING;
             return GuiActionResult.ok();
         }
 
         private GuiActionResult closed(Session session) {
-            release(session, session.opened ? ChatLine.EARLY_CLOSE : ChatLine.NO_GUIDE);
+            session.closed = true;
+            release(session, !session.opened ? ChatLine.NO_GUIDE
+                    : session.warningSeen ? null : ChatLine.EARLY_CLOSE);
             return GuiActionResult.ok();
         }
 
@@ -390,6 +400,7 @@ public final class OnboardingService {
             }
             try {
                 save(session, session.record.withPage(session.page).withFinished().withProtectionUsed());
+                release(session, null);
             } catch (IOException | RuntimeException failed) {
                 if (finishWarnings.add(session.player)) {
                     port.warn("Setup guide: could not save that " + session.player + " finished", failed);
@@ -416,6 +427,13 @@ public final class OnboardingService {
             unsavedPages.remove(session.player);
         }
 
+        private void hold(Session session) {
+            if (!session.held) {
+                session.held = true;
+                setHeld(session, true);
+            }
+        }
+
         /** Ends the hold, if there is one, and then sends {@code line} if autonomous mode is on. */
         private void release(Session session, ChatLine line) {
             if (!session.held) {
@@ -430,17 +448,27 @@ public final class OnboardingService {
                 if (port.autonomousModeOn(session.player)) {
                     port.sendLine(session.player, line);
                 }
-            } catch (RuntimeException failed) {
-                port.warn("Setup guide: could not tell " + session.player + " about autonomous mode", failed);
+            } catch (Throwable failed) {
+                // The hold is already cleared; optional warning services must not escape the server tick.
+                warnSafely("Setup guide: could not tell " + session.player + " about autonomous mode", failed);
             }
         }
 
         private void setHeld(Session session, boolean held) {
             try {
                 port.setHeld(session.player, held);
-            } catch (RuntimeException failed) {
-                port.warn("Setup guide: could not " + (held ? "hold" : "release") + " the autonomy messages of "
+            } catch (Throwable failed) {
+                // The engine removes the hold before notifying companion pulses; those callbacks may fail.
+                warnSafely("Setup guide: could not " + (held ? "hold" : "release") + " the autonomy messages of "
                         + session.player, failed);
+            }
+        }
+
+        private void warnSafely(String message, Throwable cause) {
+            try {
+                port.warn(message, cause);
+            } catch (Throwable ignored) {
+                // A failed diagnostic must not turn a best-effort warning into a tick failure.
             }
         }
 
@@ -458,7 +486,12 @@ public final class OnboardingService {
     }
 
     /** The real server. Players are looked up each time, because the player object changes on death. */
-    private record ServerPort(MinecraftServer server) implements Port {
+    static class ServerPort implements Port {
+        private final MinecraftServer server;
+
+        ServerPort(MinecraftServer server) {
+            this.server = server;
+        }
         private ServerPlayer player(UUID id) {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null) {
@@ -487,10 +520,7 @@ public final class OnboardingService {
 
         @Override
         public void setHeld(UUID id, boolean held) {
-            ServerPlayer player = server.getPlayerList().getPlayer(id);
-            if (player != null) {
-                AutonomyWiring.setHeld(player, held);
-            }
+            AutonomyWiring.setHeld(server, id, held);
         }
 
         @Override

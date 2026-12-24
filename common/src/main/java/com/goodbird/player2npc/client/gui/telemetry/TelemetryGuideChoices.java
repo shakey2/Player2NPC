@@ -61,8 +61,9 @@ public final class TelemetryGuideChoices {
      * One category. {@code reason} is the line under a disabled switch when it has one of its own (the reasons that
      * lock every switch are {@link #lockReason()}); {@code note} asks for a new choice. Both may be null.
      */
-    public record Row(TelemetryCategory category, Component title, Component text, boolean on, boolean active,
-                      Component reason, boolean detailsActive, Component note) {
+    public record Row(TelemetryCategory category, Component title, Component text, Component warning,
+                      Component assurance, boolean on, boolean active, Component reason,
+                      boolean detailsActive, Component note) {
     }
 
     private final Port port;
@@ -99,9 +100,17 @@ public final class TelemetryGuideChoices {
             String name = category.name().toLowerCase(Locale.ROOT);
             boolean on = snapshot.choice(category) != TelemetryMode.OFF;
             boolean sendable = on || snapshot.sendAvailable();
+            Component warning = category == TelemetryCategory.DIAGNOSTICS
+                    ? Component.translatable(GUIDE_PREFIX + "diagnostics_warning") : null;
+            Component assurance = switch (category) {
+                case AI_USAGE, LANGUAGE, FEATURE_OUTCOMES -> Component.translatable(GUIDE_PREFIX + name + "_assurance");
+                default -> null;
+            };
             rows.add(new Row(category,
                     Component.translatable(KEY + "category." + name + ".title"),
-                    Component.translatable(GUIDE_PREFIX + name),
+                    Component.translatable(GUIDE_PREFIX + name + "_summary"),
+                    warning,
+                    assurance,
                     on,
                     !saving && canChange && sendable,
                     canChange && !sendable ? Component.translatable(KEY + "choice.send_unavailable") : null,
