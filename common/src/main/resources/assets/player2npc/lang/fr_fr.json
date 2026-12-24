@@ -15,7 +15,7 @@
   "screen.player2npc.ui.onboarding.help.discord_label": "Sur Discord :",
   "screen.player2npc.ui.onboarding.help.contact_heading": "Besoin d'aide ?",
   "screen.player2npc.ui.onboarding.help.keys_heading": "Touches",
-  "screen.player2npc.ui.onboarding.data.later_hint": "Vous pourrez modifier ces choix dans le menu du mod, sous Données d'utilisation.",
+  "screen.player2npc.ui.onboarding.data.later_hint": "Vous pourrez modifier ces choix dans le menu du mod, sous Données.",
   "screen.player2npc.ui.onboarding.data.upload_details": "Consultez %1$s pour savoir qui reçoit ces données, combien de temps elles sont conservées et comment elles sont supprimées.",
   "screen.player2npc.ui.onboarding.data.upload_session": "des données de jeu, d'appareil et de session",
   "screen.player2npc.ui.onboarding.data.upload_account": "des informations sur le compte et l'adresse IP",
