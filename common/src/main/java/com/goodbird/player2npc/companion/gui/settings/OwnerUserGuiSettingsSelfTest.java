@@ -2,6 +2,7 @@ package com.goodbird.player2npc.companion.gui.settings;
 
 import com.goodbird.player2npc.companion.OwnerUserSettingsStorage;
 import com.goodbird.player2npc.client.gui.settings.Player2NpcSettingsPanel;
+import com.goodbird.player2npc.client.gui.settings.SettingAccess;
 import com.goodbird.player2npc.companion.gui.GuiActionResult;
 import com.google.gson.JsonParser;
 import com.player2.playerengine.player2api.routing.ModelSuggestionStore;
@@ -11,6 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Declarative owner-setting, authorization, and ordinary update-route checks. */
@@ -26,10 +29,19 @@ public final class OwnerUserGuiSettingsSelfTest {
     public static void runAll() throws Exception {
         definitionContract();
         permissionAndUpdateContract();
+        settingAccessContract();
+        Path root = Files.createTempDirectory("player2npc-owner-routing-");
+        try {
+            modelRoutingContract(root);
+        } finally {
+            try (var paths = Files.walk(root)) {
+                paths.sorted(Comparator.reverseOrder()).forEach(candidate -> candidate.toFile().delete());
+            }
+        }
     }
 
     private static void definitionContract() {
-        check(OwnerUserGuiSettings.ALL.size() == 4, "four owner settings are declared");
+        check(OwnerUserGuiSettings.ALL.size() == 5, "five owner settings are declared");
         GuiSettingDefinition definition = OwnerUserGuiSettings.ALL.get(0);
         check(definition.source() == GuiSettingSource.OWNER_USER, "owner source is explicit");
         check("commandLanguage".equals(definition.configKey()), "command-language key is stable");
@@ -59,6 +71,90 @@ public final class OwnerUserGuiSettingsSelfTest {
         GuiSettingDefinition surge = OwnerUserGuiSettings.ALL.get(2);
         check("surgeRouting".equals(surge.configKey()) && surge.type() == GuiSettingType.BOOLEAN,
                 "surgeRouting is a boolean owner setting");
+        GuiSettingDefinition routing = OwnerUserGuiSettings.ALL.get(4);
+        check("owner.modelRouting".equals(routing.id()) && routing.type() == GuiSettingType.BOOLEAN,
+                "modelRouting is the fifth owner setting and a boolean");
+        check("profiles_models".equals(routing.tabWireName())
+                        && routing.section() == GuiSettingSections.MODEL_SUGGESTIONS
+                        && "set.owner.modelRouting".equals(routing.action()),
+                "modelRouting is under Model suggestions with the ordinary set action");
+        check(GuiSettingsCatalog.find("owner.modelRouting").orElse(null) == routing,
+                "catalog reuses the routing definition");
+    }
+
+    private static void modelRoutingContract(Path root) throws Exception {
+        UUID owner = UUID.randomUUID();
+        Path path = root.resolve("routing/user-settings.json");
+        check("true".equals(OwnerUserGuiSettings.snapshot(path).values().get("modelRouting")),
+                "routing is on when nothing was saved");
+        GuiActionResult otherPlayer = OwnerUserGuiSettings.update(
+                path, owner, UUID.randomUUID(), "modelRouting", "false");
+        check(!otherPlayer.success() && "owner_required".equals(otherPlayer.reasonCode()),
+                "another player can't switch a player's routing");
+        GuiActionResult badValue = OwnerUserGuiSettings.update(path, owner, owner, "modelRouting", "off");
+        check(!badValue.success() && "invalid_value".equals(badValue.reasonCode()) && !Files.exists(path),
+                "a value that isn't true or false saves nothing");
+        check(OwnerUserGuiSettings.update(path, owner, owner, "suggestionPreset", "server_default").success(),
+                "preset saved");
+        check(OwnerUserGuiSettings.update(path, owner, owner, "modelRouting", "false").success(),
+                "routing switched off");
+        var saved = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+        check(saved.get("modelRouting").getAsJsonPrimitive().isBoolean() && !saved.get("modelRouting").getAsBoolean()
+                        && "server_default".equals(saved.get("suggestionPreset").getAsString()),
+                "off is written as a boolean and the preset is left alone");
+        check("false".equals(OwnerUserGuiSettings.snapshot(path).values().get("modelRouting")),
+                "snapshot serves the saved off value");
+        check(OwnerUserGuiSettings.update(path, owner, owner, "modelRouting", "true").success()
+                        && "true".equals(OwnerUserGuiSettings.snapshot(path).values().get("modelRouting")),
+                "routing switched on again");
+        Files.writeString(path, "{broken", StandardCharsets.UTF_8);
+        check("false".equals(OwnerUserGuiSettings.snapshot(path).values().get("modelRouting")),
+                "a damaged file shows routing as off");
+    }
+
+    /** What the menu and the guide lock, and the reason they give. */
+    private static void settingAccessContract() {
+        GuiSettingDefinition language = OwnerUserGuiSettings.ALL.get(0);
+        GuiSettingDefinition preset = OwnerUserGuiSettings.ALL.get(1);
+        GuiSettingDefinition surge = OwnerUserGuiSettings.ALL.get(2);
+        GuiSettingDefinition routing = OwnerUserGuiSettings.ALL.get(4);
+        Map<String, String> off = Map.of("canManageOwner", "true", "setting.owner.modelRouting", "false");
+        for (GuiSettingDefinition locked : List.of(preset, surge)) {
+            check(!SettingAccess.canEdit(locked, off)
+                            && SettingAccess.lockReason(locked, off).equals(Optional.of(
+                            "screen.player2npc.ui.onboarding.routing.preset_disabled"))
+                            && SettingAccess.routingOffReason(locked, off).isPresent(),
+                    "routing off locks " + locked.id() + " with its reason");
+        }
+        for (GuiSettingDefinition open : List.of(routing, language)) {
+            check(SettingAccess.canEdit(open, off) && SettingAccess.lockReason(open, off).isEmpty(),
+                    "routing off leaves " + open.id() + " usable");
+        }
+        Map<String, String> on = Map.of("canManageOwner", "true", "setting.owner.modelRouting", "true",
+                "settingsLoadFailed.owner", "true");
+        check(SettingAccess.canEdit(preset, on) && SettingAccess.canEdit(surge, on)
+                        && SettingAccess.canEdit(routing, on),
+                "with routing on nothing is locked, and a damaged file of the player's own locks nothing");
+
+        GuiSettingDefinition shared = GuiSettingsCatalog.find("server.callByNameChat").orElseThrow();
+        Map<String, String> guest = Map.of("canManageGlobal", "false");
+        check(!SettingAccess.canEdit(shared, guest) && SettingAccess.lockReason(shared, guest).equals(Optional.of(
+                        "command.player2npc.user_settings.server_lifecycle_host_or_op_required")),
+                "a shared setting needs the host or an operator");
+        Map<String, String> broken = Map.of("canManageGlobal", "true", "settingsLoadFailed.server", "true");
+        check(!SettingAccess.canEdit(shared, broken) && SettingAccess.lockReason(shared, broken).equals(Optional.of(
+                        "screen.player2npc.ui.settings.status.load_failed")),
+                "a shared settings file that couldn't be loaded locks its rows");
+        Map<String, String> operator = Map.of("canManageGlobal", "true");
+        check(SettingAccess.canEdit(shared, operator) && SettingAccess.lockReason(shared, operator).isEmpty(),
+                "host or operator may change a shared setting");
+        GuiSettingDefinition chunks = GuiSettingsCatalog.find("pe.chunkLoadingEnabled").orElseThrow();
+        Map<String, String> dedicated = Map.of("canManageGlobal", "false", "dedicatedServer", "true");
+        check(SettingAccess.lockReason(chunks, dedicated).equals(Optional.of(
+                        "screen.player2npc.ui.settings.chunk_loading.server_decides")),
+                "the chunk loading reason comes before the host or operator reason");
+        check(!SettingAccess.canEdit(shared, Map.of()) && SettingAccess.lockReason(shared, Map.of()).isEmpty(),
+                "without a snapshot nothing is editable and no reason is claimed");
     }
 
     private static void permissionAndUpdateContract() throws Exception {

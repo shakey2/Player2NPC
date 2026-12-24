@@ -1,5 +1,7 @@
 package com.goodbird.player2npc;
 
+import com.goodbird.player2npc.client.gui.GuiSnapshotRouter;
+import com.goodbird.player2npc.client.gui.onboarding.OnboardingClient;
 import com.goodbird.player2npc.client.gui.Player2NpcHubScreen;
 import com.goodbird.player2npc.client.gui.SttConsentScreen;
 import com.goodbird.player2npc.client.render.RenderAutomaton;
@@ -33,6 +35,7 @@ public class Player2NPCClient {
     }
 
     public static void onInitializeClient() {
+        OnboardingClient.register();
         EntityRendererRegistry.register(Player2NPC.AUTOMATONE, RenderAutomaton::new);
         // https://www.glfw.org/docs/3.3/group__keys.html
         // 72 => H
@@ -78,7 +81,7 @@ public class Player2NPCClient {
         });
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, Player2NPC.GUI_SNAPSHOT_PACKET_ID, (buf, context) -> {
             GuiSnapshotPacket packet = new GuiSnapshotPacket(buf);
-            context.queue(() -> Player2NpcHubScreen.acceptSnapshot(packet));
+            context.queue(() -> GuiSnapshotRouter.receive(packet));
         });
         // Staging builds only: their client receivers, HUD and hub additions register here.
         StagingExtensions.initializeClient();

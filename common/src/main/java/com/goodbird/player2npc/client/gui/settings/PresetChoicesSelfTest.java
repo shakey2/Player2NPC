@@ -40,6 +40,7 @@ public final class PresetChoicesSelfTest {
             dynamicListAndMalformedCases(roundTripFields);
             replacementLabelForms(root.resolve("replacement-fixture"));
             missingServerDefaultUsesReplacedBalanceA(root.resolve("missing-default-fixture"));
+            statusNamesNoPresetWhileRoutingIsOff();
         } finally {
             try (var paths = Files.walk(root)) {
                 paths.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
@@ -48,6 +49,36 @@ public final class PresetChoicesSelfTest {
                 });
             }
         }
+    }
+
+    private static void statusNamesNoPresetWhileRoutingIsOff() {
+        Map<String, String> fields = new LinkedHashMap<>();
+        fields.put("modelRouting", "true");
+        fields.put("activePresetName", "Balance (test A)");
+        fields.put("requestedPreset", "removed-id");
+        fields.put("presetMissing", "true");
+        fields.put("canManage", "true");
+        fields.put("loadedPresets", "balance-a, budget-a");
+        fields.put("defaultSuggestionPresetName", "Balance (test A)");
+        fields.put("payerExplanation", "owner_pays");
+        String status = "screen.player2npc.ui.ai_models.status.";
+        List<String> on = statusKeys(fields);
+        check(on.equals(List.of(status + "active_preset", status + "preset_missing", status + "surge",
+                        status + "owner_pays", status + "manager_presets", status + "manager_default",
+                        status + "schedule.absent")),
+                "status lines with routing on: " + on);
+        fields.put("modelRouting", "false");
+        List<String> off = statusKeys(fields);
+        check(off.equals(List.of(status + "routing_off", status + "owner_pays")),
+                "routing off replaces every line that names a preset or the surge setting: " + off);
+        check(AiModelsStatus.lines(Map.of()).isEmpty(), "no snapshot, no status lines");
+    }
+
+    private static List<String> statusKeys(Map<String, String> fields) {
+        return AiModelsStatus.lines(fields).stream()
+                .map(line -> ((net.minecraft.network.chat.contents.TranslatableContents) line.text().getContents())
+                        .getKey())
+                .toList();
     }
 
     private static Map<String, String> realSnapshotRoundTrip(Path root) throws Exception {
@@ -77,8 +108,8 @@ public final class PresetChoicesSelfTest {
         check(decoded.fields().get(PREFIX + "9").contains("😀".repeat(200)),
                 "200 supplementary code points survive the real snapshot round trip");
         check(fields.size() <= GuiProtocol.MAX_FIELDS, "actual settings plus R7 fields stay below MAX_FIELDS");
-        check(GuiSettingsCatalog.forTab("profiles_models").size() == 3,
-                "AI Models settings catalog has the three searchable controls");
+        check(GuiSettingsCatalog.forTab("profiles_models").size() == 4,
+                "AI Models settings catalog has the four searchable controls");
         buffer.release();
         return decoded.fields();
     }
@@ -147,7 +178,7 @@ public final class PresetChoicesSelfTest {
         writeReplacement(folder, "balance-a", "Replacement Balance A");
         ModelSuggestionStore.SuggestionSnapshot snapshot = ModelSuggestionStore.reload(root.resolve("playerengine"));
         SuggestionContext context = new SuggestionContext(null, "unidentified", Player2PayerMode.OWNER_PAYS_ALL,
-                false, SuggestionContext.SERVER_DEFAULT, true, false);
+                false, SuggestionContext.SERVER_DEFAULT, true, false, true);
         ModelSuggestionResolver.PresetSelection selection = ModelSuggestionResolver.selectPreset(
                 context, snapshot, "removed-server-default");
         check(selection != null && "balance-a".equals(selection.usedId())

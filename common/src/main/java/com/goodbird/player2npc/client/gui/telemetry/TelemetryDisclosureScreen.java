@@ -15,8 +15,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * The per-category disclosure (opt-in) screen, modelled on {@code SttConsentScreen}: fixed sections with concrete
- * details (structured text, see {@link TelemetryText}), then "Send" / Cancel. It is the only place where a category is
- * turned on; nothing is preselected and nothing is saved before a button is pressed. Text C precedes the sections
+ * details (structured text, see {@link TelemetryText}), then "Send" / Cancel. A category is turned on by the details
+ * page and the setup guide; nothing is preselected and nothing is saved before a button is pressed. Text C precedes the sections
  * when the account has a recent "All instances" deletion, text D appears when the account file cannot be used.
  */
 public final class TelemetryDisclosureScreen extends TelemetryDialogScreen {

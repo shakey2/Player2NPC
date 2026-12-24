@@ -379,7 +379,7 @@ public final class TelemetryTabPanel {
         });
     }
 
-    /** Turning a category on (Send) is made from the disclosure screen only. */
+    /** Turning a category on (Send) is made by the details page and the setup guide, never by this tab itself. */
     private void openDisclosure(TelemetryCategory category, TelemetryMode current, TelemetryMode wanted) {
         if (current == wanted) {
             return;

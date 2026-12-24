@@ -10,6 +10,18 @@
   "client": [
   ],
   "mixins": [
-    "EntityPersistentData"
+    "EntityPersistentData",
+    "GuideProtectionArmorStand",
+    "GuideProtectionEntity",
+    "GuideProtectionFoodData",
+    "GuideProtectionHoglinAi",
+    "GuideProtectionLivingEntity",
+    "GuideProtectionMinecartTNT",
+    "GuideProtectionMob",
+    "GuideProtectionPlayer",
+    "GuideProtectionRoar",
+    "GuideProtectionServerPlayer",
+    "GuideProtectionShulkerBullet",
+    "GuideProtectionWarden"
   ]
 }

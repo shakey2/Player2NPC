@@ -13,10 +13,10 @@ import java.util.regex.Pattern;
 
 /** Immutable, validated catalog of every setting exposed by the companion settings protocol. */
 public final class GuiSettingsCatalog {
-    private static final int EXPECTED_TOTAL = 127;
+    private static final int EXPECTED_TOTAL = 128;
     private static final int EXPECTED_PLAYER_ENGINE = 73;
     private static final int EXPECTED_PLAYER2_SERVER = 50;
-    private static final int EXPECTED_OWNER_USER = 4;
+    private static final int EXPECTED_OWNER_USER = 5;
     private static final int COMMON_SNAPSHOT_FIELD_OVERHEAD = 12;
     private static final int MAX_SAFE_SNAPSHOT_FIELDS_PER_TAB = 176;
     private static final int MAX_WIRE_NAME_LENGTH = 64;
@@ -178,7 +178,7 @@ public final class GuiSettingsCatalog {
             "serverChunkLoadingMaxRange");
 
     private static final Set<String> EXPECTED_OWNER_USER_KEYS = Set.of(
-            "commandLanguage", "suggestionPreset", "surgeRouting", "commandDecisions");
+            "commandLanguage", "suggestionPreset", "surgeRouting", "commandDecisions", "modelRouting");
 
     private static final List<GuiSettingDefinition> ALL = buildAll();
     private static final Map<String, List<GuiSettingDefinition>> BY_TAB = buildByTab();

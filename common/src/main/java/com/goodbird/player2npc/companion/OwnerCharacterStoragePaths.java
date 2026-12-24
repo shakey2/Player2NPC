@@ -43,6 +43,9 @@ public final class OwnerCharacterStoragePaths {
     /** Per-owner permadeath ban list (banned characterIds for this owner on this world). */
     public static final String PERMADEATH_BANS_FILE_NAME = "permadeath_bans.json";
 
+    /** Per-owner place in the setup guide. */
+    public static final String ONBOARDING_FILE_NAME = "onboarding.json";
+
     /** Per-owner/character absolute companion experience state. */
     public static final String EXPERIENCE_FILE_NAME = "experience.dat";
 
@@ -74,6 +77,10 @@ public final class OwnerCharacterStoragePaths {
 
     public static Path permadeathBansFile(Path worldRoot, UUID ownerUuid) {
         return ownersRoot(worldRoot).resolve(ownerUuid.toString()).resolve(PERMADEATH_BANS_FILE_NAME);
+    }
+
+    public static Path onboardingFile(Path worldRoot, UUID ownerUuid) {
+        return ownersRoot(worldRoot).resolve(ownerUuid.toString()).resolve(ONBOARDING_FILE_NAME);
     }
 
     public static Path serverUsernameUuidCacheFile(Path worldRoot) {

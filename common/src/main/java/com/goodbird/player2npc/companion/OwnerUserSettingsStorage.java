@@ -36,6 +36,7 @@ public final class OwnerUserSettingsStorage {
     public static final String KEY_COMMAND_LANGUAGE = "commandLanguage";
     public static final String KEY_SUGGESTION_PRESET = "suggestionPreset";
     public static final String KEY_SURGE_ROUTING = "surgeRouting";
+    public static final String KEY_MODEL_ROUTING = "modelRouting";
     public static final String KEY_COMMAND_DECISIONS = "commandDecisions";
     public static final String DEFAULT_COMMAND_DECISIONS = "follow_server";
     public static final String DEFAULT_SUGGESTION_PRESET = "server_default";
@@ -82,7 +83,8 @@ public final class OwnerUserSettingsStorage {
     public record LoadResult(Snapshot snapshot, boolean loadFailed) {
     }
 
-    public record RoutingSettings(String suggestionPreset, boolean surgeRouting, boolean unreadable) {
+    public record RoutingSettings(String suggestionPreset, boolean surgeRouting, boolean unreadable,
+                                  boolean modelRouting) {
     }
 
     private OwnerUserSettingsStorage() {
@@ -131,9 +133,13 @@ public final class OwnerUserSettingsStorage {
         }
     }
 
+    /**
+     * The player's routing keys. A missing key leaves routing on. A file that isn't a readable JSON object can't say
+     * whether the player had routing off, so routing reads as off.
+     */
     public static RoutingSettings loadRoutingSettings(Path path) {
         if (!Files.isRegularFile(path)) {
-            return new RoutingSettings(DEFAULT_SUGGESTION_PRESET, true, false);
+            return new RoutingSettings(DEFAULT_SUGGESTION_PRESET, true, false, true);
         }
         try {
             JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -145,9 +151,13 @@ public final class OwnerUserSettingsStorage {
                     && root.get(KEY_SURGE_ROUTING).isJsonPrimitive()
                     && root.getAsJsonPrimitive(KEY_SURGE_ROUTING).isBoolean()
                     ? root.get(KEY_SURGE_ROUTING).getAsBoolean() : true;
-            return new RoutingSettings(suggestionPreset, surgeRouting, false);
+            boolean modelRouting = root.has(KEY_MODEL_ROUTING)
+                    && root.get(KEY_MODEL_ROUTING).isJsonPrimitive()
+                    && root.getAsJsonPrimitive(KEY_MODEL_ROUTING).isBoolean()
+                    ? root.get(KEY_MODEL_ROUTING).getAsBoolean() : true;
+            return new RoutingSettings(suggestionPreset, surgeRouting, false, modelRouting);
         } catch (Exception ignored) {
-            return new RoutingSettings(DEFAULT_SUGGESTION_PRESET, true, true);
+            return new RoutingSettings(DEFAULT_SUGGESTION_PRESET, true, true, false);
         }
     }
 
@@ -207,11 +217,12 @@ public final class OwnerUserSettingsStorage {
 
     public static void savePlainKey(Path path, String key, JsonPrimitive value) throws IOException {
         if ((!KEY_SUGGESTION_PRESET.equals(key) && !KEY_SURGE_ROUTING.equals(key)
-                && !KEY_COMMAND_DECISIONS.equals(key)) || value == null) {
+                && !KEY_MODEL_ROUTING.equals(key) && !KEY_COMMAND_DECISIONS.equals(key)) || value == null) {
             throw new IOException("invalid_value");
         }
         if (KEY_SUGGESTION_PRESET.equals(key) && !value.isString()
                 || KEY_SURGE_ROUTING.equals(key) && !value.isBoolean()
+                || KEY_MODEL_ROUTING.equals(key) && !value.isBoolean()
                 || KEY_COMMAND_DECISIONS.equals(key) && (!value.isString()
                 || !DEFAULT_COMMAND_DECISIONS.equals(value.getAsString()) && !"off".equals(value.getAsString()))) {
             throw new IOException("invalid_value");
@@ -231,6 +242,9 @@ public final class OwnerUserSettingsStorage {
                 Files.copy(path, corrupt, StandardCopyOption.REPLACE_EXISTING);
                 LOGGER.warn("Replacing malformed user settings at {}; preserved {}", path, corrupt, e);
                 root = new JsonObject();
+                // The lost file may have had routing off, so its replacement keeps it off. A save of this key
+                // overwrites the value below.
+                root.addProperty(KEY_MODEL_ROUTING, false);
             }
         }
         try {
