@@ -47,6 +47,8 @@ public final class PersistentDataManager {
     private static final String KEY_SELECTED_SLOT = "SelectedItemSlot";
     private static final String KEY_HUNGER = "HungerState";
     private static final String KEY_FOLLOW_MODE = "follow_mode";
+    /** Owner request 2026-12-25 (round 6): whether she attacks mobs by herself; absent (older saves) means on. */
+    static final String KEY_ATTACK_HOSTILES = "attack_hostiles";
     private static final String KEY_HEAD_YAW = "head_yaw";
     private static final String KEY_CHARACTER = "character";
     private static final String KEY_OWNER_UUID = "owner_uuid";
@@ -410,6 +412,7 @@ public final class PersistentDataManager {
                     && entity.controller.getFollowMode() != null
                             ? entity.controller.getFollowMode() : FollowMode.NORMAL;
             state.putString(KEY_FOLLOW_MODE, followMode.name());
+            putAttackHostiles(state, entity.attackHostilesToSave());
             UUID owner = OwnerCharacterStoragePaths.ownerUuidOrNull(entity);
             if (owner != null) {
                 state.putUUID(KEY_OWNER_UUID, owner);
@@ -570,6 +573,10 @@ public final class PersistentDataManager {
                 headYaw = state.getFloat(KEY_HEAD_YAW);
             }
 
+            Boolean restoredAttack = decodeAttackHostiles(state);
+            if (restoredAttack == null) {
+                return false;
+            }
             FollowMode restoredFollow = FollowMode.NORMAL;
             if (state.contains(KEY_FOLLOW_MODE)) {
                 if (!state.contains(KEY_FOLLOW_MODE, 8)) {
@@ -593,6 +600,7 @@ public final class PersistentDataManager {
             CompoundTag originalHunger = new CompoundTag();
             entity.getHungerManager().writeNbt(originalHunger);
             float originalHeadYaw = entity.getYHeadRot();
+            boolean originalAttack = entity.attackHostilesToSave();
             FollowMode originalFollow = entity.controller != null
                     && entity.controller.getFollowMode() != null
                             ? entity.controller.getFollowMode() : FollowMode.NORMAL;
@@ -612,6 +620,7 @@ public final class PersistentDataManager {
                 if (entity.controller != null) {
                     entity.controller.setFollowMode(restoredFollow);
                 }
+                entity.applyAttackHostiles(restoredAttack);
                 return true;
             } catch (RuntimeException commitFailure) {
                 try {
@@ -622,6 +631,7 @@ public final class PersistentDataManager {
                     if (entity.controller != null) {
                         entity.controller.setFollowMode(originalFollow);
                     }
+                    entity.applyAttackHostiles(originalAttack);
                 } catch (RuntimeException rollbackFailure) {
                     commitFailure.addSuppressed(rollbackFailure);
                 }
@@ -717,6 +727,7 @@ public final class PersistentDataManager {
                 || !isValidHungerState(state.getCompound(KEY_HUNGER))
                 || !state.contains(KEY_FOLLOW_MODE, 8)
                 || decodeFollowMode(state.getString(KEY_FOLLOW_MODE)) == null
+                || decodeAttackHostiles(state) == null
                 || !state.contains(KEY_HEAD_YAW, 5)
                 || !Float.isFinite(state.getFloat(KEY_HEAD_YAW))
                 || !state.hasUUID(KEY_OWNER_UUID)
@@ -772,6 +783,37 @@ public final class PersistentDataManager {
                 && timer >= 0
                 && Float.isFinite(saturation) && saturation >= 0.0F && saturation <= food
                 && Float.isFinite(exhaustion) && exhaustion >= 0.0F && exhaustion <= 40.0F;
+    }
+
+    /**
+     * Owner request 2026-12-25 (round 6): her attack switch in a state receipt. Absent (a receipt from before) is on; a
+     * value of the wrong type is null, so the receipt is refused like a follow mode that does not decode.
+     */
+    static Boolean decodeAttackHostiles(CompoundTag state) {
+        if (state == null || !state.contains(KEY_ATTACK_HOSTILES)) {
+            return Boolean.TRUE;
+        }
+        if (!state.contains(KEY_ATTACK_HOSTILES, 1)) {
+            return null;
+        }
+        return state.getBoolean(KEY_ATTACK_HOSTILES);
+    }
+
+    /**
+     * Round 6 (A1 review): the key is written only while the switch is off; on is the missing key, so a state saved
+     * before (an older pending enchantment, say) compares equal to one captured now.
+     */
+    static void putAttackHostiles(CompoundTag state, boolean on) {
+        if (on) {
+            state.remove(KEY_ATTACK_HOSTILES);
+        } else {
+            state.putBoolean(KEY_ATTACK_HOSTILES, false);
+        }
+    }
+
+    /** Owner request 2026-12-25 (round 6): the entity's own save; lenient, anything but a saved "off" is on. */
+    static boolean attackHostilesFromTag(CompoundTag tag) {
+        return !Boolean.FALSE.equals(decodeAttackHostiles(tag));
     }
 
     private static FollowMode decodeFollowMode(String raw) {
