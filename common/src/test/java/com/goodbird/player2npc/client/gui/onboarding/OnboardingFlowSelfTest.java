@@ -1,6 +1,7 @@
 package com.goodbird.player2npc.client.gui.onboarding;
 
 import com.goodbird.player2npc.companion.onboarding.OnboardingFields;
+import com.goodbird.player2npc.companion.onboarding.OnboardingPage;
 import java.util.Map;
 
 /** Offline checks of the actual state machine and geometry used by the screen. */
@@ -17,13 +18,13 @@ public final class OnboardingFlowSelfTest {
         check(!flow.back(false) && !flow.finish(0), "page 1 has no Back/Finish");
         check(flow.next(true, false) && flow.page() == 2, "1 to 2");
         check(!flow.back(false) && !flow.finish(0), "page 2 has no Back/Finish");
-        for (int page = 3; page <= 5; page++) {
+        for (int page = 3; page <= 6; page++) {
             check(flow.next(true, false) && flow.page() == page, "forward order");
             check(flow.back(false) && flow.page() == page - 1, "one back");
             check(flow.next(true, false), "forward again");
         }
-        check(!flow.next(true, false), "no sixth page");
-        check(flow.finish(10), "Finish on page 5");
+        check(!flow.next(true, false), "no seventh page");
+        check(flow.finish(10), "Finish on page 6");
         flow.accept(Map.of(OnboardingFields.DUE, "true", "actionResult", "ok"));
         check(flow.finishing() && flow.state() != OnboardingFlow.State.CLOSED, "late page ok cannot close");
         check(!flow.tick(109) && flow.tick(110) && flow.finishFailed(), "100 tick Finish timeout");
@@ -42,6 +43,9 @@ public final class OnboardingFlowSelfTest {
             }
         check(!flow.next(true, true) && flow.page() == 4, "telemetry save stays");
         check(flow.next(true, false) && flow.page() == 5, "successful reject goes on");
+        check(OnboardingPage.of(5) == OnboardingPage.LIMITS && !flow.finish(0) && !flow.lastPage(), "spending limits come before the last page");
+        check(OnboardingPage.of(6) == OnboardingPage.HELP && OnboardingPage.LAST == 6, "keys and help close the guide");
+        check(due(9).page() == 6 && due(0).page() == 1, "a page number out of range stays inside the guide");
         flow = due(4);
         flow.accept(Map.of(OnboardingFields.DUE, "true", OnboardingFields.PAGE_SAVED, "false"));
         check(!flow.pageSaved(), "unsaved page warning");
@@ -57,10 +61,11 @@ public final class OnboardingFlowSelfTest {
         OnboardingNavigationSelfTest.runAll();
         OnboardingNarrationSelfTest.runAll();
         OnboardingOpeningSelfTest.runAll();
+        OnboardingLimitsSelfTest.runAll();
         System.out.println("onboardingFlowSelfTest: passed");
     }
     private static void smallWindow() {
-        for (int page = 1; page <= 5; page++) {
+        for (int page = 1; page <= 6; page++) {
             // A two-line rejection label models text expanded by 40%; the screen measures actual translated lines.
             var box = OnboardingLayout.at(320, 240, page == 4 ? 32 : 0);
             check(box.x() == 8 && box.y() == 8 && box.width() == 304 && box.height() == 224, "frame");

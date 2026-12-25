@@ -38,6 +38,9 @@ import sun.misc.Unsafe;
 public final class OnboardingServiceSelfTest {
     private static final UUID A = new UUID(0, 1);
     private static final UUID B = new UUID(0, 2);
+    /** As the guide with five pages wrote it, without a page name. */
+    private static final String OLD_FINISHED =
+            "{\"schemaVersion\":1,\"page\":5,\"finished\":true,\"protectionUsed\":true}";
 
     private static final OnboardingTestSupport.Cases CASES =
             new OnboardingTestSupport.Cases("onboardingServiceSelfTest");
@@ -61,6 +64,7 @@ public final class OnboardingServiceSelfTest {
         checkedBy();
         pages();
         finish();
+        fivePages();
         unsavedPage();
         otherFilesAndPlayers();
         protectionStarts();
@@ -69,6 +73,7 @@ public final class OnboardingServiceSelfTest {
         Bootstrap.bootStrap();
         CASES.run("the menu's packets reach the guide", OnboardingServiceSelfTest::menuPackets);
         CASES.finish();
+        com.goodbird.player2npc.client.gui.onboarding.OnboardingLimitsSaveSelfTest.runAll();
     }
 
     private static void checkedBy() {
@@ -94,10 +99,10 @@ public final class OnboardingServiceSelfTest {
             check(!Files.exists(server.file(A)), "no file on join");
         });
         run("a finished player gets nothing", server -> {
-            server.stored(A, 5, true, true);
+            server.stored(A, 6, true, true);
             server.join(A);
             equal(List.of(), server.events, "events");
-            server.shows(A, false, 5, true);
+            server.shows(A, false, 6, true);
         });
         run("the page is saved and the guide comes back to it", server -> {
             server.join(A);
@@ -113,7 +118,7 @@ public final class OnboardingServiceSelfTest {
         run("only the page itself and its neighbours", server -> {
             server.stored(A, 3, false, true);
             server.join(A);
-            for (String text : List.of("1", "5", "0", "6", "-1", "", "x", "33", "3 ")) {
+            for (String text : List.of("1", "5", "0", "6", "7", "-1", "", "x", "33", "3 ")) {
                 equal("invalid_value", server.send(A, OnboardingFields.PAGE, text).reasonCode(), "page " + text);
             }
             server.shows(A, true, 3, true);
@@ -153,55 +158,106 @@ public final class OnboardingServiceSelfTest {
         run("nothing but Finish sets the finished mark", server -> {
             server.join(A);
             server.opened(A);
-            server.page(A, 2, 3, 4, 5);
+            server.page(A, 2, 3, 4, 5, 6);
             server.closed(A);
             server.rejoin(A);
             server.opened(A);
-            server.page(A, 4, 5);
+            server.page(A, 5, 6);
             server.closed(A);
-            equal(text(5, false, true), server.read(A), "file");
-            server.shows(A, true, 5, true);
+            equal(text(6, false, true), server.read(A), "file");
+            server.shows(A, true, 6, true);
         });
-        run("Finish on pages 1-4 is refused", server -> {
+        run("Finish on pages 1-5 is refused", server -> {
             server.join(A);
             server.opened(A);
-            for (int page = 1; page <= 4; page++) {
+            for (int page = 1; page <= 5; page++) {
                 server.page(A, page);
-                equal("invalid_value", server.send(A, OnboardingFields.FINISH, 5).reasonCode(), "page " + page);
+                equal("invalid_value", server.send(A, OnboardingFields.FINISH, 6).reasonCode(), "page " + page);
                 check(server.read(A).contains("\"finished\":false"), "not finished on page " + page);
             }
         });
-        run("Finish on page 5 writes, and twice is harmless", server -> {
-            server.stored(A, 5, false, false);
+        run("Finish on page 6 writes, and twice is harmless", server -> {
+            server.stored(A, 6, false, false);
             server.join(A);
-            server.ok(A, OnboardingFields.FINISH, 5);
-            equal(text(5, true, true), server.read(A), "file, with the protection mark");
-            server.shows(A, false, 5, true);
+            server.ok(A, OnboardingFields.FINISH, 6);
+            equal(text(6, true, true), server.read(A), "file, with the protection mark");
+            server.shows(A, false, 6, true);
             server.events.clear();
-            server.ok(A, OnboardingFields.FINISH, 5);
+            server.ok(A, OnboardingFields.FINISH, 6);
             equal(List.of(), server.of(A, "saved"), "no second write");
             check(!server.events.contains("saved"), "no second write");
             equal("invalid_value", server.send(A, OnboardingFields.PAGE, 4).reasonCode(), "a page after Finish");
             server.opened(A);
             server.closed(A);
-            equal(text(5, true, true), server.read(A), "file unchanged");
+            equal(text(6, true, true), server.read(A), "file unchanged");
             server.events.clear();
             server.rejoin(A);
             equal(List.of(), server.events, "the next join shows no guide");
         });
         run("a failed Finish", server -> {
-            server.stored(A, 5, false, true);
+            server.stored(A, 6, false, true);
             server.join(A);
             server.saveFails = true;
-            equal("save_failed", server.send(A, OnboardingFields.FINISH, 5).reasonCode(), "answer");
-            equal("save_failed", server.send(A, OnboardingFields.FINISH, 5).reasonCode(), "second answer");
-            server.shows(A, true, 5, true);
-            equal(text(5, false, true), server.read(A), "file");
+            equal("save_failed", server.send(A, OnboardingFields.FINISH, 6).reasonCode(), "answer");
+            equal("save_failed", server.send(A, OnboardingFields.FINISH, 6).reasonCode(), "second answer");
+            server.shows(A, true, 6, true);
+            equal(text(6, false, true), server.read(A), "file");
             server.rejoin(A);
-            server.shows(A, true, 5, true);
+            server.shows(A, true, 6, true);
             server.saveFails = false;
+            server.ok(A, OnboardingFields.FINISH, 6);
+            server.shows(A, false, 6, true);
+        });
+    }
+
+    /** Records and clients of the guide with five pages, whose page 5 was "Keys and help". */
+    private static void fivePages() {
+        run("an old finished record stays finished", server -> {
+            server.write(A, OLD_FINISHED);
+            server.join(A);
+            equal(List.of(), server.events, "no guide, no hold");
+            equal("false", server.fields(A).get(OnboardingFields.DUE), "due");
+            equal(OLD_FINISHED, server.read(A), "file unchanged");
+        });
+        run("an old unfinished record opens at the page the player left", server -> {
+            for (int page = 1; page <= 5; page++) {
+                server.write(A, OLD_FINISHED.replace("true}", "false}").replace("\"finished\":true", "\"finished\":false")
+                        .replace("\"page\":5", "\"page\":" + page));
+                server.rejoin(A);
+                server.shows(A, true, page == 5 ? 6 : page, true);
+            }
+        });
+        run("an old client finishes on its page 5", server -> {
+            server.join(A);
+            server.opened(A);
+            server.page(A, 2, 3, 4, 5);
             server.ok(A, OnboardingFields.FINISH, 5);
-            server.shows(A, false, 5, true);
+            equal(text(5, true, true), server.read(A), "file");
+            server.rejoin(A);
+            equal("false", server.fields(A).get(OnboardingFields.DUE), "due");
+        });
+        run("an old client that opens at page 6 shows its page 5 and can finish", server -> {
+            server.stored(A, 6, false, true);
+            server.join(A);
+            server.opened(A);
+            server.ok(A, OnboardingFields.FINISH, 5);
+            server.shows(A, false, 6, true);
+        });
+        run("an old client that opens at page 6 can go back and finish", server -> {
+            server.stored(A, 6, false, true);
+            server.join(A);
+            server.opened(A);
+            equal("invalid_value", server.send(A, OnboardingFields.PAGE, 4).reasonCode(), "its page 4 is two away");
+            server.page(A, 5);
+            server.ok(A, OnboardingFields.FINISH, 5);
+        });
+        run("an old client's Finish counts on its last page only", server -> {
+            server.join(A);
+            server.opened(A);
+            for (int page = 1; page <= 4; page++) {
+                server.page(A, page);
+                equal("invalid_value", server.send(A, OnboardingFields.FINISH, 5).reasonCode(), "page " + page);
+            }
         });
     }
 
@@ -241,15 +297,15 @@ public final class OnboardingServiceSelfTest {
             server.shows(A, true, 2, true);
         });
         run("Finish saves an unsaved page too", server -> {
-            server.stored(A, 4, false, true);
+            server.stored(A, 5, false, true);
             server.join(A);
             server.saveFails = true;
-            server.page(A, 5);
-            server.shows(A, true, 5, false);
+            server.page(A, 6);
+            server.shows(A, true, 6, false);
             server.saveFails = false;
-            server.ok(A, OnboardingFields.FINISH, 5);
-            server.shows(A, false, 5, true);
-            equal(text(5, true, true), server.read(A), "file");
+            server.ok(A, OnboardingFields.FINISH, 6);
+            server.shows(A, false, 6, true);
+            equal(text(6, true, true), server.read(A), "file");
         });
         run("the first opening saves an unsaved page too", server -> {
             server.join(A);
@@ -275,8 +331,8 @@ public final class OnboardingServiceSelfTest {
             server.shows(A, true, 1, true);
             server.opened(A);
             equal(List.of("start"), server.of(A, "start"), "its first guide protects");
-            server.page(A, 2, 3, 4, 5);
-            server.ok(A, OnboardingFields.FINISH, 5);
+            server.page(A, 2, 3, 4, 5, 6);
+            server.ok(A, OnboardingFields.FINISH, 6);
             for (Map.Entry<Path, String> file : before.entrySet()) {
                 equal(file.getValue(), Files.readString(file.getKey()), file.getKey().toString());
             }
@@ -294,8 +350,8 @@ public final class OnboardingServiceSelfTest {
             server.opened(B);
             server.page(B, 2, 3);
             server.events.clear();
-            server.page(A, 3, 4, 5);
-            server.ok(A, OnboardingFields.FINISH, 5);
+            server.page(A, 3, 4, 5, 6);
+            server.ok(A, OnboardingFields.FINISH, 6);
             server.sessions.quit(A);
             check(server.events.stream().noneMatch(event -> event.endsWith(B.toString())), "nothing happens to B");
             server.shows(B, true, 3, true);
@@ -321,7 +377,7 @@ public final class OnboardingServiceSelfTest {
             equal(1, server.of(A, "start").size(), "starts after a rejoin");
         });
         run("a finished record shown again", server -> {
-            server.stored(A, 5, true, false);
+            server.stored(A, 6, true, false);
             server.join(A);
             server.opened(A);
             equal(List.of(), server.events, "events");
@@ -379,27 +435,27 @@ public final class OnboardingServiceSelfTest {
             equal("end CLOSED " + A, server.events.get(0), "first event");
         });
         run("Finish ends it before the save", server -> {
-            server.stored(A, 5, false, false);
+            server.stored(A, 6, false, false);
             server.join(A);
             server.opened(A);
             server.events.clear();
-            server.ok(A, OnboardingFields.FINISH, 5);
+            server.ok(A, OnboardingFields.FINISH, 6);
             equal(List.of("end FINISH " + A, "saved", "held false " + A), server.events, "order");
         });
         run("Finish ends it also when the save fails", server -> {
-            server.stored(A, 5, false, false);
+            server.stored(A, 6, false, false);
             server.join(A);
             server.opened(A);
             server.events.clear();
             server.saveFails = true;
-            server.send(A, OnboardingFields.FINISH, 5);
+            server.send(A, OnboardingFields.FINISH, 6);
             equal(List.of("end FINISH " + A, "save failed"), server.events, "order");
         });
         run("Finish ends it also when it is refused", server -> {
             server.join(A);
             server.opened(A);
             server.events.clear();
-            equal("invalid_value", server.send(A, OnboardingFields.FINISH, 5).reasonCode(), "answer");
+            equal("invalid_value", server.send(A, OnboardingFields.FINISH, 6).reasonCode(), "answer");
             equal(List.of("end FINISH " + A), server.events, "events");
         });
     }
@@ -432,12 +488,12 @@ public final class OnboardingServiceSelfTest {
 
             equal("ok", update(player, OnboardingFields.OPENED, "1"), "opened");
             equal(text(1, false, true), Files.readString(file), "file");
-            for (int page = 2; page <= 5; page++) {
+            for (int page = 2; page <= 6; page++) {
                 equal("ok", update(player, OnboardingFields.PAGE, String.valueOf(page)), "page " + page);
             }
             equal("unsupported_action", update(player, "other", ""), "another action of the tab");
-            equal("ok", update(player, OnboardingFields.FINISH, "5"), "finish");
-            equal(text(5, true, true), Files.readString(file), "file");
+            equal("ok", update(player, OnboardingFields.FINISH, "6"), "finish");
+            equal(text(6, true, true), Files.readString(file), "file");
             equal("false", guide(player).get(OnboardingFields.DUE), "due");
 
             OnboardingService.onQuit(player);
@@ -467,15 +523,16 @@ public final class OnboardingServiceSelfTest {
     }
 
     /** Skips constructors that need a running server. Only the overridden members are used. */
-    private static <T> T stub(Class<T> type) throws Exception {
+    public static <T> T stub(Class<T> type) throws Exception {
         Field unsafe = Unsafe.class.getDeclaredField("theUnsafe");
         unsafe.setAccessible(true);
         return type.cast(((Unsafe) unsafe.get(null)).allocateInstance(type));
     }
 
-    private static final class TestPlayer extends ServerPlayer {
-        GameProfile profile;
-        TestServer testServer;
+    public static final class TestPlayer extends ServerPlayer {
+        public GameProfile profile;
+        public TestServer testServer;
+        public boolean operator;
         List<Component> messages;
 
         private TestPlayer() {
@@ -486,7 +543,7 @@ public final class OnboardingServiceSelfTest {
         @Override public UUID getUUID() { return profile.getId(); }
         @Override public Component getName() { return Component.literal(profile.getName()); }
         @Override public MinecraftServer getServer() { return testServer; }
-        @Override public boolean hasPermissions(int level) { return false; }
+        @Override public boolean hasPermissions(int level) { return operator; }
         @Override public void sendSystemMessage(Component message) { messages.add(message); }
     }
 
@@ -501,10 +558,11 @@ public final class OnboardingServiceSelfTest {
         @Override public List<ServerPlayer> getPlayers() { return List.copyOf(online.values()); }
     }
 
-    private static final class TestServer extends MinecraftServer {
-        Path worldRoot;
+    public static final class TestServer extends MinecraftServer {
+        public Path worldRoot;
         TestPlayers players;
-        boolean owner;
+        public boolean owner;
+        public boolean dedicated;
 
         private TestServer() {
             super(null, null, null, null, null, null, null, null);
@@ -512,7 +570,7 @@ public final class OnboardingServiceSelfTest {
 
         @Override public Path getWorldPath(LevelResource resource) { return worldRoot; }
         @Override public PlayerList getPlayerList() { return players; }
-        @Override public boolean isDedicatedServer() { return false; }
+        @Override public boolean isDedicatedServer() { return dedicated; }
         @Override protected boolean initServer() { throw new AssertionError("No live server"); }
         @Override public int getOperatorUserPermissionLevel() { return 4; }
         @Override public int getFunctionCompilationLevel() { return 2; }

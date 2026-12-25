@@ -10,7 +10,7 @@ import java.util.List;
 final class OnboardingNavigationSelfTest {
     static void runAll() {
         for (boolean mouse : new boolean[]{false, true}) {
-            for (int[] transition : new int[][]{{2, 3}, {3, 4}, {4, 3}}) {
+            for (int[] transition : new int[][]{{2, 3}, {3, 4}, {4, 3}, {4, 5}, {5, 4}, {5, 6}, {6, 5}}) {
                 int from = transition[0], to = transition[1];
                 var context = OnboardingNarrationSelfTest.context(from);
                 List<String> old = ids(context);
@@ -22,7 +22,7 @@ final class OnboardingNavigationSelfTest {
                 var next = ids(context);
                 int restored = OnboardingNavigation.restore(focus, to, next, next.stream().map(id -> true).toList());
                 check(restored == -1, (mouse ? "mouse" : "keyboard") + " " + from + " to " + to + " must not inherit focus");
-                if (from != 4) check(focus.index() < next.size() && !footer.equals(next.get(focus.index())), "r1 index restoration selects a different control");
+                if (from < 4) check(focus.index() < next.size() && !footer.equals(next.get(focus.index())), "r1 index restoration selects a different control");
                 check(context.sent.isEmpty(), "navigation never writes settings or data");
                 if (!mouse) {
                     for (int i = 0; i < 20; i++) check(!keys.press(257), "held Enter cannot press through pages or newly enabled settings");
@@ -72,7 +72,7 @@ final class OnboardingNavigationSelfTest {
         var column = new OnboardingPageContentSelfTest.Column(); OnboardingPages.build(context, column);
         List<String> ids = new ArrayList<>(column.actions.stream().map(OnboardingPageContentSelfTest.Action::id).toList());
         if (context.flow.page() == 4) ids.add("reject");
-        if (context.flow.page() >= 3) ids.add("back");
+        if (context.flow.hasBack()) ids.add("back");
         ids.add("next");
         return ids;
     }

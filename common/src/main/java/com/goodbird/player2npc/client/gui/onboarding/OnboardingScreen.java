@@ -7,10 +7,14 @@ import com.goodbird.player2npc.client.gui.UiLayoutRect;
 import com.goodbird.player2npc.client.gui.UiRenderCompat;
 import com.goodbird.player2npc.client.gui.telemetry.TelemetryGuideChoices;
 import com.goodbird.player2npc.companion.onboarding.OnboardingFields;
+import com.goodbird.player2npc.companion.onboarding.OnboardingPage;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -21,19 +25,21 @@ import net.minecraft.client.gui.navigation.CommonInputs;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-/** One object for all five pages, including Details/link-prompt returns and resizes. */
+/** One object for all pages, including Details/link-prompt returns and resizes. */
 public final class OnboardingScreen extends Screen implements OnboardingPages.Context {
     private record TextLine(int y, FormattedCharSequence text, int color, int indent, boolean bullet) { }
     private record Header(List<FormattedCharSequence> titleLines, List<FormattedCharSequence> pageLines,
                           int pageWidth, boolean enlarged, boolean stackedPage, float scale, int height) { }
     private record FixedLine(int x, int y, FormattedCharSequence text) { }
-    private record Control(String id, AbstractWidget widget, int top, int height, boolean inColumn) { }
+    private record Control(String id, AbstractWidget widget, int left, int top, int height, boolean inColumn) { }
     private final OnboardingClient owner;
     private final TelemetryGuideChoices data = new TelemetryGuideChoices();
     private final Runnable dataChanged = this::refresh;
     private final List<TextLine> lines = new ArrayList<>();
     private final List<Control> controls = new ArrayList<>();
     private final List<FixedLine> fixedLines = new ArrayList<>();
+    /** The fields of the page on screen, by their control's id. */
+    private final Map<String, OnboardingNumberField> numberFields = new HashMap<>();
     private final OnboardingNavigation navigation = new OnboardingNavigation();
     private final OnboardingNarration.Changes narrationChanges = new OnboardingNarration.Changes();
     private OnboardingNarration narration;
@@ -52,6 +58,8 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
     }
     @Override public OnboardingFlow flow() { return owner.flow; }
     @Override public OnboardingControls controls() { return owner.controls; }
+    @Override public OnboardingLimits limits() { return owner.limits; }
+    @Override public boolean hostsWorld() { return Minecraft.getInstance().hasSingleplayerServer(); }
     @Override public OnboardingConnectionProbe probe() { return owner.probe; }
     @Override public TelemetryGuideChoices data() { return data; }
     @Override public long tickNow() { return owner.ticks; }
@@ -66,16 +74,18 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
             rebuildingFocus = null;
             boolean firstNarration = narration == null;
             lines.clear(); controls.clear(); fixedLines.clear();
+            if (builtPage != flow().page()) numberFields.clear();
+            boolean dataPage = OnboardingPage.DATA.is(flow().page());
             int columnWidth = OnboardingLayout.at(width, height, 0).columnWidth();
             header = measureHeader(columnWidth, flow().page());
             int buttonWidth = Math.min(110, (columnWidth - 8) / 2);
-            boolean saving = flow().page() == 4 && data.saving();
+            boolean saving = dataPage && data.saving();
             Component waiting = Component.translatable(OnboardingPages.UI + "state.loading");
             Component backReason = saving || flow().finishing() ? waiting : null;
             Component nextReason = backReason != null ? backReason
-                    : flow().page() == 1 && !probe().connected() ? OnboardingPages.text("connect.next_locked") : null;
+                    : OnboardingPage.CONNECT.is(flow().page()) && !probe().connected() ? OnboardingPages.text("connect.next_locked") : null;
             int rejectButtonHeight = buttonHeight(OnboardingPages.text("data.reject_all"), columnWidth);
-            int rejectHeight = flow().page() == 4 ? rejectButtonHeight + 4 + (saving ? reasonHeight(waiting, columnWidth) : 0) : 0;
+            int rejectHeight = dataPage ? rejectButtonHeight + 4 + (saving ? reasonHeight(waiting, columnWidth) : 0) : 0;
             layout = OnboardingLayout.at(width, height, rejectHeight,
                     Math.max(reasonHeight(backReason, buttonWidth), reasonHeight(nextReason, buttonWidth)), header.height());
             contentHeight = 0;
@@ -101,13 +111,29 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
                     if (unknown != null) toggle.withNarratedState(unknown);
                     addControl(id, toggle, active, 20);
                 }
+                @Override public void number(String id, Component title, Component saved, String shown, Component empty,
+                                             Consumer<String> typed, Runnable save) {
+                    int available = layout.columnWidth() - 6;
+                    Component saveTitle = Component.translatable(OnboardingPages.UI + "action.save");
+                    int saveWidth = OnboardingLayout.saveWidth(available, font.width(saveTitle));
+                    int fieldWidth = OnboardingLayout.fieldWidth(available, saveWidth);
+                    var field = numberFields.computeIfAbsent(id, ignored -> new OnboardingNumberField(font, fieldWidth, title));
+                    field.setWidth(fieldWidth);
+                    field.show(title, shown, empty, typed, save);
+                    addControl(id, field, true, 0, 20, false);
+                    addControl(OnboardingPages.saveId(id), new Player2NpcButtonWidget(0, 0, saveWidth, 20, saveTitle, true, save),
+                            true, fieldWidth + OnboardingLayout.ROW_GAP, 20, true);
+                }
+                @Override public void live(String id, Component text, boolean problem) {
+                    addText(text, problem ? Player2NpcUiTheme.WARN : Player2NpcUiTheme.TEXT, 0, false, 5);
+                }
             };
             narration = new OnboardingNarration(flow().page(), column);
             OnboardingPages.build(this, narration);
             // At small GUI sizes the hint belongs in the column, never between clipped footer buttons.
             narration.gap(8);
             narration.text(OnboardingPages.text("escape_hint"));
-            if (flow().page() == 4) {
+            if (dataPage) {
                 var reject = new WrappedButton(layout.columnX(), layout.rejectY(), layout.columnWidth(),
                         rejectButtonHeight, OnboardingPages.text("data.reject_all"), false, () -> {
                     data.turnAllOff(goOn -> { if (goOn) next(); refresh(); });
@@ -115,16 +141,16 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
                 });
                 reject.active = !data.saving();
                 addRenderableWidget(reject);
-                controls.add(new Control("reject", reject, 0, reject.getHeight(), false));
+                controls.add(new Control("reject", reject, 0, 0, reject.getHeight(), false));
                 narration.control("reject", reject.getMessage());
                 if (saving) fixedReason("reject", waiting, layout.columnX(), layout.rejectY() + reject.getHeight() + 2, layout.columnWidth());
             }
-            if (flow().page() >= 3) footer("back", layout.columnX(), buttonWidth, Component.translatable(
+            if (flow().hasBack()) footer("back", layout.columnX(), buttonWidth, Component.translatable(
                     OnboardingPages.UI + "action.back"), backReason, this::back);
             footer("next", layout.columnX() + layout.columnWidth() - buttonWidth, buttonWidth,
-                    OnboardingPages.text(flow().page() == 5 ? "finish" : "next"),
+                    OnboardingPages.text(flow().lastPage() ? "finish" : "next"),
                     nextReason, () -> {
-                        if (flow().page() == 5) owner.finish(); else next();
+                        if (flow().lastPage()) owner.finish(); else next();
                     });
             position();
             int restored = OnboardingNavigation.restore(oldFocus, flow().page(), controls.stream().map(Control::id).toList(),
@@ -153,7 +179,7 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
     }
     private Header measureHeader(int columnWidth, int pageNumber) {
         Component title = OnboardingPages.text(OnboardingPages.title(pageNumber)).copy().withStyle(ChatFormatting.BOLD);
-        Component page = OnboardingPages.text("page", pageNumber, 5);
+        Component page = OnboardingPages.text("page", pageNumber, OnboardingPage.LAST);
         int pageWidth = Math.min(columnWidth / 2, font.width(page));
         int titleWidth = Math.max(1, columnWidth - pageWidth - 8);
         double guiScale = Minecraft.getInstance().getWindow().getGuiScale();
@@ -185,7 +211,7 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
         var button = new Player2NpcButtonWidget(x, layout.footerY(), width, 20, title, true, action);
         button.active = reason == null;
         addRenderableWidget(button);
-        controls.add(new Control(id, button, 0, 20, false));
+        controls.add(new Control(id, button, 0, 0, 20, false));
         narration.control(id, title);
         if (reason != null) fixedReason(id, reason, x, layout.footerY() + 22, width);
     }
@@ -203,10 +229,13 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
         contentHeight += gapAfter;
     }
     private void addControl(String id, AbstractWidget widget, boolean active, int height) {
+        addControl(id, widget, active, 0, height, true);
+    }
+    private void addControl(String id, AbstractWidget widget, boolean active, int left, int height, boolean endsRow) {
         widget.active = active;
         addRenderableWidget(widget);
-        controls.add(new Control(id, widget, contentHeight, height, true));
-        contentHeight += height + 6;
+        controls.add(new Control(id, widget, left, contentHeight, height, true));
+        if (endsRow) contentHeight += height + 6;
     }
     private int scroll() { return navigation.scroll(flow().page()); }
     private void position() {
@@ -215,11 +244,12 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
         for (Control control : controls) {
             if (!control.inColumn()) continue;
             var widget = control.widget();
-            widget.setX(layout.columnX()); widget.setY(layout.columnY() + control.top() - scroll());
+            widget.setX(layout.columnX() + control.left()); widget.setY(layout.columnY() + control.top() - scroll());
             widget.visible = widget.getY() + control.height() > layout.columnY()
                     && widget.getY() < layout.columnY() + layout.columnHeight();
             if (widget instanceof Player2NpcToggleWidget toggle) toggle.withClip(clip);
             if (widget instanceof Player2NpcButtonWidget button) button.withClip(clip);
+            if (widget instanceof OnboardingNumberField field) field.withClip(clip);
         }
     }
     @Override public void refresh() { refreshNeeded = true; }
@@ -232,13 +262,14 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
     }
     private void next() {
         if (!owner.current(this)) return;
-        if (flow().next(probe().connected(), flow().page() == 4 && data.saving())) changedPage();
+        if (flow().next(probe().connected(), OnboardingPage.DATA.is(flow().page()) && data.saving())) changedPage();
     }
     private void back() {
         if (!owner.current(this)) return;
-        if (flow().back(flow().page() == 4 && data.saving())) changedPage();
+        if (flow().back(OnboardingPage.DATA.is(flow().page()) && data.saving())) changedPage();
     }
     private void changedPage() {
+        limits().leave(owner.ticks);
         owner.send(OnboardingFields.PAGE, flow().page());
         owner.pageOpened(); refresh();
     }
@@ -264,12 +295,18 @@ public final class OnboardingScreen extends Screen implements OnboardingPages.Co
             focus(targets.get(index));
             return true;
         }
-        if (key == 266 || key == 267 || key == 268 || key == 269) {
+        // Home and End move the cursor while the player is in a field.
+        boolean typing = getFocused() instanceof OnboardingNumberField;
+        if (key == 266 || key == 267 || !typing && (key == 268 || key == 269)) {
             navigation.scroll(flow().page(), key == 268 ? 0 : key == 269 ? contentHeight
                     : scroll() + (key == 266 ? -1 : 1) * Math.max(10, layout.columnHeight() - 20));
             position(); return true;
         }
         return super.keyPressed(key, scanCode, modifiers);
+    }
+    /** The old page's field still has the focus until the new page is built. */
+    @Override public boolean charTyped(char typed, int modifiers) {
+        return builtPage != flow().page() || super.charTyped(typed, modifiers);
     }
     @Override public boolean keyReleased(int key, int scanCode, int modifiers) {
         navigation.release(key);

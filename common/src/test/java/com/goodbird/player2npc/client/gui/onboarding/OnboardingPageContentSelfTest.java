@@ -18,10 +18,12 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 final class OnboardingPageContentSelfTest {
     record Action(String id, Component title, boolean active, Runnable press) { }
     record Line(String kind, Component text) { }
+    record Number(String id, Component title, Component saved, String shown, Component empty, Consumer<String> typed, Runnable save) { }
     static final class Column implements OnboardingPages.Column {
         final List<Component> text = new ArrayList<>();
         final List<Line> lines = new ArrayList<>();
         final List<Action> actions = new ArrayList<>();
+        final List<Number> numbers = new ArrayList<>();
         private void add(String kind, Component value) { text.add(value); lines.add(new Line(kind, value)); }
         @Override public void text(Component value) { add("text", value); }
         @Override public void heading(Component value) { add("heading", value); }
@@ -32,6 +34,13 @@ final class OnboardingPageContentSelfTest {
         @Override public void status(Component value, boolean connected, boolean checking) { add(connected ? "good" : checking ? "checking" : "status-warning", value); }
         @Override public void button(String id, Component title, boolean active, Runnable action) { actions.add(new Action(id, title, active, action)); }
         @Override public void toggle(String id, Component title, boolean on, boolean active, Component unknown, Runnable action) { actions.add(new Action(id, title, active, action)); }
+        @Override public void number(String id, Component title, Component saved, String shown, Component empty, Consumer<String> typed, Runnable save) {
+            numbers.add(new Number(id, title, saved, shown, empty, typed, save));
+            lines.add(new Line("number", title));
+            actions.add(new Action(id, title, true, () -> { }));
+            actions.add(new Action(OnboardingPages.saveId(id), Component.translatable(OnboardingPages.UI + "action.save"), true, save));
+        }
+        @Override public void live(String id, Component value, boolean problem) { add(problem ? "live-problem" : "live", value); }
         boolean has(String key) { return text.stream().anyMatch(c -> key.equals(key(c))); }
         boolean hasKind(String kind, String key) { return lines.stream().anyMatch(line -> kind.equals(line.kind()) && key.equals(key(line.text()))); }
         Action action(String key) { return actions.stream().filter(a -> key.equals(key(a.title()))).findFirst().orElseThrow(); }
@@ -44,6 +53,11 @@ final class OnboardingPageContentSelfTest {
             @Override public void send(Player2NpcTab tab, String action, String value) { sent.add(tab + ":" + action + ":" + value); }
             @Override public void request(Player2NpcTab tab) { }
         });
+        boolean host = true;
+        OnboardingLimits limits = new OnboardingLimits(new OnboardingLimits.Port() {
+            @Override public void save(String action, int value) { sent.add("BUDGET:" + action + ":" + value); }
+            @Override public void request() { }
+        });
         final OnboardingConnectionProbe probe = new OnboardingConnectionProbe(new OnboardingConnectionProbe.Port() {
             @Override public OnboardingConnectionProbe.Connection check() { throw new AssertionError("builder cannot check"); }
             @Override public void serverCheck() { }
@@ -54,6 +68,8 @@ final class OnboardingPageContentSelfTest {
         Context(int page) { flow = OnboardingFlowSelfTest.due(page); }
         @Override public OnboardingFlow flow() { return flow; }
         @Override public OnboardingControls controls() { return controls; }
+        @Override public OnboardingLimits limits() { return limits; }
+        @Override public boolean hostsWorld() { return host; }
         @Override public OnboardingConnectionProbe probe() { return probe; }
         @Override public TelemetryGuideChoices data() { if (data == null) throw new AssertionError("data fixture required"); return data; }
         @Override public long tickNow() { return 0; }
@@ -118,7 +134,7 @@ final class OnboardingPageContentSelfTest {
         check(context.sent.isEmpty(), "autonomy never written by page construction");
         column.action(OnboardingPages.KEY + "companions.autonomous").press().run();
         check(context.sent.equals(List.of("BEHAVIOR:" + AutonomyWiring.ACTION + ":false")), "actual page 3 switch wiring");
-        context = new Context(5); column = build(context);
+        context = new Context(6); column = build(context);
         check(context.sent.isEmpty() && column.actions.size() == 2, "help has only website and Discord actions");
         for (Component text : column.text) {
             if (key(text).endsWith("_key")) {
@@ -140,8 +156,8 @@ final class OnboardingPageContentSelfTest {
         context.flow.accept(Map.of(OnboardingFields.DUE, "true", OnboardingFields.PAGE_SAVED, "true"));
         check(!build(context).has(OnboardingPages.KEY + "page_not_saved"), "actual content removes warning");
     }
-    private static Column build(Context context) { var result = new Column(); OnboardingPages.build(context, result); return result; }
-    private static String key(Component component) { return component.getContents() instanceof TranslatableContents text ? text.getKey() : ""; }
+    static Column build(Context context) { var result = new Column(); OnboardingPages.build(context, result); return result; }
+    static String key(Component component) { return component.getContents() instanceof TranslatableContents text ? text.getKey() : ""; }
     private static boolean boldArgument(Column column, String parentKey, String argumentKey) {
         for (Line line : column.lines) {
             if (!key(line.text()).equals(OnboardingPages.KEY + parentKey)

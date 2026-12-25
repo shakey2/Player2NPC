@@ -37,13 +37,30 @@ public final class OnboardingStorageSelfTest {
             Files.createDirectories(file.getParent());
 
             usable(cases, file, "a full record", text(3, false, true), 3, false, true);
-            usable(cases, file, "finished", text(5, true, true), 5, true, true);
+            usable(cases, file, "finished", text(6, true, true), 6, true, true);
             usable(cases, file, "finished is no boolean", "{\"page\":4,\"finished\":\"true\"}", 4, false, false);
             usable(cases, file, "page missing", "{\"schemaVersion\":1,\"finished\":false}", 1, false, false);
             for (String page : List.of("0", "6", "-1", "2.5", "\"3\"", "null", "[3]", "99999999999999999999")) {
                 usable(cases, file, "page " + page, "{\"schemaVersion\":1,\"page\":" + page
                         + ",\"finished\":false,\"protectionUsed\":false}", 1, false, false);
             }
+            for (int page = 1; page <= 5; page++) {
+                // The guide with five pages wrote no name; its last page is the last page still.
+                usable(cases, file, "page " + page + " of five", "{\"schemaVersion\":1,\"page\":" + page
+                        + ",\"finished\":false,\"protectionUsed\":true}", page == 5 ? 6 : page, false, true);
+            }
+            usable(cases, file, "page 5 of five, finished",
+                    "{\"schemaVersion\":1,\"page\":5,\"finished\":true,\"protectionUsed\":true}", 6, true, true);
+            usable(cases, file, "the name decides, not the number",
+                    "{\"schemaVersion\":1,\"page\":2,\"pageName\":\"help\"}", 6, false, false);
+            usable(cases, file, "a name without a number",
+                    "{\"schemaVersion\":1,\"pageName\":\"limits\"}", 5, false, false);
+            usable(cases, file, "a newer version's page",
+                    "{\"schemaVersion\":1,\"page\":4,\"pageName\":\"weather\"}", 4, false, false);
+            usable(cases, file, "a newer version's page with a number of its own",
+                    "{\"schemaVersion\":1,\"page\":7,\"pageName\":\"weather\",\"finished\":true}", 1, true, false);
+            usable(cases, file, "a name that is no text",
+                    "{\"schemaVersion\":1,\"page\":5,\"pageName\":5}", 6, false, false);
             usable(cases, file, "mark missing", "{\"schemaVersion\":1,\"page\":2}", 2, false, false);
             usable(cases, file, "mark false", text(2, false, false), 2, false, false);
             for (String mark : List.of("true", "null", "0", "\"false\"", "{}", "[]")) {
@@ -76,15 +93,17 @@ public final class OnboardingStorageSelfTest {
                 Files.delete(file);
             });
 
-            cases.run("every write has all four fields", () -> {
+            cases.run("every write has all five fields", () -> {
                 STORAGE.save(file, OnboardingRecord.missing().withPage(3).withProtectionUsed());
-                equal("{\"schemaVersion\":1,\"page\":3,\"finished\":false,\"protectionUsed\":true}",
+                equal("{\"schemaVersion\":1,\"page\":3,\"pageName\":\"companions\",\"finished\":false,"
+                                + "\"protectionUsed\":true}",
                         Files.readString(file), "file");
                 STORAGE.save(file, OnboardingRecord.missing());
-                equal("{\"schemaVersion\":1,\"page\":1,\"finished\":false,\"protectionUsed\":false}",
+                equal("{\"schemaVersion\":1,\"page\":1,\"pageName\":\"connect\",\"finished\":false,"
+                                + "\"protectionUsed\":false}",
                         Files.readString(file), "file");
-                STORAGE.save(file, OnboardingRecord.missing().withPage(5).withFinished().withProtectionUsed());
-                loads(file, 5, true, true, false);
+                STORAGE.save(file, OnboardingRecord.missing().withPage(6).withFinished().withProtectionUsed());
+                loads(file, 6, true, true, false);
             });
             cases.run("saving replaces a damaged file and keeps no copy", () -> {
                 Files.writeString(file, "{broken");

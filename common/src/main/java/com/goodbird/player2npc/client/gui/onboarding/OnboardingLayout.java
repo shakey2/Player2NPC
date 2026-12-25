@@ -25,6 +25,15 @@ public record OnboardingLayout(int x, int y, int width, int height, int rejectHe
     public int columnHeight() { return Math.max(0, height - headerHeight - 30 - rejectHeight - footerReasonHeight); }
     public int footerY() { return y + height - 26 - footerReasonHeight; }
     public int rejectY() { return y + height - 30 - rejectHeight - footerReasonHeight + 2; }
+    /** Between a number field and its Save button. */
+    public static final int ROW_GAP = 4;
+    /** Save shows its whole word where it can; the field always keeps room for seven digits. */
+    public static int saveWidth(int available, int titleWidth) {
+        return Math.min(available - 54 - ROW_GAP, Math.max(50, titleWidth + 12));
+    }
+    public static int fieldWidth(int available, int saveWidth) {
+        return Math.min(110, available - saveWidth - ROW_GAP);
+    }
     public static int clampScroll(int desired, int contentHeight, int viewportHeight) {
         return Math.clamp(desired, 0, Math.max(0, contentHeight - viewportHeight));
     }

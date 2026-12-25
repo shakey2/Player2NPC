@@ -1,5 +1,6 @@
 package com.goodbird.player2npc.client.gui.onboarding;
 
+import com.goodbird.player2npc.companion.onboarding.OnboardingPage;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -9,7 +10,7 @@ import java.util.function.IntPredicate;
 final class OnboardingNavigation {
     record Focus(int page, int index, String id) { }
     private final Set<Integer> held = new HashSet<>();
-    private final int[] scrolls = new int[6];
+    private final int[] scrolls = new int[OnboardingPage.LAST + 1];
 
     int scroll(int page) { return scrolls[page]; }
     void scroll(int page, int value) { scrolls[page] = value; }

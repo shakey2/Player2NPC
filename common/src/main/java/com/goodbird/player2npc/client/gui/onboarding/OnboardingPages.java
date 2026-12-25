@@ -5,7 +5,9 @@ import com.goodbird.player2npc.client.gui.Player2NpcTab;
 import com.goodbird.player2npc.client.gui.settings.PresetChoices;
 import com.goodbird.player2npc.client.gui.settings.SettingResultText;
 import com.goodbird.player2npc.client.gui.telemetry.TelemetryGuideChoices;
+import com.goodbird.player2npc.companion.onboarding.OnboardingPage;
 import java.util.Map;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
@@ -18,6 +20,16 @@ public final class OnboardingPages {
         void text(Component text);
         void button(String id, Component title, boolean active, Runnable action);
         void toggle(String id, Component title, boolean on, boolean active, Component unknown, Runnable action);
+        /**
+         * A field for a number and its Save button, {@link #saveId}.
+         *
+         * @param shown the text in the field: the player's draft, or the saved number
+         * @param empty what it means that the field is empty
+         */
+        void number(String id, Component title, Component saved, String shown, Component empty,
+                    Consumer<String> typed, Runnable save);
+        /** A line that follows the player's typing. It is told with its control, not as a change of the page. */
+        default void live(String id, Component text, boolean problem) { text(text); }
         default void heading(Component text) { text(text); }
         default void intro(Component text) { text(text); }
         default void bullet(Component text) { text(text); }
@@ -31,6 +43,9 @@ public final class OnboardingPages {
     public interface Context {
         OnboardingFlow flow();
         OnboardingControls controls();
+        OnboardingLimits limits();
+        /** The player opened this world on their own computer. */
+        boolean hostsWorld();
         OnboardingConnectionProbe probe();
         TelemetryGuideChoices data();
         long tickNow();
@@ -40,15 +55,20 @@ public final class OnboardingPages {
     public static Component text(String key, Object... args) { return Component.translatable(KEY + key, args); }
     public static Component menuKey() { return Component.keybind("key.player2npc.open_character_screen"); }
     private static Component bold(Component text) { return text.copy().withStyle(ChatFormatting.BOLD); }
+    static String saveId(String id) { return id + ".save"; }
     public static String title(int page) {
-        return switch (page) { case 1 -> "connect.title"; case 2 -> "routing.title";
-            case 3 -> "companions.title"; case 4 -> "data.title"; default -> "help.title"; };
+        return switch (OnboardingPage.of(page)) { case CONNECT -> "connect.title"; case ROUTING -> "routing.title";
+            case COMPANIONS -> "companions.title"; case DATA -> "data.title"; case LIMITS -> "limits.title";
+            case HELP -> "help.title"; };
     }
     public static void build(Context screen, Column column) {
         var flow = screen.flow(); var controls = screen.controls(); var probe = screen.probe();
         if (!flow.pageSaved()) column.text(text("page_not_saved"));
-        switch (flow.page()) {
-            case 1 -> {
+        if (screen.limits().lostAfterLeaving()) {
+            column.warning(text("limits.not_saved", bold(menuKey()), bold(budgetTab())));
+        }
+        switch (OnboardingPage.of(flow.page())) {
+            case CONNECT -> {
                 if (probe.server()) {
                     column.heading(text("connect.server_heading"));
                     column.bullet(text("connect.server_app"));
@@ -78,7 +98,7 @@ public final class OnboardingPages {
                 column.status(statusText, connected, checking);
                 column.context("authorize", statusText);
             }
-            case 2 -> {
+            case ROUTING -> {
                 column.intro(text("routing.intro"));
                 column.text(text("routing.benefit"));
                 setting(screen, column, OnboardingControls.ROUTING, UI + "settings.owner.modelRouting.title");
@@ -95,7 +115,7 @@ public final class OnboardingPages {
                 column.context(OnboardingControls.PRESET.action(), text("routing.web_warning"));
                 column.text(text("routing.later", bold(menuKey())));
             }
-            case 3 -> {
+            case COMPANIONS -> {
                 Map<String, String> fields = controls.snapshot(Player2NpcTab.BEHAVIOR);
                 Component sharedScope = text("companions.shared_scope_heading");
                 column.heading(sharedScope);
@@ -127,7 +147,7 @@ public final class OnboardingPages {
                 column.context(OnboardingControls.AUTONOMY.action(), text("companions.autonomy_scope"),
                         text("companions.autonomous_scope_help"), warning);
             }
-            case 4 -> {
+            case DATA -> {
                 TelemetryGuideChoices data = screen.data();
                 if (!data.uiEnabled()) {
                     column.text(text("data.no_ui"));
@@ -184,7 +204,8 @@ public final class OnboardingPages {
                 }
                 column.text(text("data.later_hint"));
             }
-            case 5 -> {
+            case LIMITS -> limits(screen, column);
+            case HELP -> {
                 column.heading(text("help.keys_heading"));
                 column.bullet(text("help.menu_key", bold(menuKey())));
                 column.bullet(text("help.voice_key", bold(Component.keybind("key.player2npc.tts_toggle"))));
@@ -204,11 +225,91 @@ public final class OnboardingPages {
                 if (flow.finishFailed()) column.text(text("finish_failed"));
                 if (flow.finishing()) column.text(Component.translatable(UI + "state.loading"));
             }
-            default -> throw new IllegalStateException("invalid page");
         }
-        if ((flow.page() == 2 || flow.page() == 3) && controls.result() != null) {
+        if (OnboardingControls.tab(flow.page()) != null && controls.result() != null) {
             column.text("unavailable".equals(controls.result()) || "version_mismatch".equals(controls.result())
                     ? text("locked.unavailable") : SettingResultText.actionResultComponent(controls.result()));
+        }
+    }
+    private static Component budgetTab() { return Component.translatable(UI + "tab.budget"); }
+    /** Two limits only, both of them stops. The soft limits and the length of the time stay in the Budget tab. */
+    private static void limits(Context screen, Column column) {
+        var limits = screen.limits();
+        boolean editable = limits.access() == OnboardingLimits.Access.EDITABLE;
+        if (editable || limits.access() == OnboardingLimits.Access.LOADING) {
+            column.intro(text("limits.intro"));
+            column.text(text("limits.zero"));
+        }
+        switch (limits.access()) {
+            case LOADING -> column.text(Component.translatable(UI + "state.loading"));
+            case UNAVAILABLE -> column.text(text("locked.unavailable"));
+            case READ_ONLY -> column.warning(Component.translatable("command.player2npc.budget.shared_host_or_op_required"));
+            case LOAD_FAILED -> column.warning(SettingResultText.actionResultComponent("load_failed"));
+            case EDITABLE -> column.text(text(!limits.shared() ? "limits.scope_own"
+                    : screen.hostsWorld() ? "limits.scope_shared" : "limits.scope_server"));
+        }
+        if (limits.access() != OnboardingLimits.Access.LOADING && limits.access() != OnboardingLimits.Access.UNAVAILABLE) {
+            int minutes = limits.windowMinutes();
+            column.gap(7);
+            limit(screen, column, OnboardingLimits.CALLS,
+                    minutes == 60 ? text("limits.calls_hour") : text("limits.calls_minutes", String.valueOf(minutes)),
+                    text("limits.calls_help"));
+            column.gap(7);
+            limit(screen, column, OnboardingLimits.JOULES, text("limits.joules"), text("limits.joules_help"));
+        }
+        if (!editable) return;
+        column.gap(7);
+        column.text(text("limits.later", bold(menuKey()), bold(budgetTab()),
+                Component.translatable(UI + "budget.hard_calls"), Component.translatable(UI + "budget.hard_joules")));
+    }
+    private static void limit(Context screen, Column column, OnboardingLimits.Limit limit, Component title, Component help) {
+        var limits = screen.limits();
+        String id = "limits." + limit.id();
+        boolean off = limits.saved(limit) == 0;
+        Component saved = off ? text("limits.none") : Component.literal(String.valueOf(limits.saved(limit)));
+        column.heading(title);
+        if (limits.access() != OnboardingLimits.Access.EDITABLE) {
+            column.intro(saved);
+            column.text(help);
+        } else {
+            column.number(id, title, saved, limits.text(limit), off ? saved : Component.empty(),
+                    typed -> { limits.type(limit, typed); screen.refresh(); },
+                    () -> { limits.save(limit, screen.tickNow()); screen.refresh(); });
+            limitStatus(limits, column, id, limit);
+            column.explanation(id, help);
+        }
+        if (limits.soft(limit) > 0) {
+            column.explanation(id, text("limits.soft_note", String.valueOf(limits.soft(limit)), bold(budgetTab())));
+        }
+    }
+    /** At most one line under a field: what is wrong with the typed number, or what became of the last one. */
+    private static void limitStatus(OnboardingLimits limits, Column column, String id, OnboardingLimits.Limit limit) {
+        Component problem = switch (limits.problem(limit)) {
+            case NONE -> null;
+            case NOT_A_NUMBER -> text("limits.error_number");
+            case TOO_HIGH -> text("limits.error_max", String.valueOf(limit.maximum()));
+            case NOT_ABOVE_SOFT -> text("limits.error_soft", String.valueOf(limits.soft(limit)), bold(budgetTab()));
+        };
+        String result = limits.result(limit);
+        if (limits.waiting(limit) && !limits.changed(limit)) {
+            column.live(id, Component.translatable(UI + "state.loading"), false);
+        } else if (problem != null) {
+            column.live(id, problem, true);
+        } else if (OnboardingLimits.OK.equals(result)) {
+            Component done = SettingResultText.actionResultComponent(result);
+            column.status(done, true, false);
+            column.context(id, done);
+        } else if (OnboardingLimits.UNCHANGED.equals(result)) {
+            column.explanation(id, text("limits.unchanged"));
+        } else if (result != null) {
+            Component failed = OnboardingLimits.UNAVAILABLE.equals(result) ? text("locked.unavailable")
+                    : "invalid_value".equals(result) ? text("limits.refused", bold(budgetTab()))
+                    : SettingResultText.actionResultComponent(result);
+            column.warning(failed);
+            column.context(id, failed);
+        } else if (limits.changed(limit)) {
+            column.live(id, text("limits.unsaved", bold(Component.translatable(UI + "action.save")), bold(text("next")),
+                    bold(Component.translatable(UI + "action.back"))), false);
         }
     }
     private static void setting(Context screen, Column column, OnboardingControls.Entry entry, String title) {

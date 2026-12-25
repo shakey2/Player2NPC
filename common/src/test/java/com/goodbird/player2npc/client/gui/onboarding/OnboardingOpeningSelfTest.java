@@ -32,7 +32,7 @@ final class OnboardingOpeningSelfTest {
             throw new AssertionError("fixture send must throw");
         } catch (IllegalStateException expected) { }
         check(dismissed[0] == 1 && flow.state() == OnboardingFlow.State.CLOSED, "post-send failure still dismisses/fences closed");
-        var finishing = OnboardingFlowSelfTest.due(5); finishing.shown(); finishing.finish(0); finishing.replaced();
+        var finishing = OnboardingFlowSelfTest.due(6); finishing.shown(); finishing.finish(0); finishing.replaced();
         check(!finishing.close(), "ordinary Esc stays locked during Finish");
         List<String> sent = new ArrayList<>();
         OnboardingClient.openScreen(Object::new, candidate -> { throw new LinkageError("resume failed"); }, candidate -> true,

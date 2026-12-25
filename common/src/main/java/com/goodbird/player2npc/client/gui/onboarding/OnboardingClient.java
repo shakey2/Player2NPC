@@ -6,6 +6,7 @@ import com.goodbird.player2npc.client.gui.GuiSnapshotRouter;
 import com.goodbird.player2npc.client.gui.Player2NpcTab;
 import com.goodbird.player2npc.companion.AutomatoneEntity;
 import com.goodbird.player2npc.companion.onboarding.OnboardingFields;
+import com.goodbird.player2npc.companion.onboarding.OnboardingPage;
 import com.goodbird.player2npc.network.GuiSnapshotPacket;
 import com.goodbird.player2npc.network.GuiSnapshotRequestPacket;
 import com.goodbird.player2npc.network.GuiUpdatePacket;
@@ -35,6 +36,7 @@ public final class OnboardingClient {
     });
     final OnboardingFlow flow = new OnboardingFlow();
     final OnboardingControls controls;
+    final OnboardingLimits limits;
     final OnboardingConnectionProbe probe;
     long ticks;
     private Map<String, String> guideFields = Map.of();
@@ -47,6 +49,14 @@ public final class OnboardingClient {
                 sendText(tab, action, value);
             }
             @Override public void request(Player2NpcTab tab) { OnboardingClient.this.request(tab); }
+        });
+        limits = new OnboardingLimits(new OnboardingLimits.Port() {
+            @Override public void save(String action, int value) {
+                Minecraft client = Minecraft.getInstance();
+                if (client.level != null) NetworkManager.sendToServer(Player2NPC.GUI_UPDATE_PACKET_ID,
+                        budgetPacket(client.level.registryAccess(), action, value));
+            }
+            @Override public void request() { OnboardingClient.this.request(Player2NpcTab.BUDGET); }
         });
         probe = new OnboardingConnectionProbe(new OnboardingConnectionProbe.Port() {
             @Override public OnboardingConnectionProbe.Connection check() {
@@ -65,7 +75,7 @@ public final class OnboardingClient {
             }
             @Override public void openLink(String link, boolean server) {
                 Minecraft client = Minecraft.getInstance();
-                if (screen == null || !screen.ownsDisplay() || flow.page() != 1) return;
+                if (screen == null || !screen.ownsDisplay() || !OnboardingPage.CONNECT.is(flow.page())) return;
                 if (!server) { ExternalLinks.openUrl(link); return; }
                 OnboardingScreen parent = screen;
                 client.setScreen(new ConfirmLinkScreen(yes -> {
@@ -89,11 +99,12 @@ public final class OnboardingClient {
     }
     private void accept(GuiSnapshotPacket packet) {
         controls.accept(packet.tab(), packet.fields());
+        limits.accept(packet.tab(), packet.fields());
         if (packet.tab() == Player2NpcTab.GETTING_STARTED) {
             flow.accept(packet.fields());
             if (packet.fields().containsKey(OnboardingFields.DUE)) {
                 guideFields = packet.fields();
-                if (screen != null && screen.ownsDisplay() && flow.page() == 1
+                if (screen != null && screen.ownsDisplay() && OnboardingPage.CONNECT.is(flow.page())
                         && flow.state() != OnboardingFlow.State.CLOSED) {
                     probe.show(guideFields.getOrDefault(OnboardingFields.CHECKED_BY, ""));
                     probe.accept(guideFields);
@@ -105,8 +116,9 @@ public final class OnboardingClient {
     private void tick(Minecraft client) {
         ticks++;
         boolean controlTimeout = controls.tick(ticks);
+        boolean limitTimeout = limits.tick(ticks);
         boolean finishTimeout = flow.tick(ticks);
-        if (controlTimeout || finishTimeout) {
+        if (controlTimeout || limitTimeout || finishTimeout) {
             if (flow.finishFailed()) request(Player2NpcTab.GETTING_STARTED);
             refresh();
         }
@@ -159,13 +171,17 @@ public final class OnboardingClient {
     }
     void pageOpened() {
         controls.open(flow.page());
-        if (flow.page() == 1 && screen != null && screen.ownsDisplay()) {
+        limits.open(flow.page());
+        if (OnboardingPage.CONNECT.is(flow.page()) && screen != null && screen.ownsDisplay()) {
             probe.show(guideFields.getOrDefault(OnboardingFields.CHECKED_BY, ""));
             probe.accept(guideFields);
         } else probe.stop();
     }
     void finish() {
-        if (flow.finish(ticks)) { send(OnboardingFields.FINISH, 5); refresh(); }
+        if (flow.finish(ticks)) {
+            limits.leave(ticks);
+            send(OnboardingFields.FINISH, OnboardingPage.LAST); refresh();
+        }
     }
     void send(String action, int page) {
         Minecraft client = Minecraft.getInstance();
@@ -174,6 +190,10 @@ public final class OnboardingClient {
     }
     static net.minecraft.network.RegistryFriendlyByteBuf pagePacket(net.minecraft.core.RegistryAccess access, String action, int page) {
         return GuiUpdatePacket.createText(access, Player2NpcTab.GETTING_STARTED, action, String.valueOf(page));
+    }
+    /** The Budget tab reads the packet's number, never its text. */
+    static net.minecraft.network.RegistryFriendlyByteBuf budgetPacket(net.minecraft.core.RegistryAccess access, String action, int value) {
+        return GuiUpdatePacket.create(access, Player2NpcTab.BUDGET, action, value);
     }
     private void sendText(Player2NpcTab tab, String action, String value) {
         Minecraft client = Minecraft.getInstance();
@@ -189,6 +209,6 @@ public final class OnboardingClient {
     boolean current(OnboardingScreen candidate) { return screen == candidate; }
     void added() { displayed = false; }
     private void quit() {
-        probe.reset(); controls.reset(); flow.quit(); guideFields = Map.of(); screen = null; displayed = false;
+        probe.reset(); controls.reset(); limits.reset(); flow.quit(); guideFields = Map.of(); screen = null; displayed = false;
     }
 }

@@ -1,13 +1,14 @@
 package com.goodbird.player2npc.client.gui.onboarding;
 
 import com.goodbird.player2npc.companion.onboarding.OnboardingFields;
+import com.goodbird.player2npc.companion.onboarding.OnboardingPage;
 import java.util.Map;
 
 /** Per-join guide state. Only the server can make the guide due or finished. No game objects. */
 public final class OnboardingFlow {
     public enum State { IDLE, DUE, SHOWING, CLOSED }
     private State state = State.IDLE;
-    private int page = 1;
+    private int page = OnboardingPage.FIRST;
     private boolean pageSaved = true;
     private boolean finishing;
     private boolean finishFailed;
@@ -22,8 +23,8 @@ public final class OnboardingFlow {
         }
         if (!"true".equals(fields.get(OnboardingFields.DUE)) || state == State.CLOSED) return;
         if (state == State.IDLE) {
-            try { page = Math.clamp(Integer.parseInt(fields.get(OnboardingFields.PAGE)), 1, 5); }
-            catch (RuntimeException ignored) { page = 1; }
+            try { page = Math.clamp(Integer.parseInt(fields.get(OnboardingFields.PAGE)), OnboardingPage.FIRST, OnboardingPage.LAST); }
+            catch (RuntimeException ignored) { page = OnboardingPage.FIRST; }
             state = State.DUE;
         }
         pageSaved = !"false".equals(fields.get(OnboardingFields.PAGE_SAVED));
@@ -36,17 +37,20 @@ public final class OnboardingFlow {
     public void shown() { if (state == State.DUE) state = State.SHOWING; }
     public void replaced() { if (state == State.SHOWING) state = State.DUE; }
     public boolean next(boolean connected, boolean saving) {
-        if (!live() || finishing || saving || page == 5 || page == 1 && !connected) return false;
+        if (!live() || finishing || saving || lastPage() || OnboardingPage.CONNECT.is(page) && !connected) return false;
         page++;
         return true;
     }
     public boolean back(boolean saving) {
-        if (!live() || finishing || saving || page < 3) return false;
+        if (!live() || finishing || saving || !hasBack()) return false;
         page--;
         return true;
     }
+    /** Never back to the connection page: it is done once the player is past it. */
+    public boolean hasBack() { return page > OnboardingPage.CONNECT.number() + 1; }
+    public boolean lastPage() { return page == OnboardingPage.LAST; }
     public boolean finish(long tick) {
-        if (!live() || page != 5 || finishing) return false;
+        if (!live() || !lastPage() || finishing) return false;
         finishing = true;
         finishFailed = false;
         finishAt = tick;
@@ -65,7 +69,7 @@ public final class OnboardingFlow {
     }
     public void openingFailed() { state = State.CLOSED; finishing = false; }
     public void quit() {
-        state = State.IDLE; page = 1; pageSaved = true; finishing = false; finishFailed = false;
+        state = State.IDLE; page = OnboardingPage.FIRST; pageSaved = true; finishing = false; finishFailed = false;
     }
     private boolean live() { return state == State.DUE || state == State.SHOWING; }
     public State state() { return state; }

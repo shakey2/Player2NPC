@@ -17,13 +17,13 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 final class OnboardingNarrationSelfTest {
     static void runAll() {
         optionalHintsAndNextReason();
-        for (int page = 1; page <= 5; page++) {
+        for (int page = 1; page <= 6; page++) {
             var context = context(page);
             var narration = build(context);
             require(narration.message(), "title", OnboardingPages.title(page), "page");
             require(narration.message(), switch (page) {
                 case 1 -> "connect.app_download"; case 2 -> "routing.intro";
-                case 3 -> "companions.joules_warning"; case 4 -> "data.upload_account"; default -> "help.discord_contact";
+                case 3 -> "companions.joules_warning"; case 4 -> "data.upload_account"; case 5 -> "limits.zero"; default -> "help.discord_contact";
             });
             context.flow.accept(Map.of(OnboardingFields.DUE, "true", OnboardingFields.PAGE_SAVED, "false"));
             require(build(context).message(), "page_not_saved");
@@ -94,7 +94,7 @@ final class OnboardingNarrationSelfTest {
             Set<String> expected = new HashSet<>(); fixture.choices.notices().forEach(line -> expected.addAll(keys(line)));
             check(!expected.isEmpty() && keys(build(context).message()).containsAll(expected), "each live adapter save-failure line reaches narration");
         }
-        context = context(5); context.flow.finish(0);
+        context = context(6); context.flow.finish(0);
         context.flow.accept(Map.of(OnboardingFields.DUE, "true", "actionResult", "save_failed"));
         require(build(context).message(), "finish_failed");
         deduplication(context);
@@ -155,7 +155,7 @@ final class OnboardingNarrationSelfTest {
         Set<String> keys = keys(component);
         for (String suffix : suffixes) check(keys.contains(OnboardingPages.KEY + suffix), "narration missing " + suffix);
     }
-    private static Set<String> keys(Component component) {
+    static Set<String> keys(Component component) {
         Set<String> result = new HashSet<>();
         if (component.getContents() instanceof TranslatableContents text) {
             result.add(text.getKey());

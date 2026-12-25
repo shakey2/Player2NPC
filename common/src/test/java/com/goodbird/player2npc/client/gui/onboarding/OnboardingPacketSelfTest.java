@@ -34,12 +34,21 @@ public final class OnboardingPacketSelfTest {
                     && !packet.fields().containsKey(OnboardingFields.DUE), "mismatched protocol never offers guide");
         } finally { mismatch.release(); }
         for (String action : java.util.List.of(OnboardingFields.OPENED, OnboardingFields.PAGE, OnboardingFields.CLOSED, OnboardingFields.FINISH)) {
-            var write = OnboardingClient.pagePacket(RegistryAccess.EMPTY, action, 5);
+            var write = OnboardingClient.pagePacket(RegistryAccess.EMPTY, action, 6);
             var copy = new FriendlyByteBuf(Unpooled.buffer());
             try {
                 new GuiUpdatePacket(write).write(copy);
                 check(copy.readVarInt() == GuiProtocol.GUI_PROTOCOL_VERSION && copy.readVarInt() == Player2NpcTab.GETTING_STARTED.id()
-                        && copy.readUtf().equals(action) && copy.readVarInt() == 0 && copy.readUtf().equals("5"), "page action uses server's text parser " + action);
+                        && copy.readUtf().equals(action) && copy.readVarInt() == 0 && copy.readUtf().equals("6"), "page action uses server's text parser " + action);
+            } finally { write.release(); copy.release(); }
+        }
+        for (int value : new int[]{0, 50, 999_999_999}) {
+            var write = OnboardingClient.budgetPacket(RegistryAccess.EMPTY, OnboardingLimits.JOULES.id(), value);
+            var copy = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                new GuiUpdatePacket(write).write(copy);
+                check(copy.readVarInt() == GuiProtocol.GUI_PROTOCOL_VERSION && copy.readVarInt() == Player2NpcTab.BUDGET.id()
+                        && copy.readUtf().equals("hardJoules") && copy.readVarInt() == value, "a limit travels as the Budget tab's number " + value);
             } finally { write.release(); copy.release(); }
         }
         System.out.println("onboardingPacketSelfTest: passed");

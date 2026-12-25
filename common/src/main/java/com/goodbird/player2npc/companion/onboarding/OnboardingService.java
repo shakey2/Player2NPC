@@ -42,7 +42,7 @@ public final class OnboardingService {
     /** The hold's limit and the window for protection, counted from the join: 60 s. */
     static final int LIMIT_TICKS = 1_200;
     /** From here on the player has been past the autonomy warning, which stands on the page before. */
-    private static final int FIRST_PAGE_AFTER_WARNING = 4;
+    private static final int FIRST_PAGE_AFTER_WARNING = OnboardingPage.COMPANIONS.number() + 1;
     private static final String MENU_KEY = "key.player2npc.open_character_screen";
     static final String EARLY_CLOSE_KEY = "screen.player2npc.ui.onboarding.early_close.autonomous";
     static final String NO_GUIDE_KEY = "screen.player2npc.ui.onboarding.no_guide.autonomous";
@@ -135,9 +135,9 @@ public final class OnboardingService {
     /** Why the first guide's protection ends, as far as the guide itself decides it. */
     enum ProtectionEnd { CLOSED, FINISH }
 
-    /** The two chat lines about autonomous mode, for a player who hasn't been past the warning on page 3. */
+    /** The two chat lines about autonomous mode, for a player who hasn't been past the warning on the companions page. */
     enum ChatLine {
-        /** The guide was closed before page 4. */
+        /** The guide was closed before the page after that warning. */
         EARLY_CLOSE {
             @Override
             Component text() {
@@ -325,7 +325,7 @@ public final class OnboardingService {
                 case OnboardingFields.CLOSED -> closed(session);
                 case OnboardingFields.CHECK -> connection(session, session.connection::check);
                 case OnboardingFields.AUTHORIZE -> connection(session, session.connection::authorize);
-                case OnboardingFields.FINISH -> finish(session);
+                case OnboardingFields.FINISH -> finish(session, text);
                 default -> GuiActionResult.rejected("unsupported_action");
             };
         }
@@ -391,11 +391,14 @@ public final class OnboardingService {
             return GuiActionResult.ok();
         }
 
-        private GuiActionResult finish(Session session) {
+        private GuiActionResult finish(Session session, String text) {
             if (!session.due()) {
                 return GuiActionResult.ok();
             }
-            if (session.page != OnboardingRecord.LAST_PAGE) {
+            // An older client has five pages: its last page is number 5 here too, and its Finish says so.
+            boolean fivePageClient = session.page == OnboardingPage.LAST_OF_FIVE
+                    && String.valueOf(OnboardingPage.LAST_OF_FIVE).equals(text);
+            if (session.page != OnboardingRecord.LAST_PAGE && !fivePageClient) {
                 return invalidValue();
             }
             try {
