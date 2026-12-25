@@ -105,6 +105,8 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
      * spawns and legacy/unknown saves.
      */
     private FollowMode pendingFollowMode = FollowMode.NORMAL;
+    /** Owner request 2026-12-25 (round 6): her attack switch until a controller exists; on by default and for old worlds. */
+    private boolean pendingAttackHostiles = true;
     public static final String PLAYER2_GAME_ID = "player2-ai-npc-minecraft";
 
     public AutomatoneEntity(EntityType<? extends AutomatoneEntity> type, Level world) {
@@ -203,6 +205,7 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
             if (this.pendingFollowMode != null) {
                 candidate.setFollowMode(this.pendingFollowMode);
             }
+            candidate.setAttackHostiles(this.pendingAttackHostiles);
             // Publication is the final local commit. The PlayerEngine constructor is also
             // publication-last, so a constructor/configuration failure cannot expose this entity as
             // a half-initialized controller authority.
@@ -365,6 +368,21 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
         if (this.controller != null) {
             this.controller.setFollowMode(this.pendingFollowMode);
         }
+        // Owner request 2026-12-25 (round 6): her attack switch; a world saved before has none, so on.
+        applyAttackHostiles(PersistentDataManager.attackHostilesFromTag(tag));
+    }
+
+    /** Owner request 2026-12-25 (round 6): her attack switch as it is to be saved. */
+    boolean attackHostilesToSave() {
+        return this.controller != null ? this.controller.isAttackHostilesOn() : this.pendingAttackHostiles;
+    }
+
+    /** Owner request 2026-12-25 (round 6): restores her attack switch, now or when the controller is built. */
+    void applyAttackHostiles(boolean on) {
+        this.pendingAttackHostiles = on;
+        if (this.controller != null) {
+            this.controller.setAttackHostiles(on);
+        }
     }
 
     public void addAdditionalSaveData(CompoundTag tag) {
@@ -380,6 +398,7 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
             if (this.controller != null) {
                 tag.putString("follow_mode", this.controller.getFollowMode().name());
             }
+            PersistentDataManager.putAttackHostiles(tag, attackHostilesToSave());
         }
 
         UUID attachedOwnerUuid = this.controller != null && this.controller.getOwner() != null
@@ -437,6 +456,15 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
     public void releaseEnchantingRecoveryQuiescence() {
         this.lifecycleQuiescent = false;
         this.lifecycleQuiescenceLatched = false;
+    }
+
+    /**
+     * Owner request 2026-12-25 (round 6, item 19): a portal takes her only on her way through it (a job, an order, following
+     * her owner); idle in one, or pushed into one, she stays. A relocation to her owner is no portal and is not asked here.
+     */
+    @Override
+    public boolean canUsePortal(boolean allowPassengers) {
+        return super.canUsePortal(allowPassengers) && this.controller != null && this.controller.onHerWayThroughPortals();
     }
 
     public void tick() {

@@ -58,6 +58,34 @@ public final class PersistentDataManagerStateValidationSelfTest {
         CompoundTag wrongCharacter = state.copy();
         wrongCharacter.put("character", characterTag("different-id"));
         requireRejected(wrongCharacter, owner, characterId, "character identity must match exactly");
+
+        // Owner request 2026-12-25 (round 6): her attack switch is saved with her; a receipt from before has none and is on.
+        require(PersistentDataManager.isFullStateForIdentity(state, owner, characterId)
+                        && Boolean.TRUE.equals(PersistentDataManager.decodeAttackHostiles(state))
+                        && PersistentDataManager.attackHostilesFromTag(state),
+                "a receipt without the attack switch stays valid and means on");
+        CompoundTag attackOff = state.copy();
+        attackOff.putBoolean(PersistentDataManager.KEY_ATTACK_HOSTILES, false);
+        require(PersistentDataManager.isFullStateForIdentity(attackOff, owner, characterId)
+                        && Boolean.FALSE.equals(PersistentDataManager.decodeAttackHostiles(attackOff))
+                        && !PersistentDataManager.attackHostilesFromTag(attackOff),
+                "a saved off comes back off");
+        CompoundTag badAttack = state.copy();
+        badAttack.putString(PersistentDataManager.KEY_ATTACK_HOSTILES, "off");
+        requireRejected(badAttack, owner, characterId, "the attack switch must use the byte NBT type");
+        require(PersistentDataManager.attackHostilesFromTag(badAttack),
+                "the entity's own save reads anything but a saved off as on");
+        // Round 6 (A1 review): on is the missing key, so an older state compares equal; off is one byte.
+        CompoundTag written = state.copy();
+        PersistentDataManager.putAttackHostiles(written, true);
+        require(written.equals(state), "an on switch adds no key: the old shape stays");
+        PersistentDataManager.putAttackHostiles(written, false);
+        require(written.contains(PersistentDataManager.KEY_ATTACK_HOSTILES, 1)
+                        && Boolean.FALSE.equals(PersistentDataManager.decodeAttackHostiles(written)),
+                "an off switch is one byte, read back off");
+        PersistentDataManager.putAttackHostiles(written, true);
+        require(written.equals(state), "switched on again, the key is gone");
+        System.out.println("PersistentDataManagerStateValidationSelfTest: all checks passed");
     }
 
     private static CompoundTag validState(UUID owner, String characterId) {
