@@ -29,7 +29,8 @@ public final class OnboardingAutonomyPageSelfTest {
             controls.accept(Player2NpcTab.BEHAVIOR, fields);
             controls.open(3);
             var flow = OnboardingFlowSelfTest.due(3);
-            flow.next(true, false); flow.back(false); flow.next(true, false); flow.next(true, false); flow.finish(0);
+            flow.next(true, false); flow.back(false); flow.next(true, false); flow.next(true, false); flow.next(true, false);
+            check(flow.finish(0), "the whole way to Finish");
             check(sent.isEmpty(), "opening/Next/Back/Finish never writes autonomous mode");
             check(controls.press(OnboardingControls.AUTONOMY, 1), "explicit flip");
             check(sent.equals(List.of("BEHAVIOR:" + AutonomyWiring.ACTION + ":" + !on)), "exact agreed tab/action/boolean");

@@ -1,9 +1,11 @@
 package com.goodbird.player2npc.client.gui.onboarding;
 
+import com.goodbird.player2npc.companion.onboarding.OnboardingPage;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.CommonComponents;
@@ -19,7 +21,7 @@ final class OnboardingNarration implements OnboardingPages.Column {
         this.column = column;
         page.add(OnboardingPages.text("title"));
         page.add(OnboardingPages.text(OnboardingPages.title(number)));
-        page.add(OnboardingPages.text("page", number, 5));
+        page.add(OnboardingPages.text("page", number, OnboardingPage.LAST));
     }
     @Override public void text(Component text) { page.add(text); column.text(text); }
     @Override public void heading(Component text) { page.add(text); column.heading(text); }
@@ -39,6 +41,18 @@ final class OnboardingNarration implements OnboardingPages.Column {
         control(id, Component.translatable(OnboardingPages.KEY + "toggle_state", title,
                 unknown != null ? unknown : Component.translatable(OnboardingPages.UI + "settings.value." + (on ? "on" : "off"))));
         column.toggle(id, title, on, active, unknown, action);
+    }
+    /** The page tells the saved number, never the one being typed: a new page text would be read out at every key. */
+    @Override public void number(String id, Component title, Component saved, String shown, Component empty,
+                                 Consumer<String> typed, Runnable save) {
+        control(id, Component.translatable("gui.narrate.editBox", title, saved));
+        control(OnboardingPages.saveId(id), Component.translatable(OnboardingPages.UI + "action.save"));
+        context(OnboardingPages.saveId(id), title);
+        column.number(id, title, saved, shown, empty, typed, save);
+    }
+    @Override public void live(String id, Component text, boolean problem) {
+        context(id, text);
+        column.live(id, text, problem);
     }
     @Override public void explanation(String id, Component text) {
         describe(id, text);

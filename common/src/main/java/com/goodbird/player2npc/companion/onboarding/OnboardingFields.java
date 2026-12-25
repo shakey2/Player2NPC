@@ -8,7 +8,7 @@ package com.goodbird.player2npc.companion.onboarding;
 public final class OnboardingFields {
     /** To client: {@code true} / {@code false}. */
     public static final String DUE = "onboarding.due";
-    /** To client and to server: {@code 1}..{@code 5}. */
+    /** To client and to server: a page's number, {@code 1}..{@code 6}. See {@link OnboardingPage}. */
     public static final String PAGE = "onboarding.page";
     /** To client: {@code true} / {@code false}; {@code false} while the player's page is only in memory. */
     public static final String PAGE_SAVED = "onboarding.pageSaved";
@@ -26,7 +26,7 @@ public final class OnboardingFields {
     public static final String CHECK = "onboarding.check";
     /** To server: empty. Starts or joins the player's sign-in. */
     public static final String AUTHORIZE = "onboarding.authorize";
-    /** To server: {@code 5}. Finishes the guide. */
+    /** To server: the number of the last page, {@code 6}; a client with five pages sends {@code 5}. Finishes the guide. */
     public static final String FINISH = "onboarding.finish";
 
     /** {@link #CHECKED_BY} value: the player's requests are made from the player's computer. */

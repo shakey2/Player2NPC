@@ -519,31 +519,31 @@ public final class FirstGuideProtectionSelfTest {
         run("ends at once: Finish", scene -> {
             scene.join();
             scene.send(OnboardingFields.OPENED, "1");
-            for (int page = 2; page <= 5; page++) {
+            for (int page = 2; page <= 6; page++) {
                 scene.send(OnboardingFields.PAGE, String.valueOf(page));
             }
             equal(ALL_BLOCKED, scene.effects(scene.a), "turning pages ends nothing");
             LOG.clear();
-            equal("ok", scene.send(OnboardingFields.FINISH, "5"), "finish");
+            equal("ok", scene.send(OnboardingFields.FINISH, "6"), "finish");
             equal(VANILLA, scene.effects(scene.a), "A");
             equal(List.of("INFO ended " + A + " FINISH"), log(), "log");
         });
         run("ends at once: Finish that is refused", scene -> {
             scene.join();
             scene.send(OnboardingFields.OPENED, "1");
-            equal("invalid_value", scene.send(OnboardingFields.FINISH, "5"), "finish on page 1");
+            equal("invalid_value", scene.send(OnboardingFields.FINISH, "6"), "finish on page 1");
             equal(VANILLA, scene.effects(scene.a), "A");
         });
         run("ends at once: Finish that can't be saved", scene -> {
             scene.join();
             scene.send(OnboardingFields.OPENED, "1");
-            for (int page = 2; page <= 5; page++) {
+            for (int page = 2; page <= 6; page++) {
                 scene.send(OnboardingFields.PAGE, String.valueOf(page));
             }
             // A folder with something in it can't be replaced by the file.
             Files.delete(scene.file());
             Files.createDirectories(scene.file().resolve("in the way"));
-            equal("save_failed", scene.send(OnboardingFields.FINISH, "5"), "finish");
+            equal("save_failed", scene.send(OnboardingFields.FINISH, "6"), "finish");
             equal(VANILLA, scene.effects(scene.a), "A");
         });
         run("ends at once: closed when the player can't be looked up", scene -> {

@@ -96,7 +96,7 @@ public final class OnboardingAutonomySelfTest {
             check(server.events.indexOf("held true " + A) < server.events.indexOf("snapshot true " + A),
                     "held before the client is told");
         });
-        for (int page = 1; page <= 5; page++) {
+        for (int page = 1; page <= 6; page++) {
             int stored = page;
             run("join with stored page " + page, server -> {
                 server.stored(A, stored, false, true);
@@ -152,7 +152,7 @@ public final class OnboardingAutonomySelfTest {
             expect(server, A, List.of("held true", "held false", "held true", "held false"),
                     List.of("line NO_GUIDE", "line EARLY_CLOSE"));
         });
-        for (int page = 1; page <= 5; page++) {
+        for (int page = 1; page <= 6; page++) {
             int stored = page;
             run("the screen throws while opening on page " + page, server -> {
                 server.stored(A, stored, false, true);
@@ -163,7 +163,7 @@ public final class OnboardingAutonomySelfTest {
                 expect(server, A, SET_AND_RELEASED, NO_GUIDE);
             });
         }
-        for (int page : new int[] {4, 5}) {
+        for (int page : new int[] {4, 5, 6}) {
             int stored = page;
             run("late-page hold until close " + page, server -> {
                 server.stored(A, stored, false, true);
@@ -191,20 +191,20 @@ public final class OnboardingAutonomySelfTest {
             });
         }
         run("Finish releases only after a successful save", server -> {
-            server.stored(A, 5, false, true);
+            server.stored(A, 6, false, true);
             server.join(A);
             server.opened(A);
             server.saveFails = true;
-            equal("save_failed", server.send(A, OnboardingFields.FINISH, 5).reasonCode(), "failed Finish");
+            equal("save_failed", server.send(A, OnboardingFields.FINISH, 6).reasonCode(), "failed Finish");
             expect(server, A, SET, NONE);
             server.saveFails = false;
-            server.ok(A, OnboardingFields.FINISH, 5);
-            server.ok(A, OnboardingFields.FINISH, 5);
+            server.ok(A, OnboardingFields.FINISH, 6);
+            server.ok(A, OnboardingFields.FINISH, 6);
             server.closed(A);
             server.opened(A);
             expect(server, A, SET_AND_RELEASED, NONE);
         });
-        for (int page = 1; page <= 5; page++) {
+        for (int page = 1; page <= 6; page++) {
             int stored = page;
             run("explicit close cannot be reopened by a delayed notification " + page, server -> {
                 server.stored(A, stored, false, true);

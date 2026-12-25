@@ -220,8 +220,9 @@ final class OnboardingTestSupport {
     }
 
     static String text(int page, boolean finished, boolean protectionUsed) {
-        return "{\"schemaVersion\":1,\"page\":" + page + ",\"finished\":" + finished + ",\"protectionUsed\":"
-                + protectionUsed + "}";
+        String name = List.of("connect", "routing", "companions", "data", "limits", "help").get(page - 1);
+        return "{\"schemaVersion\":1,\"page\":" + page + ",\"pageName\":\"" + name + "\",\"finished\":" + finished
+                + ",\"protectionUsed\":" + protectionUsed + "}";
     }
 
     static void check(boolean condition, String message) {

@@ -6,6 +6,7 @@ import com.goodbird.player2npc.client.gui.settings.PresetChoices;
 import com.goodbird.player2npc.client.gui.settings.SettingAccess;
 import com.goodbird.player2npc.companion.gui.settings.GuiSettingsCatalog;
 import com.goodbird.player2npc.companion.onboarding.AutonomyWiring;
+import com.goodbird.player2npc.companion.onboarding.OnboardingPage;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +43,8 @@ public final class OnboardingControls {
         if (tab != null) port.request(tab);
     }
     public static Player2NpcTab tab(int page) {
-        return page == 2 ? Player2NpcTab.PROFILES_MODELS : page == 3 ? Player2NpcTab.BEHAVIOR : null;
+        return OnboardingPage.ROUTING.is(page) ? Player2NpcTab.PROFILES_MODELS
+                : OnboardingPage.COMPANIONS.is(page) ? Player2NpcTab.BEHAVIOR : null;
     }
     public void accept(Player2NpcTab tab, Map<String, String> fields) {
         boolean mismatch = tab == Player2NpcTab.UNKNOWN && "version_mismatch".equals(fields.get("state"));

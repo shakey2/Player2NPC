@@ -15,13 +15,14 @@ import java.nio.charset.StandardCharsets;
 /**
  * One player's place in the setup guide, as kept in {@code onboarding.json}.
  *
- * @param page the page to open at, always {@code 1}..{@code 5}
+ * @param page the page to open at, always {@link OnboardingPage#FIRST}..{@link OnboardingPage#LAST}
  * @param finished true only after Finish on the last page; the guide then never opens again
  * @param protectionUsed true once the first guide has opened. It goes only from false to true
  */
 record OnboardingRecord(int page, boolean finished, boolean protectionUsed) {
-    static final int FIRST_PAGE = 1;
-    static final int LAST_PAGE = 5;
+    static final int FIRST_PAGE = OnboardingPage.FIRST;
+    static final int LAST_PAGE = OnboardingPage.LAST;
+    /** Still 1 with the page name added: a mod version from before it ignores the name, and a finished guide stays so. */
     private static final int SCHEMA_VERSION = 1;
     private static final Gson GSON = new Gson();
 
@@ -58,6 +59,7 @@ record OnboardingRecord(int page, boolean finished, boolean protectionUsed) {
         JsonObject json = new JsonObject();
         json.addProperty("schemaVersion", SCHEMA_VERSION);
         json.addProperty("page", page);
+        json.addProperty("pageName", OnboardingPage.of(page).recordName());
         json.addProperty("finished", finished);
         json.addProperty("protectionUsed", protectionUsed);
         return GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
@@ -70,7 +72,7 @@ record OnboardingRecord(int page, boolean finished, boolean protectionUsed) {
             throw new IOException("unsupported schemaVersion");
         }
         return new OnboardingRecord(
-                page(json.get("page")),
+                page(json.get("page"), json.get("pageName")),
                 isBoolean(json.get("finished"), true),
                 json.has("protectionUsed") && !isBoolean(json.get("protectionUsed"), false));
     }
@@ -100,11 +102,21 @@ record OnboardingRecord(int page, boolean finished, boolean protectionUsed) {
         }
     }
 
-    private static int page(JsonElement value) {
-        if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
-            return parsePage(value.getAsString());
+    /** The name decides. A record without one was written by the guide with five pages, so its number counts there. */
+    private static int page(JsonElement value, JsonElement name) {
+        boolean named = name != null && name.isJsonPrimitive() && name.getAsJsonPrimitive().isString();
+        OnboardingPage page = named ? OnboardingPage.named(name.getAsString()) : null;
+        if (page != null) {
+            return page.number();
         }
-        return FIRST_PAGE;
+        int number = value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()
+                ? parsePage(value.getAsString()) : 0;
+        if (!named) {
+            page = OnboardingPage.ofFive(number);
+            return page == null ? FIRST_PAGE : page.number();
+        }
+        // A page only a newer version has: the nearest is the one with its number.
+        return number;
     }
 
     private static boolean isBoolean(JsonElement value, boolean expected) {
@@ -112,7 +124,7 @@ record OnboardingRecord(int page, boolean finished, boolean protectionUsed) {
                 && value.getAsBoolean() == expected;
     }
 
-    /** The page number in {@code text}, or 0 when it isn't exactly {@code 1}..{@code 5}. */
+    /** The page number in {@code text}, or 0 when it isn't exactly one of the guide's page numbers. */
     static int parsePage(String text) {
         if (text == null || text.length() != 1) {
             return 0;
