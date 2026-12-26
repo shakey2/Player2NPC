@@ -823,7 +823,7 @@
   "screen.player2npc.ui.settings.server.serverOverridesPlayerConfig.title": "Server overrides player settings",
   "screen.player2npc.ui.settings.server.serverOverridesPlayerConfig.description": "On dedicated servers, use the server's companion lifecycle settings instead of each player's choices. Integrated worlds always use server settings.",
   "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.title": "Return companions to their disconnect location",
-  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "Explain manual disconnect, owner logout, and graceful shutdown; disabling uses normal near-owner return.",
+  "screen.player2npc.ui.settings.server.companionSpawnAtLastDisconnectLocation.description": "On: after you log out, disconnect them or the server shuts down, companions come back where they were. Off: they come back near you.",
   "screen.player2npc.ui.settings.server.botKeepInventoryOverride.title": "Companion keep-inventory rule",
   "screen.player2npc.ui.settings.server.botKeepInventoryOverride.description": "Choose whether companions follow the world's keepInventory game rule or always keep or drop their inventory.",
   "screen.player2npc.ui.settings.server.botTtsPlaybackAckEnabled.title": "TTS playback acknowledgement",
