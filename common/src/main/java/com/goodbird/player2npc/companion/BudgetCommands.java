@@ -9,6 +9,7 @@ import com.player2.playerengine.executor.BudgetTracker;
 import com.player2.playerengine.help.ArgNote;
 import com.player2.playerengine.help.HelpEntry;
 import com.player2.playerengine.help.HelpRegistry;
+import com.player2.playerengine.player2api.BudgetLimitChange;
 import com.player2.playerengine.player2api.BudgetThresholdsResolver;
 import com.player2.playerengine.player2api.PlayerBudgetConfigHolder;
 import com.player2.playerengine.player2api.config.BudgetThresholds;
@@ -29,6 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Budget sub-commands under {@code /player2npc budget} (permission 0).
@@ -130,143 +132,71 @@ public final class BudgetCommands {
     }
 
     private static int setSoft(CommandContext<CommandSourceStack> ctx, int calls) throws CommandSyntaxException {
-        ServerPlayer player = requirePlayer(ctx);
-        MinecraftServer server = ctx.getSource().getServer();
-        if (useServerConfig(server)) {
-            if (refusesSharedWrite(ctx.getSource())) {
-                return 0;
-            }
-            Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
-            cfg.setSoftBudgetCallsPerWindow(calls);
-            Player2ServerConfigHolder.validateAndFix(cfg);
-            Player2ServerConfigHolder.save();
-        } else {
-            PlayerBudgetConfig cfg = PlayerBudgetConfigHolder.load(server, player.getUUID());
-            cfg.setSoftBudgetCallsPerWindow(calls);
-            PlayerBudgetConfigHolder.save(server, player.getUUID(), cfg);
-        }
-        MutableComponent msgComp = (calls == 0
-                ? Component.translatable("command.player2npc.budget.soft.disabled")
-                : Component.translatable("command.player2npc.budget.soft.set", calls))
-                .withStyle(ChatFormatting.GREEN);
-        ctx.getSource().sendSuccess(() -> msgComp, false);
-        return 1;
+        return change(ctx, c -> c.setSoftBudgetCallsPerWindow(calls), c -> c.setSoftBudgetCallsPerWindow(calls),
+                calls == 0
+                        ? Component.translatable("command.player2npc.budget.soft.disabled")
+                        : Component.translatable("command.player2npc.budget.soft.set", calls));
     }
 
     private static int setHard(CommandContext<CommandSourceStack> ctx, int calls) throws CommandSyntaxException {
-        ServerPlayer player = requirePlayer(ctx);
-        MinecraftServer server = ctx.getSource().getServer();
-        if (useServerConfig(server)) {
-            if (refusesSharedWrite(ctx.getSource())) {
-                return 0;
-            }
-            Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
-            cfg.setHardBudgetCallsPerWindow(calls);
-            Player2ServerConfigHolder.validateAndFix(cfg);
-            Player2ServerConfigHolder.save();
-        } else {
-            PlayerBudgetConfig cfg = PlayerBudgetConfigHolder.load(server, player.getUUID());
-            cfg.setHardBudgetCallsPerWindow(calls);
-            PlayerBudgetConfigHolder.save(server, player.getUUID(), cfg);
-        }
-        MutableComponent msgComp = (calls == 0
-                ? Component.translatable("command.player2npc.budget.hard.disabled")
-                : Component.translatable("command.player2npc.budget.hard.set", calls))
-                .withStyle(ChatFormatting.GREEN);
-        ctx.getSource().sendSuccess(() -> msgComp, false);
-        return 1;
+        return change(ctx, c -> c.setHardBudgetCallsPerWindow(calls), c -> c.setHardBudgetCallsPerWindow(calls),
+                calls == 0
+                        ? Component.translatable("command.player2npc.budget.hard.disabled")
+                        : Component.translatable("command.player2npc.budget.hard.set", calls));
     }
 
     private static int setWindow(CommandContext<CommandSourceStack> ctx, int minutes) throws CommandSyntaxException {
-        ServerPlayer player = requirePlayer(ctx);
-        MinecraftServer server = ctx.getSource().getServer();
-        if (useServerConfig(server)) {
-            if (refusesSharedWrite(ctx.getSource())) {
-                return 0;
-            }
-            Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
-            cfg.setBudgetWindowMinutes(minutes);
-            Player2ServerConfigHolder.validateAndFix(cfg);
-            Player2ServerConfigHolder.save();
-        } else {
-            PlayerBudgetConfig cfg = PlayerBudgetConfigHolder.load(server, player.getUUID());
-            cfg.setBudgetWindowMinutes(minutes);
-            PlayerBudgetConfigHolder.save(server, player.getUUID(), cfg);
+        int saved = change(ctx, c -> c.setBudgetWindowMinutes(minutes), c -> c.setBudgetWindowMinutes(minutes),
+                Component.translatable("command.player2npc.budget.window.set", minutes));
+        if (saved == 1) {
+            // Reset call window so new window starts from now
+            BudgetTracker.reset(requirePlayer(ctx).getUUID().toString());
         }
-        // Reset call window so new window starts from now
-        BudgetTracker.reset(player.getUUID().toString());
-        ctx.getSource().sendSuccess(() -> Component.translatable("command.player2npc.budget.window.set", minutes)
-                .withStyle(ChatFormatting.GREEN), false);
-        return 1;
+        return saved;
     }
 
     private static int setJoulesSoft(CommandContext<CommandSourceStack> ctx, int joules) throws CommandSyntaxException {
-        ServerPlayer player = requirePlayer(ctx);
-        MinecraftServer server = ctx.getSource().getServer();
-        if (useServerConfig(server)) {
-            if (refusesSharedWrite(ctx.getSource())) {
-                return 0;
-            }
-            Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
-            cfg.setSoftJoulesThreshold(joules);
-            Player2ServerConfigHolder.validateAndFix(cfg);
-            Player2ServerConfigHolder.save();
-        } else {
-            PlayerBudgetConfig cfg = PlayerBudgetConfigHolder.load(server, player.getUUID());
-            cfg.setSoftJoulesThreshold(joules);
-            PlayerBudgetConfigHolder.save(server, player.getUUID(), cfg);
-        }
-        MutableComponent msgComp = (joules == 0
-                ? Component.translatable("command.player2npc.budget.joules_soft.disabled")
-                : Component.translatable("command.player2npc.budget.joules_soft.set", joules))
-                .withStyle(ChatFormatting.GREEN);
-        ctx.getSource().sendSuccess(() -> msgComp, false);
-        return 1;
+        return change(ctx, c -> c.setSoftJoulesThreshold(joules), c -> c.setSoftJoulesThreshold(joules),
+                joules == 0
+                        ? Component.translatable("command.player2npc.budget.joules_soft.disabled")
+                        : Component.translatable("command.player2npc.budget.joules_soft.set", joules));
     }
 
     private static int setJoulesHard(CommandContext<CommandSourceStack> ctx, int joules) throws CommandSyntaxException {
-        ServerPlayer player = requirePlayer(ctx);
-        MinecraftServer server = ctx.getSource().getServer();
-        if (useServerConfig(server)) {
-            if (refusesSharedWrite(ctx.getSource())) {
-                return 0;
-            }
-            Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
-            cfg.setHardJoulesThreshold(joules);
-            Player2ServerConfigHolder.validateAndFix(cfg);
-            Player2ServerConfigHolder.save();
-        } else {
-            PlayerBudgetConfig cfg = PlayerBudgetConfigHolder.load(server, player.getUUID());
-            cfg.setHardJoulesThreshold(joules);
-            PlayerBudgetConfigHolder.save(server, player.getUUID(), cfg);
-        }
-        MutableComponent msgComp = (joules == 0
-                ? Component.translatable("command.player2npc.budget.joules_hard.disabled")
-                : Component.translatable("command.player2npc.budget.joules_hard.set", joules))
-                .withStyle(ChatFormatting.GREEN);
-        ctx.getSource().sendSuccess(() -> msgComp, false);
-        return 1;
+        return change(ctx, c -> c.setHardJoulesThreshold(joules), c -> c.setHardJoulesThreshold(joules),
+                joules == 0
+                        ? Component.translatable("command.player2npc.budget.joules_hard.disabled")
+                        : Component.translatable("command.player2npc.budget.joules_hard.set", joules));
     }
 
     private static int setJoulesRefresh(CommandContext<CommandSourceStack> ctx, int seconds) throws CommandSyntaxException {
+        return change(ctx, c -> c.setJoulesRefreshIntervalSeconds(seconds), c -> c.setJoulesRefreshIntervalSeconds(seconds),
+                Component.translatable("command.player2npc.budget.joules_refresh.set", seconds));
+    }
+
+    /** Saves one change where the limits in force come from, and tells the player what became of it. */
+    private static int change(CommandContext<CommandSourceStack> ctx, Consumer<Player2ServerRuntimeConfig> shared,
+            Consumer<PlayerBudgetConfig> own, MutableComponent saved) throws CommandSyntaxException {
         ServerPlayer player = requirePlayer(ctx);
-        MinecraftServer server = ctx.getSource().getServer();
-        if (useServerConfig(server)) {
-            if (refusesSharedWrite(ctx.getSource())) {
-                return 0;
-            }
-            Player2ServerRuntimeConfig cfg = Player2ServerConfigHolder.get();
-            cfg.setJoulesRefreshIntervalSeconds(seconds);
-            Player2ServerConfigHolder.validateAndFix(cfg);
-            Player2ServerConfigHolder.save();
-        } else {
-            PlayerBudgetConfig cfg = PlayerBudgetConfigHolder.load(server, player.getUUID());
-            cfg.setJoulesRefreshIntervalSeconds(seconds);
-            PlayerBudgetConfigHolder.save(server, player.getUUID(), cfg);
+        CommandSourceStack source = ctx.getSource();
+        MinecraftServer server = source.getServer();
+        boolean serverFile = useServerConfig(server);
+        if (serverFile && refusesSharedWrite(source)) {
+            return 0;
         }
-        ctx.getSource().sendSuccess(() -> Component.translatable("command.player2npc.budget.joules_refresh.set", seconds)
-                .withStyle(ChatFormatting.GREEN), false);
-        return 1;
+        BudgetLimitChange.Result result = serverFile
+                ? BudgetLimitChange.shared(shared)
+                : BudgetLimitChange.own(server, player.getUUID(), own);
+        if (result == BudgetLimitChange.Result.SAVED) {
+            source.sendSuccess(() -> saved.withStyle(ChatFormatting.GREEN), false);
+            return 1;
+        }
+        source.sendFailure(Component.translatable(switch (result) {
+            case SOFT_CALLS_NOT_BELOW_HARD -> "command.player2npc.budget.soft_calls_not_below_hard";
+            case SOFT_JOULES_NOT_ABOVE_HARD -> "command.player2npc.budget.soft_joules_not_above_hard";
+            default -> "command.player2npc.budget.save_failed";
+        }));
+        return 0;
     }
 
     private static int reset(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

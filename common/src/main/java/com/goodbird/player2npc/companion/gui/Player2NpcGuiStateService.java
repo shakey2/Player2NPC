@@ -41,6 +41,7 @@ import com.player2.playerengine.player2api.Character;
 import com.player2.playerengine.executor.BudgetTracker;
 import com.player2.playerengine.player2api.BotLifecycleSettings;
 import com.player2.playerengine.player2api.BotLifecycleSettingsResolver;
+import com.player2.playerengine.player2api.BudgetLimitChange;
 import com.player2.playerengine.player2api.BudgetThresholdsResolver;
 import com.player2.playerengine.player2api.JoulesCache;
 import com.player2.playerengine.player2api.PlayerBudgetConfigHolder;
@@ -1295,21 +1296,21 @@ public final class Player2NpcGuiStateService {
                 if (cfg == null) {
                     return GuiActionResult.rejected("save_failed");
                 }
+                PlayerBudgetConfig before = copyBudgetConfig(cfg);
                 applyBudgetValue(cfg, action, value);
-                if (!Player2ServerConfigHolder.hasValidBudgetThresholdPairs(cfg)) {
-                    return GuiActionResult.rejected("invalid_value");
+                BudgetLimitChange.Result refused = BudgetLimitChange.madeWrong(before, cfg);
+                if (refused != BudgetLimitChange.Result.SAVED) {
+                    return GuiActionResult.rejected(refused.code());
                 }
                 if (!Player2ServerConfigHolder.setAndSaveChecked(cfg)) {
                     return GuiActionResult.rejected("save_failed");
                 }
             } else {
-                PlayerBudgetConfig cfg = copyBudgetConfig(
-                        PlayerBudgetConfigHolder.load(server, player.getUUID()));
-                applyBudgetValue(cfg, action, value);
-                if (!Player2ServerConfigHolder.hasValidBudgetThresholdPairs(cfg)) {
-                    return GuiActionResult.rejected("invalid_value");
+                BudgetLimitChange.Result result = BudgetLimitChange.own(server, player.getUUID(),
+                        cfg -> applyBudgetValue(cfg, action, value));
+                if (result != BudgetLimitChange.Result.SAVED) {
+                    return GuiActionResult.rejected(result.code());
                 }
-                PlayerBudgetConfigHolder.save(server, player.getUUID(), cfg);
             }
         } catch (IllegalArgumentException e) {
             return GuiActionResult.rejected("unsupported_action");

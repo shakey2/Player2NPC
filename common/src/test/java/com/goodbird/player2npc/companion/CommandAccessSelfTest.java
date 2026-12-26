@@ -2,6 +2,7 @@ package com.goodbird.player2npc.companion;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.player2.playerengine.help.HelpRegistry;
+import com.player2.playerengine.player2api.Player2NpcPersistencePaths;
 import com.player2.playerengine.player2api.PlayerBudgetConfigHolder;
 import com.player2.playerengine.player2api.config.BudgetThresholds;
 import com.player2.playerengine.player2api.config.Player2PayerMode;
@@ -133,6 +134,8 @@ public final class CommandAccessSelfTest {
         CommandAccessTestHarness.bootstrap();
         verifyTree();
         withTemporaryFolders(CommandAccessSelfTest::sharedWrites);
+        withTemporaryFolders(folder -> budgetAnswers(folder, true));
+        withTemporaryFolders(folder -> budgetAnswers(folder, false));
         System.out.println("CommandAccessSelfTest: passed");
     }
 
@@ -233,7 +236,8 @@ public final class CommandAccessSelfTest {
             check(Player2ServerConfigHolder.setAndSaveChecked(config), "config saved for " + label);
             Object before = write.shared().apply(Player2ServerConfigHolder.get());
             UUID id = source.source().getPlayer().getUUID();
-            PlayerBudgetConfigHolder.save(source.server(), id, new PlayerBudgetConfig()); // the cache is per player only
+            PlayerBudgetConfigHolder.save(source.server(), id, PlayerBudgetConfigHolder.load(source.server(), id),
+                    new PlayerBudgetConfig()); // the cache is per player only
             Object ownBefore = write.own().apply(source.server(), id);
             check(!write.value().equals(before) && !write.value().equals(ownBefore), "a new value for " + label);
 
@@ -254,6 +258,57 @@ public final class CommandAccessSelfTest {
         } finally {
             check(Player2ServerConfigHolder.setAndSaveChecked(previous), "config restored after " + label);
         }
+    }
+
+    /** What a player reads after /player2npc budget: saved, the number that has to be higher, or not saved. */
+    private static void budgetAnswers(Path folder, boolean shared) throws Exception {
+        CommandDispatcher<CommandSourceStack> dispatcher = mergedTree();
+        CommandAccessTestHarness.TestServer server = CommandAccessTestHarness.server(true, false, dispatcher);
+        server.worldRoot = folder.resolve("world");
+        var operator = CommandAccessTestHarness.playerCase("operator", server, "Operator", 2).source();
+        UUID id = operator.getPlayer().getUUID();
+        Player2ServerRuntimeConfig previous = Player2ServerConfigHolder.copyCurrent();
+        try {
+            Player2ServerRuntimeConfig config = new Player2ServerRuntimeConfig();
+            config.setPayerMode(shared ? Player2PayerMode.OWNER_PAYS_ALL : Player2PayerMode.PROMPTER_PAYS);
+            check(Player2ServerConfigHolder.setAndSaveChecked(config), "config saved");
+            PlayerBudgetConfigHolder.invalidate(id); // the cache is per player only
+            check(PlayerBudgetConfigHolder.save(server, id, PlayerBudgetConfigHolder.load(server, id), new PlayerBudgetConfig()),
+                    "own limits saved");
+            String[][] answers = {{"hard 40", "hard.set"}, {"soft 10", "soft.set"},
+                    {"soft 40", "soft_calls_not_below_hard"}, {"hard 10", "soft_calls_not_below_hard"},
+                    {"joules_hard 100", "joules_hard.set"}, {"joules_soft 200", "joules_soft.set"},
+                    {"joules_soft 100", "soft_joules_not_above_hard"}, {"joules_soft 50", "soft_joules_not_above_hard"},
+                    {"joules_hard 200", "soft_joules_not_above_hard"}, {"joules_soft 0", "joules_soft.disabled"},
+                    {"joules_hard 300", "joules_hard.set"}, {"joules_soft 400", "joules_soft.set"}};
+            for (String[] answer : answers) budgetAnswer(dispatcher, operator, answer[0], answer[1]);
+            BudgetThresholds now = shared ? Player2ServerConfigHolder.get() : PlayerBudgetConfigHolder.load(server, id);
+            check(List.of(10, 40, 400, 300).equals(List.of(now.getSoftBudgetCallsPerWindow(), now.getHardBudgetCallsPerWindow(),
+                    now.getSoftJoulesThreshold(), now.getHardJoulesThreshold())), "a refused number changes nothing");
+
+            Path file = shared ? folder.resolve("playerengine").resolve("server_player2.json")
+                    : Player2NpcPersistencePaths.playerBudgetFile(server, id);
+            check(Files.deleteIfExists(file), "the limits are in " + file);
+            Files.createDirectories(file.resolve("in the way"));
+            for (String command : List.of("soft 9", "hard 39", "window 5", "joules_soft 500", "joules_hard 200", "joules_refresh 60")) {
+                budgetAnswer(dispatcher, operator, command, "save_failed");
+            }
+            Files.delete(file.resolve("in the way"));
+            Files.delete(file);
+            budgetAnswer(dispatcher, operator, "soft 9", "soft.set");
+        } finally {
+            check(Player2ServerConfigHolder.setAndSaveChecked(previous), "config restored");
+        }
+    }
+
+    private static void budgetAnswer(CommandDispatcher<CommandSourceStack> dispatcher,
+            CommandAccessTestHarness.CapturingStack source, String command, String expected) throws Exception {
+        source.messages.clear();
+        int result = dispatcher.execute("player2npc budget " + command, source);
+        List<String> keys = source.messages.stream().map(CommandAccessTestHarness::key).toList();
+        boolean saved = expected.endsWith(".set") || expected.endsWith(".disabled");
+        check(result == (saved ? 1 : 0) && keys.equals(List.of("command.player2npc.budget." + expected)),
+                "budget " + command + " returned " + result + " with " + keys + ", not " + expected);
     }
 
     private interface FolderTest {

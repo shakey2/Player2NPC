@@ -2,10 +2,13 @@ package com.goodbird.player2npc.client.gui.onboarding;
 
 import com.goodbird.player2npc.client.gui.Player2NpcTab;
 import com.goodbird.player2npc.companion.onboarding.OnboardingPage;
+import com.player2.playerengine.player2api.BudgetLimitChange;
 import java.util.ArrayDeque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The spending limits page: two of the numbers the Budget &amp; Joules tab also has, read from that tab's snapshot and
@@ -18,7 +21,8 @@ public final class OnboardingLimits {
     /**
      * @param id the tab's action, which is also the number's name in its snapshot
      * @param maximum the highest number the tab takes
-     * @param softId the soft limit that must stay below this one while both are on
+     * @param softId the soft limit that must act before this one while both are on: a lower number of calls, but a
+     *               higher number of Joules, because companions stop when the balance is below it
      */
     public record Limit(String id, int maximum, String softId) { }
     public static final Limit CALLS = new Limit("hardCalls", 999_999, "softCalls");
@@ -27,7 +31,7 @@ public final class OnboardingLimits {
 
     public enum Access { LOADING, UNAVAILABLE, READ_ONLY, LOAD_FAILED, EDITABLE }
     /** What is wrong with a typed number, before it is sent. */
-    public enum Problem { NONE, NOT_A_NUMBER, TOO_HIGH, NOT_ABOVE_SOFT }
+    public enum Problem { NONE, NOT_A_NUMBER, TOO_HIGH, NOT_ABOVE_SOFT, NOT_BELOW_SOFT }
 
     /** Results of this class; the others are the server's reason codes. */
     public static final String OK = "ok";
@@ -50,9 +54,13 @@ public final class OnboardingLimits {
     /** The newest number sent for each limit. */
     private final Map<Limit, Integer> lastSent = new HashMap<>();
     private final Map<Limit, String> results = new HashMap<>();
+    /** {@link #OK} for these comes from a number the server showed, not from the answer to the save. */
+    private final Set<Limit> concluded = new HashSet<>();
     private boolean open;
-    /** When the page asked for the numbers because saves were overdue. The answer comes after those of all saves before it. */
+    /** When the page last asked for the numbers because saves were overdue. */
     private long askedAt;
+    /** All those questions without an answer yet. Each answer comes after those of the saves before its question only. */
+    private final ArrayDeque<Long> asked = new ArrayDeque<>();
     /** The first tick without any numbers from the server; -1 before it. */
     private long loadingSince = -1;
     private boolean loadingTooLong;
@@ -61,7 +69,7 @@ public final class OnboardingLimits {
 
     public void reset() {
         fields = null; open = false; loadingSince = -1; loadingTooLong = false;
-        drafts.clear(); waiting.clear(); lastSent.clear(); results.clear(); askedAt = 0;
+        drafts.clear(); waiting.clear(); lastSent.clear(); results.clear(); concluded.clear(); askedAt = 0; asked.clear();
     }
 
     /** The guide shows {@code page}, for the first time or again. */
@@ -97,17 +105,27 @@ public final class OnboardingLimits {
         if (source != null && fields.containsKey("source") && !source.equals(fields.get("source"))) drafts.clear();
         if (mismatch) {
             waiting.forEach(sent -> results.put(sent.limit(), UNAVAILABLE));
-            waiting.clear();
+            waiting.clear(); asked.clear();
         } else if (answer.containsKey("actionResult")) {
             if (!waiting.isEmpty()) answered(waiting.poll(), answer.get("actionResult"));
-        } else waiting.removeIf(this::overdue);
+        } else if (!asked.isEmpty()) {
+            long question = asked.poll();
+            waiting.removeIf(sent -> sent.tick() < question);
+        }
         for (Limit limit : ALL) {
             Integer saved = saved(limit);
             if (saved == null || unconfirmed(limit)) continue;
             // The number the server shows counts, whatever became of the answer.
             if (failed(limit) && saved.equals(lastSent.get(limit)) && !changed(limit)) {
                 results.put(limit, OK);
+                concluded.add(limit);
                 drafts.remove(limit);
+            } else if (OK.equals(results.get(limit)) && !saved.equals(lastSent.get(limit))) {
+                // Another number is in force now. A concluded "ok" was wrong: that number was there before the save.
+                results.remove(limit);
+                if (!concluded.remove(limit)) continue;
+                if (open) drafts.put(limit, String.valueOf(lastSent.get(limit)));
+                else results.put(limit, UNAVAILABLE);
             } else if (open && UNAVAILABLE.equals(results.get(limit))) results.remove(limit);
         }
     }
@@ -116,11 +134,12 @@ public final class OnboardingLimits {
         Limit limit = sent.limit();
         Integer typed = drafts.containsKey(limit) ? value(limit) : null;
         boolean typedSinceThen = drafts.containsKey(limit) && !Integer.valueOf(sent.value()).equals(typed);
-        // "ok" with another number in the snapshot: the server could not write the player's file.
+        // "ok" with another number in the snapshot: an older server could not write the player's file.
         String outcome = OK.equals(result) && !Integer.valueOf(sent.value()).equals(saved(limit)) ? "save_failed" : result;
         // A newer number of the same limit is still on its way: its answer counts.
         if (typedSinceThen || unconfirmed(limit)) return;
         if (OK.equals(outcome)) drafts.remove(limit);
+        concluded.remove(limit);
         results.put(limit, outcome);
     }
 
@@ -136,6 +155,7 @@ public final class OnboardingLimits {
         // They stay in the queue, so a late answer still finds its own save.
         waiting.forEach(sent -> results.put(sent.limit(), UNAVAILABLE));
         askedAt = tick;
+        asked.add(tick);
         port.request();
         return true;
     }
@@ -198,7 +218,14 @@ public final class OnboardingLimits {
         if (text.isEmpty() || !text.chars().allMatch(c -> c >= '0' && c <= '9')) return Problem.NOT_A_NUMBER;
         Integer value = value(limit);
         if (value == null) return Problem.TOO_HIGH;
-        return value > 0 && value <= soft(limit) ? Problem.NOT_ABOVE_SOFT : Problem.NONE;
+        // Like the server: a pair saved in the wrong order doesn't block another number.
+        if (inOrder(limit, value) || !inOrder(limit, expected(limit))) return Problem.NONE;
+        return limit == JOULES ? Problem.NOT_BELOW_SOFT : Problem.NOT_ABOVE_SOFT;
+    }
+    private boolean inOrder(Limit limit, Integer hard) {
+        if (hard == null) return true;
+        return limit == JOULES ? BudgetLimitChange.joulesInOrder(soft(limit), hard)
+                : BudgetLimitChange.callsInOrder(soft(limit), hard);
     }
     /** The typed number, or null when it is none or above the maximum. */
     private Integer value(Limit limit) {
