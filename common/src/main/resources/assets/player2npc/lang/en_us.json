@@ -1085,7 +1085,7 @@
   "screen.player2npc.ui.onboarding.data.switch_intro": "Switch each category on or off.",
   "screen.player2npc.ui.onboarding.data.details_intro": "%1$s shows exactly what is sent.",
   "screen.player2npc.ui.onboarding.data.uploads_heading": "Every upload also includes:",
-  "screen.player2npc.ui.onboarding.data.upload_account": "account and IP details",
+  "screen.player2npc.ui.onboarding.data.upload_account": "Minecraft account ID and IP address (no logins or passwords)",
   "screen.player2npc.ui.onboarding.data.upload_session": "game, device and session data",
   "screen.player2npc.ui.onboarding.data.upload_details": "Read %1$s for who receives it, retention and deletion.",
   "screen.player2npc.ui.onboarding.data.diagnostics_summary": "Selected logs, crash details and mod lists.",

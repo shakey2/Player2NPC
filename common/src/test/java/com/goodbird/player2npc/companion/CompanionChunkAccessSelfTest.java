@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.SystemReport;
@@ -61,7 +62,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import sun.misc.Unsafe;
 
@@ -1705,6 +1708,9 @@ public final class CompanionChunkAccessSelfTest {
         @Override public Iterable<Entity> getAllEntities() {
             return entities.values().stream().filter(entity -> !entity.isRemoved()).toList();
         }
+        /** Nobody stands in the way of a new body. */
+        @Override public <T extends Entity> List<T> getEntities(
+                EntityTypeTest<Entity, T> type, AABB area, Predicate<? super T> filter) { return List.of(); }
         @Override public RegistryAccess registryAccess() { return RegistryAccess.EMPTY; }
         @Override public ServerChunkCache getChunkSource() { return chunks; }
         @Override public ResourceKey<Level> dimension() { return dimension; }

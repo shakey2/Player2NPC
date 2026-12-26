@@ -293,6 +293,17 @@ tasks.named('check') {
     dependsOn tasks.named('firstGuideProtectionSelfTest')
 }
 
+// Where a companion is put next to her owner or on her return: never inside another companion or a player.
+tasks.register('companionSpawnSpotSelfTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.goodbird.player2npc.companion.CompanionSpawnSpotSelfTest'
+    enableAssertions = true
+}
+tasks.named('check') {
+    dependsOn tasks.named('companionSpawnSpotSelfTest')
+}
+
 // Staging-only code (mod backlog M12): the tester-build features live in ../staging-only, a separate private
 // repository the public repository ignores. Only script-tools/build-staging.ps1 passes -Pplayer2npc.staging=true;
 // any other build (plain Gradle, build-production.ps1) compiles the public code alone.
