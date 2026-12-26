@@ -69,6 +69,8 @@ public final class OnboardingPages {
         }
         switch (OnboardingPage.of(flow.page())) {
             case CONNECT -> {
+                column.text(text("connect.ai_chat"));
+                column.context("authorize", text("connect.ai_chat"));
                 if (probe.server()) {
                     column.heading(text("connect.server_heading"));
                     column.bullet(text("connect.server_app"));

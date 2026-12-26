@@ -27,7 +27,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 /**
- * Page 4 of the setup guide: which choice each control saves, when it is locked and why, and when "Don't collect my
+ * Page 4 of the setup guide: which choice each control saves, when it is locked and why, and when "Send no usage
  * data" goes on to the next page. The engine is a stand-in that records every write; a queue stands in for the
  * client thread.
  */

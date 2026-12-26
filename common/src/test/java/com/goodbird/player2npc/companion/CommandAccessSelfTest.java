@@ -28,6 +28,10 @@ import net.minecraft.server.MinecraftServer;
  */
 public final class CommandAccessSelfTest {
     static final List<String> BASELINE_LEVEL_0 = List.of(
+            "player2npc aichat",
+            "player2npc aichat all",
+            "player2npc aichat named",
+            "player2npc aichat off",
             "player2npc botblacklist add <username>",
             "player2npc botblacklist add <username> <character>",
             "player2npc botblacklist list",
@@ -72,6 +76,10 @@ public final class CommandAccessSelfTest {
             "player2npc userwhitelist list",
             "player2npc userwhitelist remove <username>");
     static final List<String> BASELINE_LEVEL_2 = List.of(
+            "player2npc aichat",
+            "player2npc aichat all",
+            "player2npc aichat named",
+            "player2npc aichat off",
             "player2npc botblacklist add <username>",
             "player2npc botblacklist add <username> <character>",
             "player2npc botblacklist list",
