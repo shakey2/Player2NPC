@@ -17,8 +17,8 @@ import net.minecraft.util.FormattedCharSequence;
  */
 public class SttConsentScreen extends Screen {
 
-    private static final int DIALOG_W = 400;
-    private static final int CONSENT_DIALOG_H = 200;
+    private static final int MAX_DIALOG_W = 400;
+    private static final int CONSENT_DIALOG_H = 175;
     private static final int SETTINGS_DIALOG_H = 150;
     private static final int TITLE_H = 22;
     private static final int TEXT_PAD = 16;
@@ -36,7 +36,21 @@ public class SttConsentScreen extends Screen {
     }
 
     private int dialogHeight() {
-        return ChatclefConfigPersistantState.hasSttConsent() ? SETTINGS_DIALOG_H : CONSENT_DIALOG_H;
+        if (ChatclefConfigPersistantState.hasSttConsent()) {
+            return SETTINGS_DIALOG_H;
+        }
+        // Consent text must be readable in every language and at every GUI scale.
+        int lines = 0;
+        for (String line : new String[] {"line1", "line2", "line3", "line4"}) {
+            lines += this.font.split(Component.translatable("screen.player2npc.stt_consent." + line),
+                    dialogWidth() - TEXT_PAD * 2).size();
+        }
+        int needed = TITLE_H + 8 + lines * (this.font.lineHeight + LINE_GAP) + 3 * 4 + 34;
+        return Math.min(Math.max(CONSENT_DIALOG_H, needed), this.height);
+    }
+
+    private int dialogWidth() {
+        return Math.min(MAX_DIALOG_W, this.width - 8);
     }
 
     @Override
@@ -47,14 +61,14 @@ public class SttConsentScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        int x = (this.width - DIALOG_W) / 2;
+        int x = (this.width - dialogWidth()) / 2;
         int y = (this.height - dialogHeight()) / 2;
         int btnY = y + dialogHeight() - 28;
         int btnW = 120;
         int btnGap = 16;
 
         if (!ChatclefConfigPersistantState.hasSttConsent()) {
-            int leftX = x + (DIALOG_W - btnW * 2 - btnGap) / 2;
+            int leftX = x + (dialogWidth() - btnW * 2 - btnGap) / 2;
             addRenderableWidget(Button.builder(
                     Component.translatable("screen.player2npc.stt_consent.accept"),
                     btn -> {
@@ -69,7 +83,7 @@ public class SttConsentScreen extends Screen {
                     btn -> minecraft.setScreen(parent)
             ).bounds(leftX + btnW + btnGap, btnY, btnW, 20).build());
         } else {
-            int leftX = x + (DIALOG_W - btnW * 2 - btnGap) / 2;
+            int leftX = x + (dialogWidth() - btnW * 2 - btnGap) / 2;
             addRenderableWidget(Button.builder(
                     Component.translatable("screen.player2npc.stt_consent.revoke"),
                     btn -> {
@@ -92,16 +106,16 @@ public class SttConsentScreen extends Screen {
         graphics.fill(0, 0, this.width, this.height, 0xB0000000);
 
         int h = dialogHeight();
-        int x = (this.width - DIALOG_W) / 2;
+        int x = (this.width - dialogWidth()) / 2;
         int y = (this.height - h) / 2;
 
-        graphics.fill(x, y, x + DIALOG_W, y + h, PANEL_BG);
-        graphics.fill(x, y, x + DIALOG_W, y + TITLE_H, TITLE_BG);
+        graphics.fill(x, y, x + dialogWidth(), y + h, PANEL_BG);
+        graphics.fill(x, y, x + dialogWidth(), y + TITLE_H, TITLE_BG);
 
         if (!ChatclefConfigPersistantState.hasSttConsent()) {
             graphics.drawCenteredString(this.font,
                     Component.translatable("screen.player2npc.stt_consent.title"),
-                    x + DIALOG_W / 2, y + 7, TITLE_COLOR);
+                    x + dialogWidth() / 2, y + 7, TITLE_COLOR);
 
             int textY = y + TITLE_H + 8;
             textY = drawWrappedParagraph(graphics,
@@ -122,7 +136,7 @@ public class SttConsentScreen extends Screen {
         } else {
             graphics.drawCenteredString(this.font,
                     Component.translatable("screen.player2npc.stt_settings.title"),
-                    x + DIALOG_W / 2, y + 7, TITLE_COLOR);
+                    x + dialogWidth() / 2, y + 7, TITLE_COLOR);
 
             int textY = y + TITLE_H + 10;
             textY = drawWrappedParagraph(graphics,
@@ -143,11 +157,11 @@ public class SttConsentScreen extends Screen {
 
     /** Draws wrapped lines centered in the panel; returns Y below the last line. */
     private int drawWrappedParagraph(GuiGraphics graphics, Component text, int panelX, int startY, int color) {
-        int maxWidth = DIALOG_W - TEXT_PAD * 2;
+        int maxWidth = dialogWidth() - TEXT_PAD * 2;
         int y = startY;
         for (FormattedCharSequence line : this.font.split(text, maxWidth)) {
             int lineW = this.font.width(line);
-            int drawX = panelX + (DIALOG_W - lineW) / 2;
+            int drawX = panelX + (dialogWidth() - lineW) / 2;
             graphics.drawString(this.font, line, drawX, y, color, false);
             y += this.font.lineHeight + LINE_GAP;
         }
