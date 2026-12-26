@@ -87,7 +87,13 @@ public final class CompanionReturnPositionResolver {
         if (candidates.isEmpty()) {
             return new Result(ResultKind.INVALID_RECEIPT, null, "invalid_coordinates");
         }
+        // The first safe spot where another companion already stands. Used only when there is no free one.
+        Result taken = null;
         for (Candidate candidate : candidates) {
+            BlockPos block = floorReferencePosition(candidate);
+            if (taken != null && !CompanionSpawnSpot.chunksLoaded(level, block, block)) {
+                continue; // no chunk is loaded only for a second choice
+            }
             int chunkX = BlockPos.containing(candidate.x(), candidate.y(), candidate.z()).getX() >> 4;
             int chunkZ = BlockPos.containing(candidate.x(), candidate.y(), candidate.z()).getZ() >> 4;
             ChunkAccess acquiredChunk;
@@ -100,19 +106,49 @@ public final class CompanionReturnPositionResolver {
                     && levelChunk.getFullStatus().isOrAfter(FullChunkStatus.FULL);
             if (!entityAdmissionReady(
                     accessibleFull, level.areEntitiesLoaded(ChunkPos.asLong(chunkX, chunkZ)))) {
-                return new Result(ResultKind.RETRYABLE_UNRESOLVED, null, "chunk_unresolved");
+                return taken != null ? taken : new Result(ResultKind.RETRYABLE_UNRESOLVED, null, "chunk_unresolved");
             }
             if (isSafe(level, candidate)) {
                 float yaw = receipt.yaw() == null ? 0.0F : receipt.yaw();
                 float pitch = receipt.pitch() == null ? 0.0F : receipt.pitch();
-                return new Result(
+                Vec3 position = new Vec3(candidate.x(), candidate.y(), candidate.z());
+                Result safe = new Result(
                         ResultKind.VALID_TARGET,
-                        new CompanionRestoreContext.SpawnTarget(
-                                level, new Vec3(candidate.x(), candidate.y(), candidate.z()), yaw, pitch),
+                        new CompanionRestoreContext.SpawnTarget(level, position, yaw, pitch),
                         candidate.exact() ? "exact" : "nearby");
+                if (!takenByAnother(level, position, receipt)) {
+                    return safe;
+                }
+                if (taken == null) {
+                    taken = safe;
+                }
             }
         }
-        return new Result(ResultKind.FALLBACK_NEAR_OWNER, null, "no_safe_saved_candidate");
+        return taken != null
+                ? taken : new Result(ResultKind.FALLBACK_NEAR_OWNER, null, "no_safe_saved_candidate");
+    }
+
+    /** Bodies that only touch don't count, and neither does her own body when it is still in the world. */
+    private static boolean takenByAnother(ServerLevel level, Vec3 position, DisconnectReturnReceipt receipt) {
+        return CompanionSpawnSpot.companionIn(level, CompanionSpawnSpot.bodyAt(position).deflate(0.1D),
+                other -> !receipt.ownerUuid().equals(other.getOwnerUuid()) || other.getCharacter() == null
+                        || !receipt.stableCharacterId().equals(other.getCharacter().id()));
+    }
+
+    /** Where she stands in this block (a slab, a path or a carpet has its own height), or null when that isn't safe. */
+    static Vec3 safeSpotIn(ServerLevel level, BlockPos block) {
+        double floorHeight = floorHeight(level, block);
+        if (!DismountHelper.isBlockFloorValid(floorHeight)) {
+            return null;
+        }
+        Vec3 spot = Vec3.upFromBottomCenterOf(block, floorHeight);
+        return isSafe(level, new Candidate(spot.x(), spot.y(), spot.z(), false)) ? spot : null;
+    }
+
+    private static double floorHeight(ServerLevel level, BlockPos spacePos) {
+        return level.getBlockFloorHeight(
+                DismountHelper.nonClimbableShape(level, spacePos),
+                () -> DismountHelper.nonClimbableShape(level, spacePos.below()));
     }
 
     static boolean entityAdmissionReady(boolean accessibleFull, boolean entitiesLoaded) {
@@ -146,9 +182,7 @@ public final class CompanionReturnPositionResolver {
         BlockPos spacePos = floorReferencePosition(candidate);
         BlockPos supportFootPos = BlockPos.containing(
                 candidate.x(), candidate.y() - 0.01D, candidate.z());
-        double floorHeight = level.getBlockFloorHeight(
-                DismountHelper.nonClimbableShape(level, spacePos),
-                () -> DismountHelper.nonClimbableShape(level, spacePos.below()));
+        double floorHeight = floorHeight(level, spacePos);
         if (!DismountHelper.isBlockFloorValid(floorHeight)
                 || Math.abs((spacePos.getY() + floorHeight) - candidate.y()) > 1.0E-4D) {
             return false;

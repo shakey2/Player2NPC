@@ -3715,8 +3715,8 @@ public class CompanionManager {
             // and prior teleport-on-rejoin left it unset. Without this, ConversationManager.process
             // skips the bot (owner != null filter) and the user must despawn+resummon to recover.
             automatone.reattachOwner(this._player);
-            BlockPos spawnPos = this._player.blockPosition().offset(this._player.getRandom().nextInt(3) - 1, 1, this._player.getRandom().nextInt(3) - 1);
-            automatone.moveTo((double) spawnPos.getX() + (double) 0.5F, (double) spawnPos.getY(), (double) spawnPos.getZ() + (double) 0.5F);
+            Vec3 spot = CompanionSpawnSpot.nextTo(this._player, automatone);
+            automatone.moveTo(spot.x(), spot.y(), spot.z());
             System.out.println("Teleported existing companion: " + character.name() + " for player " + this._player.getName().getString());
             return automatone;
         } else {
@@ -3934,10 +3934,7 @@ public class CompanionManager {
         }
         ServerLevel targetLevel = explicitTarget == null ? this._player.serverLevel() : explicitTarget.level();
         Vec3 targetPosition = explicitTarget == null
-                ? new Vec3(
-                        this._player.blockPosition().getX() + this._player.getRandom().nextInt(3) - 0.5D,
-                        this._player.blockPosition().getY() + 1.0D,
-                        this._player.blockPosition().getZ() + this._player.getRandom().nextInt(3) - 0.5D)
+                ? CompanionSpawnSpot.nextTo(this._player, null)
                 : explicitTarget.position();
         float targetYaw = explicitTarget == null ? this._player.getYRot() : explicitTarget.yaw();
         float targetPitch = explicitTarget == null ? 0.0F : explicitTarget.pitch();

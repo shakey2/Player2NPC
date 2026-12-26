@@ -18,7 +18,7 @@
   "screen.player2npc.ui.onboarding.data.later_hint": "Vous pourrez modifier ces choix dans le menu du mod, sous Données.",
   "screen.player2npc.ui.onboarding.data.upload_details": "Consultez %1$s pour savoir qui reçoit ces données, combien de temps elles sont conservées et comment elles sont supprimées.",
   "screen.player2npc.ui.onboarding.data.upload_session": "des données de jeu, d'appareil et de session",
-  "screen.player2npc.ui.onboarding.data.upload_account": "des informations sur le compte et l'adresse IP",
+  "screen.player2npc.ui.onboarding.data.upload_account": "l'identifiant de votre compte Minecraft et votre adresse IP (ni données de connexion au compte, ni mots de passe)",
   "screen.player2npc.ui.onboarding.data.uploads_heading": "Chaque envoi inclut aussi :",
   "screen.player2npc.ui.onboarding.data.details_intro": "%1$s montre exactement ce qui est envoyé.",
   "screen.player2npc.ui.onboarding.data.switch_intro": "Activez ou désactivez chaque catégorie.",

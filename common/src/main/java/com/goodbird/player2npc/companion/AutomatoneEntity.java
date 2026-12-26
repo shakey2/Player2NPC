@@ -622,6 +622,21 @@ public class AutomatoneEntity extends LivingEntity implements IAutomatone, IInve
         }
     }
 
+    /**
+     * Vanilla pushes entities apart, but not when they stand at the very same spot (closer than 0.01 blocks): two companions
+     * there would stay inside each other. So she takes a small step in a random direction, and vanilla does the rest.
+     * Server side only: a client pushes nobody but its own player.
+     */
+    @Override
+    protected void doPush(Entity entity) {
+        super.doPush(entity);
+        if (entity instanceof AutomatoneEntity && this.isPushable() && !this.isPassenger()
+                && Mth.absMax(entity.getX() - this.getX(), entity.getZ() - this.getZ()) < 0.01F) {
+            float angle = this.random.nextFloat() * Mth.TWO_PI;
+            this.push(Mth.cos(angle) * 0.05D, 0.0D, Mth.sin(angle) * 0.05D);
+        }
+    }
+
     public void pickupItems() {
         if (this.isEnchantingRecoveryQuarantined()) {
             return;

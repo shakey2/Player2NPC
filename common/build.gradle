@@ -348,6 +348,29 @@ tasks.named('check') {
     dependsOn tasks.named('firstGuideProtectionSelfTest')
 }
 
+// Where a companion is put next to her owner or on her return: never inside another companion or a player.
+tasks.register('companionSpawnSpotSelfTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    // Plain JavaExec needs the named engine artifact, not the common SRG Forge dependency.
+    doFirst {
+        def namedEngine = project(':forge').configurations.compileClasspath.filter {
+            it.name.startsWith('playerengine-forge-') && it.parentFile.name != 'libs'
+        }
+        if (namedEngine.isEmpty()) {
+            throw new GradleException('Spawn spot self-test requires Loom-mapped PlayerEngine classes')
+        }
+        classpath = namedEngine + sourceSets.test.runtimeClasspath.filter {
+            !it.name.startsWith('playerengine-forge-')
+        }
+    }
+    mainClass = 'com.goodbird.player2npc.companion.CompanionSpawnSpotSelfTest'
+    enableAssertions = true
+}
+tasks.named('check') {
+    dependsOn tasks.named('companionSpawnSpotSelfTest')
+}
+
 // Staging-only code (mod backlog M12): the tester-build features live in ../staging-only, a separate private
 // repository the public repository ignores. Only script-tools/build-staging.ps1 passes -Pplayer2npc.staging=true;
 // any other build (plain Gradle, build-production.ps1) compiles the public code alone.
