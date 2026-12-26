@@ -4,6 +4,8 @@ import static com.goodbird.player2npc.client.gui.onboarding.OnboardingFlowSelfTe
 import com.goodbird.player2npc.client.gui.Player2NpcTab;
 import com.goodbird.player2npc.client.gui.onboarding.OnboardingLimits.Access;
 import com.goodbird.player2npc.client.gui.onboarding.OnboardingLimits.Problem;
+import com.goodbird.player2npc.client.gui.settings.NewestAnswer;
+import com.goodbird.player2npc.client.gui.settings.SettingResultText;
 import com.goodbird.player2npc.companion.onboarding.OnboardingPage;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,6 +39,9 @@ final class OnboardingLimitsSelfTest {
         lateRefusal();
         lateSuccess();
         lateThenTyped();
+        twoLateQuestions();
+        openedAgain();
+        budgetTab();
         leaving();
         otherWindow();
         access();
@@ -211,14 +216,33 @@ final class OnboardingLimitsSelfTest {
             var column = OnboardingPageContentSelfTest.build(context);
             check(column.has(KEY + "error_soft") == refused && column.has(KEY + "soft_note"), "the soft limit is explained");
         }
+        // Companions stop below a number of Joules, so there the soft limit is the higher one.
+        for (int typed : new int[]{0, 1, 49, 50, 51}) {
+            var port = new Port(); var context = context(server(0, 0, 50, 0), port);
+            context.limits.type(JOULES, String.valueOf(typed)); context.limits.save(JOULES, 0);
+            boolean refused = typed >= 50;
+            check((context.limits.problem(JOULES) == Problem.NOT_BELOW_SOFT) == refused, "against the soft Joules limit: " + typed);
+            check(port.sent.equals(refused || typed == 0 ? List.of() : List.of("hardJoules=" + typed)), "sent for " + typed + ": " + port.sent);
+            var column = OnboardingPageContentSelfTest.build(context);
+            check(column.has(KEY + "error_soft_joules") == refused && !column.has(KEY + "error_soft") && column.has(KEY + "soft_note"), "and it is explained");
+        }
+        // A pair that was saved in the wrong order, as Joules pairs were until now, is in nobody's way.
+        var port = new Port(); var limits = open(port, server(50, 40, 100, 200));
+        limits.type(CALLS, "30"); limits.save(CALLS, 0); limits.type(JOULES, "300"); limits.save(JOULES, 0);
+        check(port.sent.equals(List.of("hardCalls=30", "hardJoules=300")), "either number can still be changed: " + port.sent);
+        limits.accept(Player2NpcTab.BUDGET, answer(server(50, 30, 100, 200), "ok"));
+        limits.accept(Player2NpcTab.BUDGET, answer(server(50, 30, 100, 300), "ok"));
+        limits.type(JOULES, "99"); limits.save(JOULES, 1); limits.type(JOULES, "150");
+        check(limits.problem(JOULES) == Problem.NOT_BELOW_SOFT, "once 99 is on its way the pair is in order, and stays so");
         check(!OnboardingPageContentSelfTest.build(context(server(0, 50, 0, 50), new Port())).has(KEY + "soft_note"), "no soft limit, no word about it");
     }
 
     private static void refusals() {
-        for (String result : new String[]{"invalid_value", "save_failed", "load_failed", "op_required", "no_server", "ok"}) {
+        for (String result : new String[]{"invalid_value", "soft_calls_not_below_hard", "soft_joules_not_above_hard", "save_failed",
+                "load_failed", "op_required", "no_server", "ok"}) {
             var context = context(server(0, 50, 0, 0), new Port());
             context.limits.type(CALLS, "60"); context.limits.save(CALLS, 0);
-            // "ok" without the new number is what a player's file that can't be written answers.
+            // "ok" without the new number is what older servers answer when a player's file can't be written.
             context.limits.accept(Player2NpcTab.BUDGET, answer(server(0, 50, 0, 0), result));
             check((result.equals("ok") ? "save_failed" : result).equals(context.limits.result(CALLS)), "result of " + result);
             check(context.limits.text(CALLS).equals("60") && context.limits.saved(CALLS) == 50, "the draft stays to try again");
@@ -226,6 +250,7 @@ final class OnboardingLimitsSelfTest {
             check(column.lines.stream().anyMatch(line -> line.kind().equals("warning")) && !column.has(OnboardingPages.UI + "settings.status.saved"),
                     "a refusal is never shown as saved: " + result);
             check(!result.equals("invalid_value") || column.hasKind("warning", KEY + "refused"), "a pair that doesn't fit is explained");
+            check(!SettingResultText.isLimitOrder(result) || column.hasKind("warning", OnboardingPages.UI + "budget." + result), "in plain words");
             context.limits.type(CALLS, "61");
             check(context.limits.result(CALLS) == null, "typing takes the old result away");
         }
@@ -237,6 +262,7 @@ final class OnboardingLimitsSelfTest {
         check(!limits.tick(109) && limits.tick(110) && port.requests == 2 && OnboardingLimits.UNAVAILABLE.equals(limits.result(CALLS)), "5 seconds without an answer");
         limits.accept(Player2NpcTab.BUDGET, answer(server(0, 60, 0, 0), "ok"));
         check(OnboardingLimits.OK.equals(limits.result(CALLS)) && limits.text(CALLS).equals("60") && !limits.changed(CALLS), "a late answer still counts");
+        limits.accept(Player2NpcTab.BUDGET, server(0, 60, 0, 0));
         limits.type(CALLS, "70"); limits.save(CALLS, 200); limits.tick(300);
         limits.accept(Player2NpcTab.BUDGET, server(0, 60, 0, 0));
         check(limits.result(CALLS) == null && limits.changed(CALLS), "a lost update shows as not saved yet");
@@ -311,6 +337,91 @@ final class OnboardingLimitsSelfTest {
         check(limits.tick(100), "the first one");
         limits.type(CALLS, "70"); limits.save(CALLS, 120);
         check(limits.waiting(CALLS) && !limits.tick(219) && limits.tick(220) && OnboardingLimits.UNAVAILABLE.equals(limits.result(CALLS)) && port.requests == 3, "then the second one");
+    }
+
+    /** The numbers are asked for twice before any answer comes: the first of the two answers says nothing about later saves. */
+    private static void twoLateQuestions() {
+        for (boolean next : new boolean[]{true, false}) for (String last : new String[]{"ok", "soft_calls_not_below_hard", "save_failed"}) {
+            var context = context(server(0, 50, 0, 0), new Port()); var limits = context.limits;
+            limits.type(CALLS, "60"); limits.save(CALLS, 0);
+            check(limits.tick(100), "the first question");
+            limits.type(CALLS, "0"); limits.save(CALLS, 120);
+            limits.type(CALLS, "60");
+            if (next) {
+                check(context.flow.next(true, false), "Next");
+                limits.leave(121); limits.open(PAGE + 1);
+            } else limits.save(CALLS, 121);
+            check(limits.tick(221), "the second question");
+            limits.accept(Player2NpcTab.BUDGET, answer(server(0, 60, 0, 0), "ok"));
+            limits.accept(Player2NpcTab.BUDGET, server(0, 60, 0, 0));
+            check(!OnboardingLimits.OK.equals(limits.result(CALLS)), "the 0 and the last 60 are still on their way");
+            limits.accept(Player2NpcTab.BUDGET, answer(server(0, 0, 0, 0), "ok"));
+            int end = last.equals("ok") ? 60 : 0;
+            limits.accept(Player2NpcTab.BUDGET, answer(server(0, end, 0, 0), last));
+            limits.accept(Player2NpcTab.BUDGET, server(0, end, 0, 0));
+            check(last.equals(limits.result(CALLS)), last + " in the end: " + limits.result(CALLS));
+            check(limits.lostAfterLeaving() == (next && !last.equals("ok")), "the next page tells it");
+        }
+    }
+
+    /**
+     * The page is opened a second time and its question is answered only after 0 and 50 were sent and are overdue.
+     * That answer still shows the 50 from before both.
+     */
+    private static void openedAgain() {
+        for (boolean next : new boolean[]{true, false}) for (String last : new String[]{"ok", "save_failed"}) {
+            var context = context(server(0, 50, 0, 0), new Port()); var limits = context.limits;
+            limits.leave(0); limits.open(PAGE);
+            limits.type(CALLS, "0"); limits.save(CALLS, 1);
+            limits.type(CALLS, "50");
+            if (next) {
+                check(context.flow.next(true, false), "Next");
+                limits.leave(2); limits.open(PAGE + 1);
+            } else limits.save(CALLS, 2);
+            check(limits.tick(102), "both are overdue");
+            limits.accept(Player2NpcTab.BUDGET, server(0, 50, 0, 0));
+            limits.accept(Player2NpcTab.BUDGET, answer(server(0, 0, 0, 0), "ok"));
+            check(!OnboardingLimits.OK.equals(limits.result(CALLS)), "off, so the 50 isn't saved");
+            int end = last.equals("ok") ? 50 : 0;
+            limits.accept(Player2NpcTab.BUDGET, answer(server(0, end, 0, 0), last));
+            limits.accept(Player2NpcTab.BUDGET, server(0, end, 0, 0));
+            check(last.equals("ok") || !OnboardingLimits.OK.equals(limits.result(CALLS)), "never saved after a refusal: " + limits.result(CALLS));
+            check(limits.lostAfterLeaving() == (next && !last.equals("ok")), "the next page tells it, " + last);
+            var column = OnboardingPageContentSelfTest.build(context);
+            if (next) check(column.hasKind("warning", KEY + "not_saved") == !last.equals("ok"), "a warning when it is lost, and only then");
+            else check(limits.text(CALLS).equals("50") && column.hasKind("live", KEY + "unsaved") == !last.equals("ok")
+                    && (last.equals("ok") || !column.has(OnboardingPages.UI + "settings.status.saved")), "the page: " + limits.result(CALLS));
+        }
+        // Saved for certain, then changed in the mod menu: "saved" goes, and nothing was lost.
+        var limits = open(new Port(), server(0, 50, 0, 0));
+        limits.type(CALLS, "60"); limits.leave(0); limits.open(PAGE + 1);
+        limits.accept(Player2NpcTab.BUDGET, answer(server(0, 60, 0, 0), "ok"));
+        check(OnboardingLimits.OK.equals(limits.result(CALLS)), "saved");
+        limits.accept(Player2NpcTab.BUDGET, answer(server(0, 70, 0, 0), "ok"));
+        check(limits.result(CALLS) == null && !limits.lostAfterLeaving(), "no false alarm: " + limits.result(CALLS));
+    }
+
+    /** The Budget tab: "saved" and "not saved" stand for the newest change only. */
+    private static void budgetTab() {
+        var newest = new NewestAnswer();
+        Map<String, String> shown = newest.accept(server(0, 0, 0, 0));
+        shown = newest.sent(shown);
+        check(!shown.containsKey("actionResult"), "nothing before an answer");
+        shown = newest.accept(answer(server(0, 40, 0, 0), "ok"));
+        check("ok".equals(shown.get("actionResult")), "the answer to the only change");
+        shown = newest.sent(shown);
+        check(!shown.containsKey("actionResult") && "40".equals(shown.get("hardCalls")), "the next change takes only the old result away: " + shown);
+        shown = newest.accept(server(0, 40, 0, 0));
+        check(!shown.containsKey("actionResult"), "a snapshot without a result answers nothing");
+        shown = newest.accept(answer(server(0, 40, 0, 0), "save_failed"));
+        check("save_failed".equals(shown.get("actionResult")), "a refusal is shown for its change");
+        newest.sent(shown); shown = newest.sent(shown);
+        check(!shown.containsKey("actionResult"), "two changes on their way");
+        shown = newest.accept(answer(server(0, 60, 0, 0), "ok"));
+        check(!shown.containsKey("actionResult") && "60".equals(shown.get("hardCalls")), "the first answer brings its numbers, not its result");
+        shown = newest.accept(answer(server(0, 60, 0, 0), "save_failed"));
+        check("save_failed".equals(shown.get("actionResult")), "the second answer counts");
+        check("ok".equals(new NewestAnswer().accept(answer(server(0, 60, 0, 0), "ok")).get("actionResult")), "opened again before an answer came");
     }
 
     private static void leaving() {

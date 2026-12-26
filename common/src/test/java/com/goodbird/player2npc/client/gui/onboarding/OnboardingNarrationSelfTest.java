@@ -59,7 +59,7 @@ final class OnboardingNarrationSelfTest {
         context = context(2);
         context.controls.accept(Player2NpcTab.PROFILES_MODELS, Map.of("canManageOwner", "true", OnboardingControls.ROUTING.field(), "false", OnboardingControls.PRESET.field(), "budget-a"));
         require(build(context).message(), "routing.preset_disabled");
-        for (String result : new String[]{"save_failed", "invalid_value", "saved_live_apply_failed", "saved_live_pending"}) {
+        for (String result : new String[]{"save_failed", "invalid_value", "soft_calls_not_below_hard", "soft_joules_not_above_hard", "saved_live_apply_failed", "saved_live_pending"}) {
             context = context(2);
             context.controls.accept(Player2NpcTab.PROFILES_MODELS, Map.of("canManageOwner", "true", OnboardingControls.ROUTING.field(), "false"));
             check(context.controls.press(OnboardingControls.ROUTING, 0), "begin real setting transition");

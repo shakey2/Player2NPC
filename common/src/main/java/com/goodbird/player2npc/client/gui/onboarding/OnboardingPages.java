@@ -289,6 +289,7 @@ public final class OnboardingPages {
             case NOT_A_NUMBER -> text("limits.error_number");
             case TOO_HIGH -> text("limits.error_max", String.valueOf(limit.maximum()));
             case NOT_ABOVE_SOFT -> text("limits.error_soft", String.valueOf(limits.soft(limit)), bold(budgetTab()));
+            case NOT_BELOW_SOFT -> text("limits.error_soft_joules", String.valueOf(limits.soft(limit)), bold(budgetTab()));
         };
         String result = limits.result(limit);
         if (limits.waiting(limit) && !limits.changed(limit)) {

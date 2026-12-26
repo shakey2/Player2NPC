@@ -5,6 +5,8 @@ import com.goodbird.player2npc.client.gui.search.GuiSearchEntry;
 import com.goodbird.player2npc.client.gui.search.Player2NpcSearchPanel;
 import com.goodbird.player2npc.client.gui.settings.AiModelsStatus;
 import com.goodbird.player2npc.client.gui.settings.Player2NpcSettingsPanel;
+import com.goodbird.player2npc.client.gui.settings.NewestAnswer;
+import com.goodbird.player2npc.client.gui.settings.SettingResultText;
 import com.goodbird.player2npc.client.gui.telemetry.TelemetryTabPanel;
 import com.goodbird.player2npc.client.util.SkinManager;
 import com.goodbird.player2npc.companion.gui.settings.GuiSettingsCatalog;
@@ -216,6 +218,7 @@ public class Player2NpcHubScreen extends Screen {
     private int lastMouseY;
     private Map<String, String> globalSnapshotState = Map.of();
     private final Map<Player2NpcTab, Map<String, String>> snapshots = new LinkedHashMap<>();
+    private final NewestAnswer budgetAnswer = new NewestAnswer();
     private final Map<Player2NpcTab, Map<String, CompoundTag>> snapshotItemFields = new LinkedHashMap<>();
     private final CompanionDefaultStateUiReducer defaultStateUi = new CompanionDefaultStateUiReducer();
     private final CompanionAutonomyView autonomyView = new CompanionAutonomyView();
@@ -351,6 +354,7 @@ public class Player2NpcHubScreen extends Screen {
                     screen.globalSnapshotState = Map.of();
                     Map<String, String> snapshotFields = packet.tab() == Player2NpcTab.MOD_INTELLIGENCE
                             ? screen.mergeModIntelligenceSnapshotFields(packet.fields())
+                            : packet.tab() == Player2NpcTab.BUDGET ? screen.budgetAnswer.accept(packet.fields())
                             : packet.fields();
                     screen.snapshots.put(packet.tab(), snapshotFields);
                     screen.snapshotItemFields.put(packet.tab(), packet.itemFields());
@@ -1977,6 +1981,9 @@ public class Player2NpcHubScreen extends Screen {
 
     private void sendUpdate(Player2NpcTab tab, String action, int value) {
         if (minecraft != null && minecraft.level != null) {
+            if (tab == Player2NpcTab.BUDGET) {
+                snapshots.put(tab, budgetAnswer.sent(snapshots.getOrDefault(tab, Map.of())));
+            }
             NetworkManager.sendToServer(Player2NPC.GUI_UPDATE_PACKET_ID, GuiUpdatePacket.create(minecraft.level.registryAccess(), tab, action, value));
         }
     }
@@ -2714,12 +2721,23 @@ public class Player2NpcHubScreen extends Screen {
 
     private void renderBudget(GuiGraphics graphics) {
         UiLayoutRect c = content().inset(14);
-        drawTitle(graphics, c.x(), c.y(), "screen.player2npc.ui.budget.title");
         Map<String, String> f = snapshots.getOrDefault(Player2NpcTab.BUDGET, Map.of());
+        String result = f.get("actionResult");
+        boolean limitOrder = SettingResultText.isLimitOrder(result);
+        if (!limitOrder) {
+            drawTitle(graphics, c.x(), c.y(), "screen.player2npc.ui.budget.title");
+        }
         if (drawSnapshotState(graphics, c, f)) {
             return;
         }
-        drawActionResult(graphics, c, f);
+        if (limitOrder) {
+            // Too long for the corner of the other results: it takes the place of the title, on up to three lines.
+            Component refusal = SettingResultText.actionResultComponent(result);
+            int y = font.split(refusal, c.width()).size() > 2 ? c.y() - 6 : c.y();
+            drawFormattedParagraph(graphics, refusal, c.x(), y, c.width(), actionResultColor(result), 30);
+        } else {
+            drawActionResult(graphics, c, f);
+        }
         UiLayoutRect viewport = budgetViewport(c);
         budgetScroll = Math.min(budgetScroll, budgetScrollMax(viewport));
         UiLayoutRect table = budgetTable(c);

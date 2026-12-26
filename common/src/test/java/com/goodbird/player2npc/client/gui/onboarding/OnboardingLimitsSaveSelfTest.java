@@ -106,7 +106,7 @@ public final class OnboardingLimitsSaveSelfTest {
 
         // The page is open while a second window and a command change other numbers, and this one too.
         page.stale = true;
-        for (String[] change : new String[][]{{"softCalls", "20"}, {"windowMinutes", "30"}, {"softJoules", "5"}, {"hardJoules", "700"}, {"hardCalls", "80"}, {"joulesRefreshSeconds", "120"}}) {
+        for (String[] change : new String[][]{{"softCalls", "20"}, {"windowMinutes", "30"}, {"softJoules", "800"}, {"hardJoules", "700"}, {"hardCalls", "80"}, {"joulesRefreshSeconds", "120"}}) {
             check(Player2NpcGuiStateService.applyUpdate(player, Player2NpcTab.BUDGET, change[0], Integer.parseInt(change[1])).success(), change[0]);
         }
         check(page.limits.saved(CALLS) == 50 && page.limits.saved(JOULES) == 0, "the page still shows the old numbers");
@@ -114,7 +114,7 @@ public final class OnboardingLimitsSaveSelfTest {
         check(page.answer().isEmpty() && page.saves == 1 && numbers(file).get("hardCalls") == 80, "leaving brings no old number back");
         page.limits.open(5); page.limits.type(CALLS, "60"); page.limits.leave(0);
         check(page.answer().equals("ok") && page.saves == 2, "one update");
-        check(numbers(file).equals(Map.of("softCalls", 20, "hardCalls", 60, "windowMinutes", 30, "softJoules", 5, "hardJoules", 700, "refresh", 120)),
+        check(numbers(file).equals(Map.of("softCalls", 20, "hardCalls", 60, "windowMinutes", 30, "softJoules", 800, "hardJoules", 700, "refresh", 120)),
                 "only the typed number changed: " + numbers(file));
         PlayerBudgetConfigHolder.invalidate(player.getUUID());
         page.stale = false;
@@ -126,21 +126,47 @@ public final class OnboardingLimitsSaveSelfTest {
         check(Arrays.equals(before, Files.readAllBytes(file)), "wrong input changes no file");
         // The same bounds as the tab's, checked by the server itself.
         for (var limit : OnboardingLimits.ALL) {
-            Player2NpcGuiStateService.applyUpdate(player, Player2NpcTab.BUDGET, limit.id(), Integer.MAX_VALUE);
+            pairCheck(player, limit);
+            update(player, limit.softId(), 0);
+            update(player, limit.id(), Integer.MAX_VALUE);
             check(numbers(file).get(limit.id()) == limit.maximum(), "highest " + limit.id());
-            check(Player2NpcGuiStateService.applyUpdate(player, Player2NpcTab.BUDGET, limit.softId(), 9).success()
-                    && Player2NpcGuiStateService.applyUpdate(player, Player2NpcTab.BUDGET, limit.id(), 9).reasonCode().equals("invalid_value"), "the server's own pair check");
-            Player2NpcGuiStateService.applyUpdate(player, Player2NpcTab.BUDGET, limit.id(), -5);
+            update(player, limit.id(), -5);
             check(numbers(file).get(limit.id()) == 0, "nothing below 0");
         }
-        check(page.open().save(CALLS, "10").equals("ok") && page.save(CALLS, "0").equals("ok") && numbers(file).get("hardCalls") == 0
-                && numbers(file).get("softCalls") == 9, "0 turns the limit off and leaves the soft one");
+        check(update(player, "softCalls", 9).equals("ok") && page.open().save(CALLS, "10").equals("ok") && page.save(CALLS, "0").equals("ok")
+                && numbers(file).get("hardCalls") == 0 && numbers(file).get("softCalls") == 9, "0 turns the limit off and leaves the soft one");
 
-        // The file can't be written: the service says ok, the page doesn't.
-        Files.delete(file); Files.createDirectories(file.resolve("in the way"));
-        page.save(JOULES, "300");
-        check("save_failed".equals(page.limits.result(JOULES)) && page.limits.text(JOULES).equals("300"), "a failed save is told: " + page.limits.result(JOULES));
+        // A pair in the order that was asked for until now keeps working, and every number can still be changed.
+        Files.writeString(file, "{\"softBudgetCallsPerWindow\":0,\"hardBudgetCallsPerWindow\":0,\"budgetWindowMinutes\":60,"
+                + "\"softJoulesThreshold\":100,\"hardJoulesThreshold\":200,\"joulesRefreshIntervalSeconds\":300}");
         PlayerBudgetConfigHolder.invalidate(player.getUUID());
+        check(page.open().limits.saved(JOULES) == 200 && page.save(CALLS, "50").equals("ok") && page.save(JOULES, "300").equals("ok"), "an earlier pair");
+        check(numbers(file).equals(Map.of("softCalls", 0, "hardCalls", 50, "windowMinutes", 60, "softJoules", 100, "hardJoules", 300, "refresh", 300)),
+                "only the typed numbers changed: " + numbers(file));
+
+        // The file can't be written: the service and the page say so, and the earlier limits stay.
+        Files.delete(file); Files.createDirectories(file.resolve("in the way"));
+        check(page.save(JOULES, "400").equals("save_failed"), "the service tells a failed save");
+        check("save_failed".equals(page.limits.result(JOULES)) && page.limits.text(JOULES).equals("400") && page.limits.saved(JOULES) == 300,
+                "and the page: " + page.limits.result(JOULES));
+        PlayerBudgetConfigHolder.invalidate(player.getUUID());
+    }
+
+    private static String update(TestPlayer player, String action, int value) {
+        return Player2NpcGuiStateService.applyUpdate(player, Player2NpcTab.BUDGET, action, value).reasonCode();
+    }
+    /** Calls: the soft limit is the lower number. Joules: it is the higher one. The answer says which. */
+    private static void pairCheck(TestPlayer player, OnboardingLimits.Limit limit) {
+        boolean joules = limit == JOULES;
+        String refused = joules ? "soft_joules_not_above_hard" : "soft_calls_not_below_hard";
+        update(player, limit.softId(), 0); update(player, limit.id(), 9);
+        for (int wrong : new int[]{9, joules ? 8 : 10}) check(update(player, limit.softId(), wrong).equals(refused), "soft " + wrong + ", " + limit);
+        int soft = joules ? 10 : 8;
+        check(update(player, limit.softId(), soft).equals("ok"), "soft " + soft + ", " + limit);
+        for (int wrong : new int[]{soft, joules ? soft + 1 : soft - 1}) check(update(player, limit.id(), wrong).equals(refused), "hard " + wrong + ", " + limit);
+        var now = budget(player);
+        check(now.get(limit.softId()).equals(String.valueOf(soft)) && now.get(limit.id()).equals("9"), "a refusal changes nothing: " + now);
+        update(player, limit.id(), 0); update(player, limit.softId(), 0);
     }
 
     /** One's own world: the settings of all worlds, in the server's file. */
@@ -169,6 +195,11 @@ public final class OnboardingLimitsSaveSelfTest {
         expected.addProperty("hardJoulesThreshold", 300);
         check(JsonParser.parseString(Files.readString(file)).equals(expected), "only the one number in the whole file");
         check(!Files.exists(Player2NpcPersistencePaths.playerBudgetFile(server, host.getUUID())), "no second copy per player");
+        check(update(host, "hardCalls", 10).equals("soft_calls_not_below_hard") && update(host, "softJoules", 300).equals("soft_joules_not_above_hard")
+                && JsonParser.parseString(Files.readString(file)).equals(expected), "the same pair check for the shared limits");
+        for (var limit : OnboardingLimits.ALL) pairCheck(host, limit);
+        update(host, "hardCalls", 40); update(host, "softCalls", 10); update(host, "hardJoules", 300);
+        check(JsonParser.parseString(Files.readString(file)).equals(expected), "as before");
 
         server.owner = false;
         Page guest = new Page(player(server, "Guest")).open();
