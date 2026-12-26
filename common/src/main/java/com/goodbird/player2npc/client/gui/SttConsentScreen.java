@@ -18,7 +18,7 @@ import net.minecraft.util.FormattedCharSequence;
 public class SttConsentScreen extends Screen {
 
     private static final int DIALOG_W = 400;
-    private static final int CONSENT_DIALOG_H = 175;
+    private static final int CONSENT_DIALOG_H = 200;
     private static final int SETTINGS_DIALOG_H = 150;
     private static final int TITLE_H = 22;
     private static final int TEXT_PAD = 16;

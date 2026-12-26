@@ -46,6 +46,7 @@ public final class CharacterStorageCommands {
                 .then(UserWhitelistCommands.branch())
                 .then(UserSettingsCommands.branch())
                 .then(BudgetCommands.branch())
+                .then(AiChatCommands.branch())
                 .then(CompanionCleanupCommands.branch())
                 .then(Commands.literal("storage")
                         .then(Commands.literal("delete")

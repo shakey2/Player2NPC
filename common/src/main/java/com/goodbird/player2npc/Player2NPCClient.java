@@ -4,6 +4,7 @@ import com.goodbird.player2npc.client.gui.GuiSnapshotRouter;
 import com.goodbird.player2npc.client.gui.onboarding.OnboardingClient;
 import com.goodbird.player2npc.client.gui.Player2NpcHubScreen;
 import com.goodbird.player2npc.client.gui.SttConsentScreen;
+import com.goodbird.player2npc.client.gui.VoiceCaptureIndicator;
 import com.goodbird.player2npc.client.render.RenderAutomaton;
 import com.goodbird.player2npc.client.util.ClientPersistence;
 import com.goodbird.player2npc.extension.StagingExtensions;
@@ -14,6 +15,7 @@ import com.mojang.blaze3d.platform.InputConstants.Type;
 import com.player2.playerengine.PlayerEngineClient;
 import com.player2.playerengine.player2api.ChatclefConfigPersistantState;
 
+import dev.architectury.event.events.client.ClientGuiEvent;
 import dev.architectury.event.events.client.ClientPlayerEvent;
 import dev.architectury.event.events.client.ClientTickEvent;
 import dev.architectury.networking.NetworkManager;
@@ -85,6 +87,7 @@ public class Player2NPCClient {
         });
         // Staging builds only: their client receivers, HUD and hub additions register here.
         StagingExtensions.initializeClient();
+        ClientGuiEvent.RENDER_HUD.register((graphics, tick) -> VoiceCaptureIndicator.render(graphics));
         ClientPlayerEvent.CLIENT_PLAYER_JOIN.register((player) -> {
             if (!ClientPersistence.getTTStatus()) {
                 player.sendSystemMessage(Component.translatable("message.player2npc.welcome.greeting"));

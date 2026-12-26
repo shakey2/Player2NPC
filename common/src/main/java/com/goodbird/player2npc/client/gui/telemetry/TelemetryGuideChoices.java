@@ -138,7 +138,7 @@ public final class TelemetryGuideChoices {
     }
 
     /**
-     * "Don't collect my data": turns every category that is on to Off, one after the other, the hidden one included.
+     * "Send no usage data": turns every category that is on to Off, one after the other, the hidden one included.
      * No flag is stored. {@code done} gets true to go on to the next page: everything is off, or nothing can be
      * collected (no engine, no signed-in account, offline account). It gets false when a save failed. Ignored while
      * another save runs.
