@@ -52,7 +52,7 @@ public final class FarmingSettingsUiSelfTest {
     private static final String PINNED_DISCONNECT_RETURN_TITLE =
             "Return companions to their disconnect location";
     private static final String PINNED_DISCONNECT_RETURN_DESCRIPTION =
-            "Explain manual disconnect, owner logout, and graceful shutdown; disabling uses normal near-owner return.";
+            "On: after you log out, disconnect them or the server shuts down, companions come back where they were. Off: they come back near you.";
     private static final String PINNED_DISCONNECT_RETURN_CAPTURE_FAILED =
             "%s disconnected, but its exact return location could not be saved.";
     private static final String PINNED_DISCONNECT_RETURN_DEFERRED_CAPTURE_FAILED =
