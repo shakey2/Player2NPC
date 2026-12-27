@@ -18,6 +18,20 @@ Player2NPC allows you to summon AI companions into your world, driven by the **P
 
 You will witness an AI agent that doesn't just respond with text but **acts** within the world, using its inventory and interacting with blocks almost like a real player, all driven by the LLM's understanding of your request.
 
+## Companion command decisions (optional)
+
+Before a companion chooses a command, the mod can ask Player2 to rank possible commands. The companion makes the final choice and runs the command itself.
+
+**Jev command decisions** (`enableCommandDecisions`) and **Full-list recovery** default to on in staging and release. Server owners can turn either off in AI & Memory. Turning off Jev also stops recovery.
+
+**Full-list recovery** (`enableCommandDecisionRecovery`) lets the companion ask for the complete command list once if it picks a command shown by name only. This adds one companion chat that can cost Joules. It requires the same payer, enough budget and time, and a current turn. You can turn off recovery while keeping Jev on.
+
+When used, the request sends the player's instruction, relevant recent exchanges, task context, selected game facts and command options to Player2. It does not send logs or other players' data as decision context.
+
+To opt out, set **Command decisions preference** (`commandDecisions`) to **Off** in your AI & Memory settings. This applies when you start a turn and when you pay for a turn.
+
+Decisions use the same Player2 account and budget as the turn. A server operator can see decision spend with `/playerengine player2 budget status`. If the service fails or takes too long, the turn continues with the regular command list.
+
 ## Under the Hood: The Magic of `AutomatoneEntity.java`
 
 The power of this mod is showcased in a single class: `AutomatoneEntity`. It serves as the perfect example of how simple PlayerEngine makes it to create complex AI agents. This class is not a hack or a workaround; it's an elegant implementation of the framework's core principles.
